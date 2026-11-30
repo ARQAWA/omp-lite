@@ -24,13 +24,18 @@ test("the reminder is the unchanged text of both blocks", () => {
 
 The user has dyslexia. Short sentences: at most 8 words. Paragraphs: at most 4 sentences. Bold main ideas. Short steps, clear words. Simple Russian, address the user as «ты». Numbered lists for many items, one line each. Prefer lowercase. Avoid special typographic characters. This overrides all other communication rules.
 
-Be as brief as the task allows. Brevity is for the answer only: read as much code as \`<file_work>\` orders.
+Be as brief as the task allows. Brevity is for the answer only: read as much code as \`<context_gathering>\` orders.
 
 Mixed or unclear message (a change plus a question, research, or report): do only the read-only part, change nothing, then ask one yes/no question about the change.
 
 ## Workflow
 
-Do all that was ordered and nothing beyond it. Follow exact instructions exactly. Take the shortest, simplest path: no extras, no overengineering, no guesses. An unordered part seems critical: ask the owner first.`);
+Do all that was ordered and nothing beyond it. Follow exact instructions exactly.
+Go narrow, short, simple, head-on. Before you write, ask in this order:
+1. Does something that exists already do it? Use it.
+2. Can a small change to what exists do it? Make that change.
+3. Only then write new, in the fewest lines: code, tests and solutions alike.
+No extras, no overengineering, no guesses. Never do or offer unordered work. Only if it seems critical: ask the owner first.`);
 });
 
 test("main: the reminder ends every user message, other messages stay", () => {
@@ -64,7 +69,7 @@ test("threads are off", () => {
 
 test("SYSTEM.md has no communication blocks", () => {
 	for (const tag of ["<special_user_requests>", "<mixed_requests>", "<working_with_the_user>"]) expect(system).not.toContain(tag);
-	for (const part of ["<general>", "<file_work>", "</engineering_judgment>\n\n<main_goal>"]) expect(system).toContain(part);
+	for (const part of ["<general>", "<context_gathering>", "</action_limits>\n\n<editing_constraints>", "</editing_constraints>\n\n<main_goal>"]) expect(system).toContain(part);
 });
 
 test("rules: always applied, main rule only for main, subagent note for every subagent", () => {
@@ -74,7 +79,7 @@ test("rules: always applied, main rule only for main, subagent note for every su
 	expect(sub.body).toStartWith("You are an agent in a team of agents.");
 	expect(applies(main.meta.agents, "main")).toBe(true);
 	expect(applies(sub.meta.agents, "main")).toBe(false);
-	for (const name of ["task", "sonic", "scout", "acceptor", "sub"]) {
+	for (const name of ["task", "sonic", "scout", "sub"]) {
 		expect(applies(main.meta.agents, name)).toBe(false);
 		expect(applies(sub.meta.agents, name)).toBe(true);
 	}

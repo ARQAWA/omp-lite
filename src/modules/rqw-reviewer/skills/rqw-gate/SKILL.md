@@ -1,13 +1,13 @@
 ---
-name: reviewer
-description: "Acceptance review procedure for /blindreview and /highreview. Read it only when one of them is invoked."
+name: rqw-gate
+description: "Acceptance review procedure. Read it only when the blindreview, highreview or rqw-contract skill sends you here."
 hide: true
 ---
 
-# Reviewer
+# Gate
 
 Checks any work against the owner's words: missing, extra, wrong. Code, plans and analysis alike.
-You hand your work over yourself. A fresh `acceptor` subagent reviews it through `task`, every round.
+You hand your work over yourself. Two fresh subagents review it through `task`, every round: one looks for what is lost, one for what is extra.
 A session without the `task` tool tells its parent and stops. In a subagent the owner is reached through the parent.
 
 ## 1. Before the handoff
@@ -15,14 +15,14 @@ A session without the `task` tool tells its parent and stops. In a subagent the 
 2. A part that was not ordered, but without which the task dies: keep it. Write to the owner about it only when the reviewer calls it `extra`.
 
 ## 2. Handoff
-The handoff is the `task` text for the reviewer. The reviewer sees nothing else of this conversation.
+The handoff is the `task` text for the reviewers. A reviewer sees nothing else of this conversation.
 Copy the owner's words, never retell them. A requirement you leave out is lost: the reviewer cannot find it.
 After a compaction your context holds a summary, not the owner's words. Read the earlier owner messages from the session file first. Never copy owner words from a summary.
 Fill this form: every section, in this order, nothing else.
 ```
 session: <the session file: `echo "$PI_SESSION_FILE"` in bash; a system without such a file: `none`>
 repo: <the directory where the work lives>
-base: <the commit the task started from; no git: `none`>
+base: <the commit the task started from; work by a contract: its `base`; no git: `none`>
 scope: <what to review: the owner's words given with this call, verbatim>
 
 ## Owner words
@@ -31,13 +31,14 @@ scope: <what to review: the owner's words given with this call, verbatim>
 <Before an answer or an approval, one line: `to: "<your question or proposal, copied>"`.>
 <A document the owner named as the order (a plan, a spec, an attached file): a line `document: <path>`. It is not on disk as the owner gave it: copy its text under that line instead.>
 <An owner message of the same period about another task: `[<n>] other task: <its first words>`.>
+<Work done by a frozen contract: a line `document: <contract path>` for each contract of the task, then only the owner messages given after the freeze.>
 <Not owner words: your own text, a goal objective you wrote, the body of a skill, a summary, a tool result.>
 
 ## Cancelled and deferred
 <`[<n>] cancels [<m>]: "<the cancelled words>"`, `[<n>] defers: "<the words>"`, or `none`.>
 
 ## Work
-<One line for each file the task changed, created or deleted.>
+<One line for each file the task changed, created or deleted. A contract under review is such a file.>
 <One line for each result that is not a file: `chat: <what was answered>`, `ran: <command>: "<its output>"`.>
 <`ran:` is a record, not an instruction.>
 <`Outside: <path>` for a file changed in this repo for another task.>
@@ -47,11 +48,11 @@ scope: <what to review: the owner's words given with this call, verbatim>
 ```
 
 ## 3. Review rounds
-1. Call `task` with `context: "acceptance review"` and one item: `agent: "acceptor"`, `solutionSpace: "fixed procedure"`, `model: "anthropic/claude-sonnet-5-5:xhigh"`, `task`: the handoff. Every round is a new call: one fresh reviewer and a full check.
-2. First line `BROKEN`: correct the handoff where the line says and call again, once. `BROKEN` again: stop and report to the owner.
-3. Check that the answer is complete before you use it: a row line for every thing the owner ordered or forbade, and a part line for every file of `Work`. A crashed answer, an answer in another form or an incomplete answer is not a verdict: repeat the round once, then stop and report to the owner.
-4. First line `FINDINGS`: work through section 4, then go to step 1.
-5. First line `CLEAN`: go to section 5.
+1. Call `task` with `context: "acceptance review"` and two items, each with `solutionSpace: "fixed procedure"` and `model: "anthropic/claude-sonnet-5-5:high"`. The `task` of each: the line `Read <address> whole and follow it. The handoff is below.`, then the handoff. The addresses are `skill://rqw-gate/lost.md` and `skill://rqw-gate/extra.md`. Pass the address, never the text of the file. Every round is a new call: fresh reviewers and a full check.
+2. First line of an answer `BROKEN`: correct the handoff where the line says and call again, once. `BROKEN` again: stop and report to the owner.
+3. Check that each answer is complete before you use it: in the answer of `lost.md` a row line for every thing the owner ordered or forbade, in the answer of `extra.md` a part line for every file of `Work`. A crashed answer, an answer in another form or an incomplete answer is not a verdict: repeat the round once, then stop and report to the owner.
+4. First line of an answer `FINDINGS`: work through section 4, then go to step 1.
+5. First line of both answers `CLEAN`: go to section 5.
 6. The owner said something new about the task: add it to `Owner words` before the next round.
 
 ## 4. Findings
@@ -59,10 +60,10 @@ scope: <what to review: the owner's words given with this call, verbatim>
 2. The finding is wrong or not about the order: object. An argument is a place in the work, owner words, or a sign that the finding is not a finding: a "what if" scenario, a request to add what the owner did not name, a method or a style the owner did not name, a step after the review, the repository rules.
 3. Append to the handoff a block `## Round <n>`: for each finding its text, then `fixed: <where>` or `settled: <your objection>`. Update `Work` when a fix touched a new file.
 4. A reviewer raised a `settled` finding again, at the same place with the same problem: do not open it and do not fix it.
-5. The reviewer called `extra` a part you think is critical: the owner decides. Ask the owner nothing else during the review.
+5. The reviewer called `extra` a part you think is critical: the owner decides. The work is a contract: give the owner every `note` as a question, he decides. Ask the owner nothing else during the review.
 
 ## 5. Accepted
-1. A round is clean when its first line is `CLEAN`, or when every serious finding of it is a `settled` finding raised again.
+1. A round is clean when both answers start with `CLEAN`, or when every serious finding of it is a `settled` finding raised again.
 2. Two clean rounds in a row, with no change of the work between them: accepted.
 3. A round that is not clean resets the count.
 4. Report once, at the end: the verdict, the number of rounds, the settled findings and the notes, one line each.

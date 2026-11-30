@@ -107,10 +107,6 @@
 			"to": "extensions/rqw-runtime-config/blocked-models.json"
 		},
 		{
-			"from": "src/modules/rqw-reviewer/agents/acceptor.md",
-			"to": "agents/acceptor.md"
-		},
-		{
 			"from": "src/modules/rqw-reviewer/skills/blindreview/SKILL.md",
 			"to": "skills/blindreview/SKILL.md"
 		},
@@ -119,8 +115,24 @@
 			"to": "skills/highreview/SKILL.md"
 		},
 		{
-			"from": "src/modules/rqw-reviewer/skills/reviewer/SKILL.md",
-			"to": "skills/reviewer/SKILL.md"
+			"from": "src/modules/rqw-reviewer/skills/rqw-gate/SKILL.md",
+			"to": "skills/rqw-gate/SKILL.md"
+		},
+		{
+			"from": "src/modules/rqw-reviewer/skills/rqw-gate/lost.md",
+			"to": "skills/rqw-gate/lost.md"
+		},
+		{
+			"from": "src/modules/rqw-reviewer/skills/rqw-gate/extra.md",
+			"to": "skills/rqw-gate/extra.md"
+		},
+		{
+			"from": "src/modules/rqw-reviewer/skills/rqw-contract/SKILL.md",
+			"to": "skills/rqw-contract/SKILL.md"
+		},
+		{
+			"from": "src/modules/rqw-reviewer/skills/rqw-qa/SKILL.md",
+			"to": "skills/rqw-qa/SKILL.md"
 		},
 		{
 			"from": "src/modules/rqw-windows-pack/voice/index.js",
@@ -252,7 +264,9 @@
 		"extensions/pi-voice-stt/src/utils/merge.ts",
 		"extensions/pi-voice-stt/src/utils/path.ts",
 		"extensions/pi-voice-stt/src/utils/text.ts",
-		"extensions/pi-voice-stt/stt.json"
+		"extensions/pi-voice-stt/stt.json",
+		"agents/acceptor.md",
+		"skills/reviewer/SKILL.md"
 	],
 	"config": [
 		{

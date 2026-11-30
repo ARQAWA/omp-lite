@@ -3,16 +3,19 @@ import { expect, test } from "bun:test";
 const dir = `${import.meta.dir}/../../../../src/modules/rqw-reviewer`;
 const front = async file => Bun.YAML.parse((await Bun.file(`${dir}/${file}`).text()).split("---")[1]);
 
-test("the acceptor runs on Sonnet xhigh with default tools", async () => {
-	const p = await front("agents/acceptor.md");
-	expect([p.name, p.model, p["thinking-level"]]).toEqual(["acceptor", "anthropic/claude-sonnet-5-5", "xhigh"]);
-	expect([p.tools, p.spawns]).toEqual([undefined, "*"]);
+test("rqw-gate sends both reviewer texts to Sonnet High", async () => {
+	const gate = await Bun.file(`${dir}/skills/rqw-gate/SKILL.md`).text();
+	expect(gate).toContain('model: "anthropic/claude-sonnet-5-5:high"');
+	for (const name of ["lost", "extra"]) {
+		expect(gate).toContain(`skill://rqw-gate/${name}.md`);
+		expect(await Bun.file(`${dir}/skills/rqw-gate/${name}.md`).exists()).toBe(true);
+	}
 });
 
-test("skills: both entries and the hidden procedure", async () => {
-	for (const name of ["blindreview", "highreview", "reviewer"]) {
+test("skills: the entries and the hidden procedure", async () => {
+	for (const name of ["blindreview", "highreview", "rqw-gate", "rqw-contract", "rqw-qa"]) {
 		const s = await front(`skills/${name}/SKILL.md`);
-		expect([s.name, typeof s.description, s.hide]).toEqual([name, "string", name === "reviewer" || undefined]);
+		expect([s.name, typeof s.description, s.hide]).toEqual([name, "string", name === "rqw-gate" || undefined]);
 	}
 });
 
