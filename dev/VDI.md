@@ -74,7 +74,7 @@ Extension host сам запускает только две вещи: `curl.exe
 3. **Пустит ли VDI `omp.exe` и `llama-server.exe`.** PCLI доказывает цепочку только для `pi.exe`. Отказ `llama-server.exe` вкладку не закрывает: OMP откроется без памяти и назовёт причину.
 5. **Пустит ли VDI `ffmpeg.exe` и микрофон.** Не проверено. Как проброшен звук на VDI, неизвестно. Отказ ffmpeg видно в `/stt doctor`.
 4. **Пустила ли VDI `llama-server.exe`.** OMP в 0.0.6 открылся; была ли строка `memory is off`, неизвестно.
-5. **Версии на VDI:** Windows, VS Code, его `node-pty`, Git for Windows, профиль bash.
+5. **Версии на VDI:** сборка Windows, VS Code, его `node-pty`, Git for Windows, профиль bash.
 6. **Первый сбой PCLI.** Владелец помнит похожую ошибку и починку. Сессия не найдена. Первая версия PCLI в git уже шла цепочкой.
 7. **Старый `omp-vscode`** качал `omp.exe` в `globalStorage` и запускал цепочкой. Работал ли он на VDI, записей нет.
 
