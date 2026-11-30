@@ -48,7 +48,7 @@ scope: <what to review: the owner's words given with this call, verbatim>
 ```
 
 ## 3. Review rounds
-1. Call `task` with `context: "acceptance review"` and two items, each with `solutionSpace: "fixed procedure"` and `model: "anthropic/claude-sonnet-5-5:high"`. The `task` of each: the line `Read <address> whole and follow it. The handoff is below.`, then the handoff. The addresses are `skill://rqw-gate/lost.md` and `skill://rqw-gate/extra.md`. Pass the address, never the text of the file. Every round is a new call: fresh reviewers and a full check.
+1. Call `task` with `context: "acceptance review"` and two items, each with `solutionSpace: "fixed procedure"` and `model: "openai-codex/gpt-6.1-terra:high"`. The `task` of each: the line `Read <address> whole and follow it. The handoff is below.`, then the handoff. The addresses are `skill://rqw-gate/lost.md` and `skill://rqw-gate/extra.md`. Pass the address, never the text of the file. Every round is a new call: fresh reviewers and a full check.
 2. First line of an answer `BROKEN`: correct the handoff where the line says and call again, once. `BROKEN` again: stop and report to the owner.
 3. Check that each answer is complete before you use it: in the answer of `lost.md` a row line for every thing the owner ordered or forbade, in the answer of `extra.md` a part line for every file of `Work`. A crashed answer, an answer in another form or an incomplete answer is not a verdict: repeat the round once, then stop and report to the owner.
 4. First line of an answer `FINDINGS`: work through section 4, then go to step 1.

@@ -3158,3 +3158,13 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** `bun test dev/tests`: 115 pass, 0 fail. Живых замеров нет: владелец их запретил.
 
 **Носители:** `src/modules/rqw-system-core/`, `src/modules/rqw-reviewer/`, `src/modules/rqw-base-tools/rqw-base-tools.texts.json`, `install.manifest.json`, `src/modules/README.md`, `dev/agents/README.md`, `dev/agents/omp-upgrade/`, `dev/VDI.md`, тесты `rqw-system-core` и `rqw-reviewer`.
+
+## D-198 — ревьюеры rqw-gate на Terra High
+
+**Решение:** оба ревьюера `rqw-gate` идут на `openai-codex/gpt-6.1-terra`, усилие `high`. Модель названа в вызове `task` в `skills/rqw-gate/SKILL.md`.
+
+**Основание:** владелец, 2026-12-01: «модель ревьюера - терра хай».
+
+**Заменяет:** D-197 в части модели ревьюера.
+
+**Носители:** `src/modules/rqw-reviewer/skills/rqw-gate/SKILL.md`, `src/modules/rqw-reviewer/README.md`, `dev/tests/harness/rqw-reviewer/rqw-reviewer.test.js`.
