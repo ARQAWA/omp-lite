@@ -3180,3 +3180,13 @@ Blind и high больше не различаются ни моделью, ни
 **Границы:** диктовка с микрофона на Mac и на VDI, ключ из файла `PI_STT_CONFIG` с живым Soniox, VDI, слияние в `main` и выпуск VSIX не проверены. Выпуск VSIX получит свою запись.
 
 **Носители:** `src/modules/`, `install.manifest.json`, `dev/agents/omp-upgrade/`, `dev/tests/`, `INSTALL.md`.
+
+## D-200 — выпуск ARQAWA OMPCLI 0.0.25
+
+**Решение:** `arqawa.ompcli` 0.0.25 опубликован для `win32-x64` после обновления OMP по плану, принятому владельцем. Пин OMP 19.4.0 (D-199). В VSIX две программы: `omp.exe` и `llama/`; `ffmpeg.exe` убран.
+
+**Проверка:** ревизия payload `eb883c6d865a2db8463ca58208ebfcdb8eb60e40`. VSIX: 173728328 байт, SHA-256 `6333d13a10bf70784e059f69d4762e4153761dc7ac6db1635d68a11b498d6bab`. `vsce publish` начат `2026-12-01T12:01:46Z` и ответил `DONE`. Marketplace: `{"version":"0.0.25","targetPlatform":"win32-x64","flags":"validated","lastUpdated":"2026-12-01T12:14:34.14Z"}`. `index.js` и `runtime.json` в VSIX равны файлам репозитория, SHA-256 `omp.exe` и 33 файлов `llama` равны пинам, других `.exe` нет. `bun test dev/tests`: 112 pass, 0 fail.
+
+**Границы:** запуск на Windows VDI не проверен.
+
+**Носители:** `src/modules/rqw-windows-pack/vscode/`; `dist/ompcli-0.0.25-win32-x64.vsix`; Marketplace `arqawa.ompcli`.
