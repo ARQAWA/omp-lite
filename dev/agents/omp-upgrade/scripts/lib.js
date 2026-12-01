@@ -214,7 +214,7 @@ function imports(repo, manifest, reference) {
 	for (const { from } of manifest.files.filter(file => file.from.endsWith(".js"))) {
 		const text = read(`${repo}/${from}`);
 		for (const [, names, spec] of text.matchAll(/import\s*\{([^}]+)\}\s*from\s*"(@oh-my-pi\/[^"]+)"/g)) add(spec, names.split(",").map(name => name.trim().split(/\s+as\s+/)[0]).filter(Boolean));
-		for (const [, spec] of text.matchAll(/import\("(@oh-my-pi\/[^"]+)"\)/g)) add(spec, spec.endsWith("pi-natives") ? Object.keys(reference.engine) : spec.endsWith("output-meta") ? Object.keys(reference.notice ?? {}) : contract.exports[spec] ?? []);
+		for (const [, spec] of text.matchAll(/import\("(@oh-my-pi\/[^"]+)"\)/g)) add(spec, spec.endsWith("pi-natives") ? Object.keys(reference.engine) : spec.endsWith("output-meta-format") ? Object.keys(reference.notice ?? {}) : contract.exports[spec] ?? []);
 	}
 	return found;
 }
@@ -238,7 +238,7 @@ export function registration(version, id) {
 	const text = show(version, file), at = text.indexOf(`id: "${id}"`);
 	return text.slice(text.lastIndexOf("register(", at), text.indexOf("});", at));
 }
-export const providerIds = version => [...show(version, contract.providers.ids).matchAll(/\|\s*"([^"]+)"/g)].map(found => found[1]);
+export const providerIds = version => Object.keys(JSON.parse(show(version, contract.providers.ids)).providers);
 /** Exact selectors the config names; startup scope globs are not model ids. */
 export const modelsOf = config => [...new Set([...config.enabledModels, ...Object.keys(config.compaction?.modelThresholds ?? {}), ...Object.values(config.modelRoles ?? {}).flatMap(role => role.split(",").map(id => id.trim().replace(/:\w+$/, "")))])].filter(id => !/[*?[]/.test(id));
 
@@ -261,7 +261,8 @@ export function check(version, repo) {
 		return `try { const m = await import(${JSON.stringify(spec)}); out[${JSON.stringify(spec)}] = Object.fromEntries(${JSON.stringify(names)}.map(n => [n, typeof n.split(".").reduce((v, k) => v?.[k], m)])); ${name ? `classes[${JSON.stringify(name)}] = m[${JSON.stringify(classes[name])}];` : ""} } catch (error) { out[${JSON.stringify(spec)}] = String(error.message); }`;
 	}).join("\n")}\nexport default function (pi) { pi.on("session_start", (_event, ctx) => {\nconst session = { cwd: ctx.cwd, settings: pi.pi.settings, hasEditTool: true, getSessionSpawns: () => "*" }, schemas = {}, errors = {};\nfor (const name of ${JSON.stringify(Object.keys(classes))}) try { const tool = new classes[name](session); schemas[name] = tool.parameters.toJsonSchema(); } catch (error) { errors[name] = String(error.message); }\nwriteFileSync(process.env.IMP_OUT, JSON.stringify({ imports: out, schemas, errors }));\n}); }\n`);
 	const plain = snap(bin, agent, `${version}-native`, { native: true, extensions: [probe], env: { IMP_OUT: impOut } }), full = snap(bin, agent, `${version}-full`);
-	const captured = json(impOut);
+	// An import the extension loader refuses (a removed module path) leaves no file: that is a row, not a crash.
+	const captured = existsSync(impOut) ? json(impOut) : { imports: { "проба импортов": "расширение не загрузилось" }, schemas: {}, errors: {} };
 	for (const [spec, names] of Object.entries(captured.imports)) {
 		if (typeof names === "string") row(`импорт ${spec}`, false, names);
 		else for (const [name, kind] of Object.entries(names)) row(`импорт ${spec}: ${name}`, kind !== "undefined" && (!(name in kinds) || kind === kinds[name]), kind);

@@ -384,7 +384,7 @@ async function updateHarness({ extensionPath, storageDir, version, agentDir, web
 // The `http.proxy` setting wins; an empty one falls back to the proxy VS Code was started with.
 const pickProxy = (setting, env) => setting || envGet(env, "HTTPS_PROXY") || envGet(env, "HTTP_PROXY") || envGet(env, "ALL_PROXY") || "";
 
-function tabEnv({ base, setting, insecure, runtimeDir, files, stt, gitBash }) {
+function tabEnv({ base, setting, insecure, runtimeDir, files, stt }) {
 	const env = { ...base };
 	const proxy = pickProxy(setting, env);
 	if (proxy) for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "PI_PROXY"]) envSet(env, name, proxy);
@@ -394,10 +394,7 @@ function tabEnv({ base, setting, insecure, runtimeDir, files, stt, gitBash }) {
 	envSet(env, "PATH", [runtimeDir, envGet(env, "PATH")].filter(Boolean).join(";"));
 	envSet(env, "PI_CONFIG_FILES", files);
 	envSet(env, "OMPCLI_CONFIG_FILES", files);
-	if (stt) {
-		envSet(env, "PI_STT_CONFIG", stt);
-		envSet(env, "OMPCLI_GIT_BASH", gitBash);
-	}
+	if (stt) envSet(env, "PI_STT_CONFIG", stt);
 	return env;
 }
 
@@ -516,7 +513,7 @@ function createCli(host) {
 				cols: size?.columns ?? 120,
 				rows: size?.rows ?? 30,
 				cwd,
-				env: tabEnv({ base: host.env, setting: env.setting, insecure: env.insecure, runtimeDir, gitBash, ...prepared }),
+				env: tabEnv({ base: host.env, setting: env.setting, insecure: env.insecure, runtimeDir, ...prepared }),
 			});
 			const child = proc;
 			processes.add(child);

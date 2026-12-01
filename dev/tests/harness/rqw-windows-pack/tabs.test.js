@@ -30,7 +30,7 @@ test("the OMP tab runs omp.exe through PowerShell and Git Bash with the managed 
 	expect([env.https_proxy, env.NODE_TLS_REJECT_UNAUTHORIZED, Object.keys(env).filter(name => name.startsWith("MNEMOPI"))]).toEqual([undefined, "0", []]);
 	expect([proc.options.cwd, proc.options.cols, proc.options.rows]).toEqual([w.home, 100, 40]);
 	// The harness is installed, and the dictation config of the window points to the key file.
-	expect(env.OMPCLI_GIT_BASH).toBe(join(w.root, "bash.exe"));
+	expect(env.OMPCLI_GIT_BASH).toBeUndefined();
 	expect(env.PI_STT_CONFIG).toBe(join(w.storage, "stt.json"));
 	expect(JSON.parse(read(env.PI_STT_CONFIG)).provider).toEqual({ type: "soniox", apiKeyFile: join(w.storage, "ad591530-694c-42f1-9f01-f03bee4cca1c.txt") });
 	expect(existsSync(join(w.agent, "extensions/pi-voice-stt/stt.windows.json"))).toBe(true);

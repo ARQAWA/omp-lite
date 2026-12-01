@@ -10,11 +10,11 @@ import reference from "./rqw-base-tools.reference.json";
 import texts from "./rqw-base-tools.texts.json";
 
 const TIMEOUT_MS = 30000, DRY_RUN_MS = 10000, MAX_FILE_BYTES = 4 * 1024 * 1024;
-const NATIVES = "@oh-my-pi/pi-natives", OMP = "@oh-my-pi/pi-coding-agent/", TUI = "@oh-my-pi/pi-tui/tools/output-meta";
+const NATIVES = "@oh-my-pi/pi-natives", OMP = "@oh-my-pi/pi-coding-agent/", TUI = "@oh-my-pi/pi-coding-agent/tools/output-meta-format";
 // OMP resolves its own packages for an extension only when the specifier is written out.
 const MODULES = {
 	[NATIVES]: () => import("@oh-my-pi/pi-natives"),
-	[TUI]: () => import("@oh-my-pi/pi-tui/tools/output-meta"),
+	[TUI]: () => import("@oh-my-pi/pi-coding-agent/tools/output-meta-format"),
 	[`${OMP}config/registry`]: () => import("@oh-my-pi/pi-coding-agent/config/registry"),
 	[`${OMP}config/model-resolver`]: () => import("@oh-my-pi/pi-coding-agent/config/model-resolver"),
 	[`${OMP}utils/file-display-mode`]: () => import("@oh-my-pi/pi-coding-agent/utils/file-display-mode"),
@@ -142,13 +142,8 @@ async function delegateGlob(args, ctx, signal, onUpdate, load) {
 	const { limit } = args;
 	if (limit !== undefined && (!Number.isFinite(limit) || limit <= 0)) return answer("Limit must be a positive number", true);
 	const native = Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined));
-	if (limit !== undefined) native.limit = Math.min(200, Math.max(1, Math.floor(limit)));
-	const result = await delegated(ctx, native, signal, onUpdate, load);
-	if (!(limit > 200) || result.isError || !result.details?.fileCount) return result;
-	const content = [...result.content], at = content.findLastIndex(block => block.type === "text");
-	if (at < 0) return result;
-	content[at] = { ...content[at], text: `${content[at].text}\n\nRequested limit ${limit} clamped to the max of 200` };
-	return { ...result, content };
+	if (limit !== undefined) native.limit = Math.max(1, Math.floor(limit));
+	return delegated(ctx, native, signal, onUpdate, load);
 }
 
 async function runGlob(params, ctx, signal, onUpdate, load) {
@@ -171,16 +166,9 @@ async function runGlob(params, ctx, signal, onUpdate, load) {
 		hidden: hidden !== false, gitignore: gitignore !== false, sortByMtime: true, timeoutMs: TIMEOUT_MS, signal,
 	});
 	const files = result.matches.map(match => match.path), output = [`Result of search in '${directory ?? "."}' (total ${files.length} files):`];
-	const cap = Math.min(100, Math.max(1, Math.floor(limit ?? 100)));
-	let used = output[0].length, count = 0;
-	for (const file of files) {
-		const line = `- ${file}`;
-		if (count >= cap || (count && used + line.length + 1 > 4800)) break;
-		output.push(line);
-		used += line.length + 1;
-		count++;
-	}
-	if (count < files.length) output.push(`... ${files.length - count} more files ... (Do a more specific search if needed)`);
+	const shown = files.slice(0, Math.min(500, Math.max(1, Math.floor(limit ?? 500))));
+	output.push(...shown.map(file => `- ${file}`));
+	if (shown.length < files.length) output.push(`... ${files.length - shown.length} more files ... (Do a more specific search if needed)`);
 	return answer(output.join("\n"));
 }
 

@@ -1,9 +1,8 @@
 import blockedModels from "./blocked-models.json";
 
-const providers = new Set(["anthropic", "openai-codex", "zai", "opencode-go", "openrouter"]);
+const providers = new Set(["anthropic", "openai-codex", "opencode-go"]);
 const blocked = new Set(blockedModels);
 const sonnet = "anthropic/claude-sonnet-5-5";
-const deepseek = "openrouter/deepseek/deepseek-v4.1-flash-1017";
 
 export default async function runtimeConfig(pi, modules) {
 	const [{ cfgEnabledModels }, { cfgCompactionModelThresholds }, { cfgTaskPerCallModelAllow }] = modules ?? await Promise.all([
@@ -24,12 +23,12 @@ export default async function runtimeConfig(pi, modules) {
 			const entries = new Map();
 			for (const model of registry.getAvailableForProviders(providers)) {
 				const id = `${model.provider}/${model.id}`;
-				if (/[,\s*?]/.test(id) || blocked.has(id) || (model.provider === "openrouter" && id !== deepseek)) continue;
+				if (/[,\s*?]/.test(id) || blocked.has(id)) continue;
 				if (model.provider === "opencode-go" && !goModels.includes(id)) continue;
 				entries.set(id, model.contextWindow);
 			}
 			const ids = [...entries.keys()].sort((a, b) => a === sonnet ? -1 : b === sonnet ? 1 : a.localeCompare(b));
-			const thresholds = Object.fromEntries(ids.filter(id => entries.get(id) >= 500000).map(id => [id, "f400000"]));
+			const thresholds = Object.fromEntries(ids.filter(id => entries.get(id) >= 500000).map(id => [id, entries.get(id) >= 600000 ? "f490000" : "f400000"]));
 			const current = allow(overrides);
 			if (!Bun.deepEquals(current, applied)) runtimeAllow = current;
 			const operator = allow(configOverlay) ?? allow(global);

@@ -1,6 +1,4 @@
 {
-	"keybind": "alt+w",
-	"input": "audio=Remote Audio",
 	"soniox": {
 		"baseUrl": "https://api.soniox.com",
 		"pollMs": 250,
@@ -15,16 +13,6 @@
 		}
 	},
 	"texts": {
-		"title": "voice",
-		"idle": "voice",
-		"recording": "recording",
-		"recordingHint": "· enter send · esc cancel",
-		"transcribing": "transcribing",
-		"transcribingHint": "· esc cancel",
-		"command": "Voice dictation check: /stt doctor",
-		"ready": "voice: ready (ffmpeg, Soniox key)",
-		"noKey": "no Soniox API key in ",
-		"noAudio": "ffmpeg wrote no audio.",
-		"silent": "the recording is silent: check the microphone and the audio redirection of the VDI client"
+		"noKey": "no Soniox API key in "
 	}
 }

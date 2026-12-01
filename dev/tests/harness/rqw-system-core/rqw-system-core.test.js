@@ -10,7 +10,7 @@ const rule = async name => {
 };
 const main = await rule("rqw-system-core-main");
 const sub = await rule("rqw-system-core-subagent");
-// OMP 19.1.1 capability/rule.ts ruleAppliesToAgent.
+// OMP 19.4.0 capability/rule.ts ruleAppliesToAgent.
 const applies = (pattern, name) => pattern === name || new Bun.Glob(pattern).match(name);
 
 function run(messages, kind) {
@@ -55,7 +55,7 @@ test("the OMP critical block leaves every request, the payload itself stays", ()
 	let handler;
 	core({ on: (name, fn) => name === "before_provider_request" && (handler = fn) });
 	const head = "<critical>\n- Each response MUST advance the task; completion only stopping condition.\n- MUST default to informed action; do not ask for confirmation when tools or repo context can answer.\n";
-	const main = `${head}- Before yielding, MUST verify significant behavioral changes: run the specific test, command, or scenario covering the change.\n</critical>`;
+	const main = `${head}- Before yielding, MUST verify every code change after your last edit: the cheapest checks that cover it, plus each edge case the request names. NEVER run checks while edits are still coming.\n- A reply to a code change MUST name the checks you ran after your last edit, and their results. None? You are not done: run them, then reply.\n</critical>`;
 	const sub = `${head}- Changes complete → yield; verification is main agent's job. NEVER run it yourself unless your assignment explicitly instructs it.\n</critical>`;
 	const other = "<critical>\nNEVER repeat successful setup.\n</critical>";
 	const payload = { system: [{ text: `</project-context>\n\n${main}\n\nappend` }], input: [{ content: [{ text: `ctx\n\n${sub}` }] }], tools: [{ description: other }], n: 1 };

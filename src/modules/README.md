@@ -20,7 +20,7 @@ README модуля описывает:
 - `rqw-reviewer` — приёмка: процедура `rqw-gate` с двумя ревьюерами, договор `rqw-contract`, задача тестировщика `rqw-qa`, входы `blindreview` и `highreview`. Кода нет. Тест: `dev/tests/harness/rqw-reviewer/`.
 - `rqw-base-tools` — тулинг файлов одним расширением: `grep`, `glob`, `read` по образцу Cursor с родным маршрутом для редких целей, свои описания `bash`, `edit`, `write`, указания для `eval`, сторож, правка по файлам, метка целого файла; настройки тулов в `rqw-base-tools.yml`. Тест: `dev/tests/harness/rqw-base-tools/`.
 - `rqw-codex-adapter` — одно расширение: делегирование как в Codex и три профиля сабагентов, `AGENTS.md` для сабагентов, Codex-поиск `web_search`, тюнинг транспорта Codex; настройки `task` в `rqw-codex-adapter.yml`. Тест: `dev/tests/harness/rqw-codex-adapter/`.
-- `rqw-windows-pack` — харнес на Windows VDI: расширение VS Code `arqawa.ompcli` (вкладки OMP, комплектные программы, Update, установка харнеса по манифесту) и своя диктовка через Soniox, только во вкладке OMP CLI. Тест: `dev/tests/harness/rqw-windows-pack/`.
+- `rqw-windows-pack` — харнес на Windows VDI: расширение VS Code `arqawa.ompcli` (вкладки OMP, комплектные программы, Update, установка харнеса по манифесту) и расшифровка родной диктовки OMP через Soniox, на Mac и на VDI. Тест: `dev/tests/harness/rqw-windows-pack/`.
 
 Каждый README описывает свой модуль.
 

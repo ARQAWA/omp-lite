@@ -45,9 +45,6 @@ async function programs(dist) {
 		await fsp.writeFile(to, data);
 	};
 	await fsp.copyFile(await cached("omp.exe", pin.assets.omp), path.join(out, pin.assets.omp.file));
-	// ffmpeg for dictation sits next to omp.exe: that folder is on PATH in every tab.
-	run("tar", ["-xf", await cached("ffmpeg.zip", pin.ffmpeg), "-C", temporary, pin.ffmpeg.member]);
-	await place(path.join(temporary, pin.ffmpeg.member), path.join(out, pin.ffmpeg.file), pin.ffmpeg.fileSha256);
 	run("tar", ["-xf", await cached("llama.zip", pin.llama), "-C", temporary, ...Object.keys(pin.llama.files)]);
 	for (const [name, sha256] of Object.entries(pin.llama.files)) await place(path.join(temporary, name), path.join(out, "llama", name), sha256);
 	// The redistributable is a WiX bundle: its attached container holds the cabinet with the x64 runtime.

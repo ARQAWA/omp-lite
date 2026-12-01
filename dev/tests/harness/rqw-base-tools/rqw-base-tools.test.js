@@ -55,7 +55,7 @@ function setup(natives = engine(), current = reference.settings, cwd = "/repo") 
 			: name.endsWith("registry") ? { lookup: key => ({ get: all => all[key] }) }
 			: name.endsWith("model-resolver") ? { formatModelStringWithRouting: model => `${model.provider}/${model.id}` }
 			: name.endsWith("file-display-mode") ? { resolveFileDisplayMode: session => ({ hashLines: session.hasEditTool && session.settings["edit.mode"] === "hashline" && !session.getActiveModelString()?.includes("deepseek") }) }
-			: name.endsWith("tools/output-meta") ? { stripOutputNotice: (text, meta) => meta.notice && text.endsWith(meta.notice) ? text.slice(0, -meta.notice.length) : text }
+			: name.endsWith("tools/output-meta-format") ? { stripOutputNotice: (text, meta) => meta.notice && text.endsWith(meta.notice) ? text.slice(0, -meta.notice.length) : text }
 			: name.endsWith("tools/read") ? { ReadTool: Base("read") } : name.endsWith("tools/grep") ? { GrepTool: Base("grep") } : name.endsWith("tools/glob") ? { GlobTool: Base("glob") }
 			: { approvalDirectoryKey: dir => `${dir}/`, approvalTreeSearchKey: key => `tree ${key}`, approvalCacheKeyForPath: path => path },
 	);
@@ -460,23 +460,25 @@ test("multiline grep on CRLF renders editable numbered rows without carriage ret
 	expect(text).not.toContain("\r");
 }));
 
-test("glob returns a full count above 200 and delegates the native shape", () => tmp(async dir => {
-	const files = Array.from({ length: 250 }, (_, i) => `d/f${250 - i}.txt`), natives = engine(files);
+test("glob returns a full count above 500 and delegates the native shape", () => tmp(async dir => {
+	const files = Array.from({ length: 600 }, (_, i) => `d/f${600 - i}.txt`), natives = engine(files);
 	const { tools, ctx, handlers } = setup(natives, undefined, dir), glob = tools.find(t => t.name === "glob"), target_directory = "src[1]";
 	await mkdir(join(dir, target_directory));
 	await handlers.session_start({}, ctx);
 	const run = async args => (await glob.execute("x", args, undefined, undefined, ctx)).content[0].text;
 	const result = await run({ glob_pattern: "./*.txt", target_directory, hidden: false, gitignore: false });
-	expect(result).toStartWith("Result of search in 'src[1]' (total 250 files):\n- d/f250.txt");
+	expect(result).toStartWith("Result of search in 'src[1]' (total 600 files):\n- d/f600.txt");
 	expect(glob.approvalCacheTargets({ glob_pattern: "README.md", target_directory })).toEqual([`tree ${join(dir, target_directory)}/`]);
-	expect(result).toContain("150 more files");
+	expect(result.split("\n").filter(line => line.startsWith("- "))).toHaveLength(500);
+	expect(result).toEndWith("... 100 more files ... (Do a more specific search if needed)");
+	expect(await run({ glob_pattern: "./*.txt", target_directory, limit: 900 })).toBe(result);
 	expect(natives.calls[0]).toMatchObject({ path: join(dir, target_directory), pattern: "**/*.txt", sortByMtime: true, hidden: false, gitignore: false });
 	ctx.invokeTool = async args => {
 		expect(Object.values(args).every(value => value !== undefined)).toBe(true);
-		if (args.limit !== undefined) expect(Number.isInteger(args.limit) && args.limit >= 1 && args.limit <= 200).toBe(true);
+		if (args.limit !== undefined) expect(Number.isInteger(args.limit) && args.limit >= 1).toBe(true);
 		return { content: [{ type: "text", text: JSON.stringify(args) }], details: { fileCount: 1 } };
 	};
-	expect(await run({ glob_pattern: "./*.txt", target_directory, limit: 2 })).toBe("Result of search in 'src[1]' (total 250 files):\n- d/f250.txt\n- d/f249.txt\n... 248 more files ... (Do a more specific search if needed)");
+	expect(await run({ glob_pattern: "./*.txt", target_directory, limit: 2 })).toBe("Result of search in 'src[1]' (total 600 files):\n- d/f600.txt\n- d/f599.txt\n... 598 more files ... (Do a more specific search if needed)");
 	for (const [args, native] of [
 		[{}, {}],
 		[{ path: undefined, hidden: undefined, gitignore: undefined, limit: undefined }, {}],
@@ -484,14 +486,13 @@ test("glob returns a full count above 200 and delegates the native shape", () =>
 		[{ target_directory: "tree", limit: 2 }, { path: "tree", limit: 2 }],
 		[{ path: "skill://*.md", hidden: false, gitignore: false, limit: 2 }, { path: "skill://*.md", hidden: false, gitignore: false, limit: 2 }],
 		[{ path: "skill://*.md", target_directory: "", limit: 10 }, { path: "skill://*.md", limit: 10 }],
-		[{ path: "skill://*.md", limit: 250 }, { path: "skill://*.md", limit: 200 }],
+		[{ path: "skill://*.md", limit: 250 }, { path: "skill://*.md", limit: 250 }],
 		[{ path: "skill://*.md", limit: 1.5 }, { path: "skill://*.md", limit: 1 }],
 		[{ path: "skill://*.md", limit: 0.5 }, { path: "skill://*.md", limit: 1 }],
 		[{ glob_pattern: "./*.txt", target_directory: "tree", limit: 2 }, { path: "tree/**/*.txt", limit: 2 }],
-		[{ glob_pattern: "skill://*.md", limit: 250, hidden: false }, { path: "skill://*.md", hidden: false, limit: 200 }],
+		[{ glob_pattern: "skill://*.md", limit: 250, hidden: false }, { path: "skill://*.md", hidden: false, limit: 250 }],
 	]) {
-		const notice = args.limit > 200 ? `\n\nRequested limit ${args.limit} clamped to the max of 200` : "";
-		expect(await run(args)).toBe(JSON.stringify(native) + notice);
+		expect(await run(args)).toBe(JSON.stringify(native));
 	}
 	ctx.invokeTool = async () => ({ content: [{ type: "text", text: "No files found matching pattern" }], details: { fileCount: 0 } });
 	expect(await run({ path: "skill://*.md", limit: 250 })).toBe("No files found matching pattern");
@@ -501,7 +502,7 @@ test("glob returns a full count above 200 and delegates the native shape", () =>
 	const root = await glob.execute("x", { glob_pattern: "*.txt", target_directory: "/" }, undefined, undefined, ctx);
 	expect(root.isError).toBe(true);
 	expect(root.content[0].text).toBe("Searching from root directory '/' is not allowed");
-	expect(natives.calls).toHaveLength(2);
+	expect(natives.calls).toHaveLength(3);
 }));
 
 test("read honors positive and negative offsets and delegates native targets", () => tmp(async dir => {
@@ -576,11 +577,11 @@ test("ranged read waits for earlier same-message bash before examining any file"
 }));
 
 test("the guard compares the native implementations, not the replacement descriptions", async () => {
-	const globSchema = { type: "object", properties: { path: { type: "string" }, hidden: { type: "boolean" }, gitignore: { type: "boolean" }, limit: { type: "integer", minimum: 1, maximum: 200 } } };
+	const globSchema = { type: "object", properties: { path: { type: "string" }, hidden: { type: "boolean" }, gitignore: { type: "boolean" }, limit: { type: "integer", minimum: 1 } } };
 	for (const [natives, warning] of [
 		[{ ...engine(), schemas: { glob: globSchema } }, undefined],
-		[{ ...engine(), schemas: { glob: { ...globSchema, properties: { ...globSchema.properties, limit: { type: "integer", minimum: 1, maximum: 199 } } } } }, "rqw-base-tools: native glob changed schema"],
-		[{ ...engine(), schemas: { glob: { ...globSchema, properties: { ...globSchema.properties, limit: { type: "integer", description: "{minimum: 1, maximum: 200}" } } } } }, "rqw-base-tools: native glob changed schema"],
+		[{ ...engine(), schemas: { glob: { ...globSchema, properties: { ...globSchema.properties, limit: { type: "integer", minimum: 1, maximum: 200 } } } } }, "rqw-base-tools: native glob changed schema"],
+		[{ ...engine(), schemas: { glob: { ...globSchema, properties: { ...globSchema.properties, limit: { type: "integer", description: "{minimum: 1}" } } } } }, "rqw-base-tools: native glob changed schema"],
 		[{ ...engine(), FileType: {} }, "rqw-base-tools: engine FileType.File changed"],
 		[{ ...engine(), descriptions: { grep: "changed" } }, "rqw-base-tools: native grep changed description"],
 		[{ ...engine(), fields: { read: ["path", "new"] } }, "rqw-base-tools: native read changed fields"],

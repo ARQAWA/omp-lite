@@ -63,14 +63,6 @@
 			"to": "extensions/rqw-harness-interface/index.js"
 		},
 		{
-			"from": "src/modules/rqw-harness-interface/advisor.js",
-			"to": "extensions/rqw-harness-interface/advisor.js"
-		},
-		{
-			"from": "src/modules/rqw-harness-interface/advisor.json",
-			"to": "extensions/rqw-harness-interface/advisor.json"
-		},
-		{
 			"from": "src/modules/rqw-harness-interface/model-picker.js",
 			"to": "extensions/rqw-harness-interface/model-picker.js"
 		},
@@ -141,6 +133,10 @@
 		{
 			"from": "src/modules/rqw-windows-pack/voice/stt.windows.json",
 			"to": "extensions/pi-voice-stt/stt.windows.json"
+		},
+		{
+			"from": "src/modules/rqw-windows-pack/voice/keybindings.yml",
+			"to": "keybindings.yml"
 		}
 	],
 	"vscode": {
@@ -266,7 +262,10 @@
 		"extensions/pi-voice-stt/src/utils/text.ts",
 		"extensions/pi-voice-stt/stt.json",
 		"agents/acceptor.md",
-		"skills/reviewer/SKILL.md"
+		"skills/reviewer/SKILL.md",
+		"extensions/rqw-harness-interface/advisor.js",
+		"extensions/rqw-harness-interface/advisor.json",
+		"rqw-advisor.json"
 	],
 	"config": [
 		{

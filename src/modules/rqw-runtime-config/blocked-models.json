@@ -23,22 +23,5 @@
 	"openai-codex/gpt-6-sol",
 	"openai-codex/gpt-6.1-sol",
 	"openai-codex/gpt-daybreak-blue-latest",
-	"openai-codex/gpt-image-2",
-	"zai/glm-4.5",
-	"zai/glm-4.5-air",
-	"zai/glm-4.5-flash",
-	"zai/glm-4.5v",
-	"zai/glm-4.6",
-	"zai/glm-4.6v",
-	"zai/glm-4.6v-flash",
-	"zai/glm-4.7",
-	"zai/glm-4.7-flash",
-	"zai/glm-4.7-flashx",
-	"zai/glm-5",
-	"zai/glm-5-turbo",
-	"zai/glm-5.1",
-	"zai/glm-5.2",
-	"zai/glm-5.3-flashx",
-	"zai/glm-5.3-flashx-legal",
-	"zai/glm-5v-turbo"
+	"openai-codex/gpt-image-2"
 ]

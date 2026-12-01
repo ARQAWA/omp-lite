@@ -2932,20 +2932,6 @@ Blind и high больше не различаются ни моделью, ни
 
 **Решение:** по просьбе владельца D-173 заменено: `web_search` снова использует `gpt-6-luna`, планировщик — `xhigh` и `service_tier: priority`. Основной чат не меняется.
 
-## D-176 — советник по запросу основного агента
-
-**Решение:** `rqw-harness-interface` включает тул `consult_advisor` только при On. Основной агент сам вызывает его на сложной развилке, после повторных сбоев или перед сдачей рискованной правки. Совет приходит в том же ходе. Это не встроенный Advisor: нет фоновых вызовов, второй сессии и инструментов у советника.
-
-**Пикер:** Ctrl+Shift+Up/Down открывает фиолетовое окно. Влево = Off, вправо = On, вверх/вниз = выбор модели. Повторное сочетание и Enter сохраняют, Esc отменяет. Режим по умолчанию Off. Модели: Opus 5.5, Fable 5.2, Astra 6.2, Sol 6.2. Усилие фиксировано: `medium`. Настройки советника сохраняются отдельно в `rqw-advisor.json` профиля.
-
-**Основание:** владелец назвал модели и усилие и согласовал управление: «Да, давай так и сделаем.»
-
-**Механика OMP 19.1.0:** `extensibility/extensions/types.ts` (тул и его активация), `session/session-context.ts` и `session/session-history-format.ts` (текущая ветка), `session/model-usage-journal.ts` (расход), `packages/agent/src/telemetry.ts` и `packages/ai/src/stream.ts` (запрос), `packages/tui/src/keys.ts` (клавиши). С `session.maxCost` вызов пропускается: расширению недоступен живой счётчик лимита.
-
-**Проверка:** `bun test dev/tests`: 109 pass. В OMP с локальным макетом провайдера Off не добавил тул или запрос. По Ctrl+Shift выбраны Fable и On. В запросе Fable был `medium`, текст задачи и вывод чтения. Секрет не отправлен. Совет дошёл до Sonnet в том же ходе. Esc, сохранение Off и старый пикер проверены.
-
-**Носители:** `src/modules/rqw-harness-interface/`, `dev/tests/harness/rqw-harness-interface/`, `install.manifest.json`.
-
 ## D-177 — GLM-5.3, Flash и FlashX в харнесе
 
 **Заменено решением D-178.**
@@ -3168,3 +3154,28 @@ Blind и high больше не различаются ни моделью, ни
 **Заменяет:** D-197 в части модели ревьюера.
 
 **Носители:** `src/modules/rqw-reviewer/skills/rqw-gate/SKILL.md`, `src/modules/rqw-reviewer/README.md`, `dev/tests/harness/rqw-reviewer/rqw-reviewer.test.js`.
+
+## D-199 — харнес на OMP 19.4.0
+
+**Решение:** харнес переведён с OMP 19.1.1 на 19.4.0 для проверки, без установки и доставки.
+
+1. `bump.js` обновил версии и пин `omp.exe` (SHA-256 `844fab3ddbb4666d7a4b69d778f4bc7f268267102738ee2030561561815ac23f`, 279476736 байт); версия расширения 0.0.24 → 0.0.25. `ffmpeg.exe` убран из пинов, сборки и теста.
+2. Подгонки без смены поведения: `stripOutputNotice` берётся из `tools/output-meta-format`; фильтр вырезает блок `<critical>` из четырёх строк; в описании `bash` нет `cwd`, текст «Another directory: `cd <dir> && command`.»; в описании `task` новая фраза про сборки и тесты заменена прежней «Every task MUST skip build/lint/tests/formatters mid-flight.»; эталон сторожа пересобран, схема `glob` без `maximum`.
+3. Настройки: `display.toolActivity: concise` вместо удалённого `hideToolActivity`; `task.crossInstance: false`; закрыты `arkanecloud`, `kimi-code-global`, `refuseless`, `verda`; мёртвый `google-antigravity` убран. Остальные новые умолчания приняты как есть.
+4. Провайдеры: открыты `anthropic`, `openai-codex`, `opencode-go`. `openrouter` и `zai` закрыты в `disabledProviders`. Убраны 17 записей `zai/*` в запрещённых моделях, алиасы пикера (`aliases` пуст), `providers.openrouterVariant`, раздел «Z.ai» и фраза про OpenRouter в `INSTALL.md`.
+5. Порог сжатия: окно от 600 000 даёт `f490000`, от 500 000 до 599 999 даёт `f400000`, меньше 500 000 порога от харнеса нет.
+6. `glob`: свой маршрут показывает до 500 путей, предел 4800 знаков убран. На родном маршруте наш обрез до 200 и приписка убраны: OMP 19.4.0 режет сам.
+7. Диктовка: родная диктовка OMP ведёт запись, значок и вставку текста, свой модуль записи выброшен. Расширение `pi-voice-stt` регистрирует провайдера `soniox` с моделью `stt-async-v6` (вид API `openai-transcriptions`); роль `dictation` указывает на неё, `stt.enabled: true`. `alt+w` задаёт `keybindings.yml` (`app.stt.toggle`), его ставит манифест. Ключ: `SONIOX_API_KEY` на Mac, файл по `PI_STT_CONFIG` на VDI, переменная главнее. `ffmpeg` и `OMPCLI_GIT_BASH` убраны. Переходник на Soniox — помеченный костыль: штатного крючка расшифровки для расширений нет, расширение один раз оборачивает глобальный `fetch`, запрос на адрес Soniox выполняется внутри процесса, прочие идут в родной `fetch`.
+8. Скрипты апдейта: список провайдеров читается из `compat/rules.json`, опора `PI_CONFIG_FILES` смотрит в `config/config-overlays.ts`, `scan.js` не падает, когда проба импортов не загрузилась; две новые опоры для переходника.
+
+**Основание:** владелец: «Берём родную диктовку OMP с переходником на Soniox и этими отличиями, свой модуль выбрасываю. Да?» «Да, берём.» Порог: «если у модели 600 тысяч и больше, то 490к». Провайдеры: «Джейлм, убирай полностью весь провайдер.» Глоб: «Ну пусть будет 500 строк будет по глобу.»
+
+**Заменяет:** D-180 и D-190 в части OpenRouter и Z.ai, D-188 в части порога для окон от 600 000.
+
+**Механика OMP 19.4.0:** `packages/coding-agent/src/stt/stt-controller.ts` (родная диктовка, роль `dictation`), `packages/ai/src/transcription/openai-transcriptions.ts` (запрос глобальным `fetch` на `<baseUrl>/audio/transcriptions`), `packages/catalog/src/types.ts` (вид `stt`), `config/model-registry.ts` (`registerProvider`), `config/keybindings/config-file.ts` (`keybindings.yml`), `tools/output-meta-format.ts`, `tools/glob.ts`, `prompts/system/project-prompt.md`, `packages/catalog/src/compat/rules.json`, `config/config-overlays.ts`.
+
+**Проверка:** `bun test dev/tests`: 112 pass, 0 fail. `scan.js 19.1.1 19.4.0`: сломано 0, долг 0, 192 из 192 проверок проходят. `verify.js`: 196 из 196 PASS.
+
+**Границы:** установка в `~/.omp/agent`, `omp update`, `verify.js --runtime`, `probe.js`, живой вызов Soniox, диктовка с микрофона на Mac и на VDI и выпуск VSIX не выполнялись.
+
+**Носители:** `src/modules/`, `install.manifest.json`, `dev/agents/omp-upgrade/`, `dev/tests/`, `INSTALL.md`.

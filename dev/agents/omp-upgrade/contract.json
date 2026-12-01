@@ -6,8 +6,8 @@
 	},
 	"providers": {
 		"config": "src/modules/rqw-runtime-config/config.yml",
-		"ids": "packages/catalog/src/compat/provider-ids.ts",
-		"open": ["anthropic", "openai-codex", "opencode-go", "openrouter", "zai"]
+		"ids": "packages/catalog/src/compat/rules.json",
+		"open": ["anthropic", "openai-codex", "opencode-go"]
 	},
 	"pin": "src/modules/rqw-windows-pack/vscode/runtime.json",
 	"exports": {
@@ -62,7 +62,9 @@
 		{ "use": "rqw-base-tools: порядок подготовки вызовов", "path": "packages/agent/src/agent-loop.ts", "has": "prepareToolCallDispatch" },
 		{ "use": "rqw-base-tools: режим меток по модели и доступности edit", "path": "packages/coding-agent/src/utils/file-display-mode.ts", "has": "resolveFileDisplayMode" },
 		{ "use": "rqw-base-tools: режимы edit", "path": "packages/coding-agent/src/edit/settings.ts", "has": "hashline" },
-		{ "use": "rqw-windows-pack: слои конфига на VDI", "path": "packages/coding-agent/src/config/settings.ts", "has": "PI_CONFIG_FILES" }
+		{ "use": "rqw-windows-pack: слои конфига на VDI", "path": "packages/coding-agent/src/config/config-overlays.ts", "has": "PI_CONFIG_FILES" },
+		{ "use": "rqw-windows-pack voice: расшифровка берёт глобальный fetch", "path": "packages/ai/src/transcription/openai-transcriptions.ts", "has": "options\\.fetch \\?\\? fetch[\\s\\S]*/audio/transcriptions" },
+		{ "use": "rqw-windows-pack voice: api openai-transcriptions даёт модели вид stt", "path": "packages/catalog/src/types.ts", "has": "\"openai-transcriptions\": \"stt\"" }
 	],
 	"stamps": ["src", "INSTALL.md", "AGENTS.md", "README.md", "dev/tests", "dev/agents", ":!dev/agents/omp-upgrade/evals"],
 	"extension": "src/modules/rqw-windows-pack/vscode/package.json",

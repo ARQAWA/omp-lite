@@ -1,10 +1,10 @@
 # rqw-runtime-config
 
-RQW Runtime Config: общие настройки и список моделей OMP 19.1.1.
+RQW Runtime Config: общие настройки и список моделей OMP 19.4.0.
 
 **Назначение:**
 1. общие настройки харнеса: провайдеры, модели, роли, тулы, интерфейс, служебное.
-2. единый список выбора и фиксированный порог `f400000` для окон от 500 000 токенов.
+2. единый список выбора и порог сжатия по окну модели: `f490000` от 600 000 токенов, `f400000` от 500 000 до 599 999, меньше 500 000 порога от харнеса нет.
 
 **Правило:** один ключ лежит в одном месте. Здесь только настройки, которые не принадлежат ни одному плагину. Свои настройки несут `rqw-base-tools`, `rqw-harness-interface`, `rqw-codex-adapter`. Итоговый конфиг это сумма их файлов.
 
@@ -14,11 +14,13 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Руление на лету:** `providers.openaiLiveSteering: true`. Сообщение, набранное во время ответа модели GPT-6, уходит в этот же ответ по WebSocket Codex, а не ждёт границы тула. Работает только на `openai-codex` и только пока соединение идёт по WebSocket (`providers.openaiWebsockets`, по умолчанию `auto`).
 
-**Экран:** `display.smoothStreaming: false` показывает текст и аргументы тулов по мере получения, без искусственной печати. Сам стриминг и остальные анимации не выключены. `display.collapseCompacted: true` прячет чат до компакшена за сводкой. `tui.autoGraph: "off"`: графиков под таблицами и запросов судье нет.
+**Экран:** `display.smoothStreaming: false` показывает текст и аргументы тулов по мере получения, без искусственной печати. Сам стриминг и остальные анимации не выключены. `display.collapseCompacted: true` прячет чат до компакшена за сводкой. `tui.autoGraph: "off"`: графиков под таблицами и запросов судье нет. `display.toolActivity: concise`: вызовы тулов идут одной строкой (время, статус, тул, цель), без аргументов и вывода.
 
-**Модели:** `anthropic`, `openai-codex`, `opencode-go`, `openrouter`, `zai`. Фильтр каталога задаёт `enabledModels` и `modelRoles.perCall` в сессии. Для OpenCode Go пропускаются только точные имена из `enabledModels` установочного фрагмента: `opencode-go/deepseek-v4.1-flash` и `opencode-go/hy4-flash-free`. Для остальных действует `blocked-models.json`. Из OpenRouter проходит только `openrouter/deepseek/deepseek-v4.1-flash-1017`; режим `floor` остаётся.
+**Окна omp:** `task.crossInstance: false`: агенты разных окон omp не читают и не будят друг друга.
 
-**Z.ai:** только Coding Plan, без GLM-5.3-FlashX-Legal. Платный `zai-api` выключен.
+**Диктовка:** `stt.enabled: true` и `modelRoles.dictation: soniox/stt-async-v6`: запись, значок и вставку текста ведёт родная диктовка OMP, расшифровку делает расширение `pi-voice-stt` из `rqw-windows-pack`. Клавишу `app.stt.toggle: alt+w` задаёт `keybindings.yml` того же модуля; `stt.submitTrigger` не задан, действует `never`.
+
+**Модели:** `anthropic`, `openai-codex`, `opencode-go`. Остальные провайдеры закрыты в `disabledProviders`. Фильтр каталога задаёт `enabledModels` и `modelRoles.perCall` в сессии. Для OpenCode Go пропускаются только точные имена из `enabledModels` установочного фрагмента: `opencode-go/deepseek-v4.1-flash` и `opencode-go/hy4-flash-free`. Для остальных действует `blocked-models.json`.
 
 **Хуки:** `session_start` отслеживает каталог и ограничения `perCall`. `session_shutdown` снимает обе подписки.
 
@@ -33,11 +35,9 @@ RQW Runtime Config: общие настройки и список моделей
 **Границы:**
 - **Обвязка Claude Code выключена:** в `disabledProviders` стоят `claude` (`.claude/` проекта и `~/.claude/`: `CLAUDE.md`, скиллы, команды, хуки, тулы, расширения, `settings.json`, `SYSTEM.md`, MCP), `claude-md` (`CLAUDE.md` в проекте и выше) и `claude-plugins` (плагины Claude Code и их сабагенты). Модели Claude и вход в подписку Anthropic работают. Не выключаются штатно: разовое чтение `~/.claude/history.jsonl` демоном подсказок композера при пустой базе, импорт `--from-claude`, `omp claude-trace`.
 - Фильтр действует в обычных списках выбора сессии и `perCall`. Отдельный каталог `omp models` и явный выбор через `--model`, `--models` или `/switch <имя>` не ограничены этим фильтром.
-- Новый провайдер надо добавить в список явно.
+- Новый провайдер надо добавить в список явно. Закрыты последние новые: `arkanecloud`, `kimi-code-global`, `refuseless`, `verda`.
 - Остальные окна сжимаются по правилам OMP.
 
-**Механика OMP 19.1.1**, каталог `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `config/model-settings.ts` (`modelRoles`, `enabledModels`, `disabledProviders`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveModelRoleValue`: роль это список через запятую, берётся первая доступная модель), `task/model-approval.ts` (список моделей в описании тула `task` строится из `perCall`), `session/settings.ts` (`providers.openrouterVariant`, подогрев, `retry.fallbackChains`), `session/cache-warmer.ts` (подогрев и стратегия), `tools/settings.ts` (`tools.approvalMode`, `dev.autoqaConsent`), `modes/controllers/event-controller.ts` (плавное появление текста и аргументов).
+**Механика OMP 19.4.0**, каталог `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `config/model-settings.ts` (`modelRoles`, `enabledModels`, `disabledProviders`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveModelRoleValue`: роль это список через запятую, берётся первая доступная модель), `task/model-approval.ts` (список моделей в описании тула `task` строится из `perCall`), `session/settings.ts` (подогрев, `retry.fallbackChains`), `session/cache-warmer.ts` (подогрев и стратегия), `tools/settings.ts` (`tools.approvalMode`, `dev.autoqaConsent`), `modes/controllers/event-controller.ts` (плавное появление текста и аргументов).
 
 Обновление каталога: `config/model-registry.ts` (`getAvailableForProviders`, `subscribeMirror`). Слои настроек: `config/settings.ts` (`mirrorState`: глобальный конфиг на Mac, `PI_CONFIG_FILES` на VDI). Выбор в сессии: `session/model-controls.ts` (`getAvailableModels`). Отдельный каталог: `cli/models-cli.ts`.
-
-**Маршруты Z.ai в OMP 19.1.1:** `packages/catalog/src/compat/rules/providers/zai.kdl`.

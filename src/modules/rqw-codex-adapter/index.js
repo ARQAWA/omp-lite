@@ -1,4 +1,4 @@
-// RQW Codex Adapter, OMP 19.1.1: opt-in delegation, AGENTS.md for subagents, live Codex web search, Codex transport.
+// RQW Codex Adapter, OMP 19.4.0: opt-in delegation, AGENTS.md for subagents, live Codex web search, Codex transport.
 import { existsSync } from "node:fs";
 import { withOAuthAccess } from "@oh-my-pi/pi-ai";
 import { lookup } from "@oh-my-pi/pi-coding-agent/config/registry";
@@ -19,12 +19,17 @@ const EDITS = {
 		cut: [
 			"most specific, ",
 			"MUST be used for exploratory codebase research, rapid code analysis, and broad pattern searches. ",
-			"; run once afterward",
 		],
 		add: "Do not spawn sub-agents unless the user or applicable AGENTS.md/skill instructions explicitly ask for sub-agents, delegation, or parallel agent work.",
 		swap: [
-			"Read-only research MUST use `scout` only when files unknown.",
-			"Omit `agent` by default: a general worker equal to you. `scout` only for read-only search over unknown files; `sonic` only for mechanical edits with exact instructions. The user names an agent type: pass it in `agent`. The user names a model or effort: set `model` to `provider/id:level` (your own model if none named), no `agent`. Levels: `low`, `medium`, `high`, `xhigh` (extra high), `max`; pass exactly the level the user says. In every task say how thorough to be and exactly what to return.",
+			[
+				"Read-only research MUST use `scout` only when files unknown.",
+				"Omit `agent` by default: a general worker equal to you. `scout` only for read-only search over unknown files; `sonic` only for mechanical edits with exact instructions. The user names an agent type: pass it in `agent`. The user names a model or effort: set `model` to `provider/id:level` (your own model if none named), no `agent`. Levels: `low`, `medium`, `high`, `xhigh` (extra high), `max`; pass exactly the level the user says. In every task say how thorough to be and exactly what to return.",
+			],
+			[
+				"Tasks NEVER run full builds or whole test suites mid-flight; you run those once at the join. A check scoped to the task's own files that finishes in seconds is fine.",
+				"Every task MUST skip build/lint/tests/formatters mid-flight.",
+			],
 		],
 	},
 	eval: {
@@ -47,7 +52,7 @@ function patch(tool) {
 	if (edit === EDITS.task) {
 		text = text.replace(/^(- `agent`:) most specific\./m, "$1");
 		if (!text.includes(edit.add)) text = text.replace(/\n|$/, `\n${edit.add}$&`);
-		text = text.replaceAll(...edit.swap);
+		for (const pair of edit.swap) text = text.replaceAll(...pair);
 	}
 	tool.description = text;
 }

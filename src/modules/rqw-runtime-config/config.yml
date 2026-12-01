@@ -1,5 +1,6 @@
 modelRoles:
   web: openai-codex/gpt-6-luna
+  dictation: soniox/stt-async-v6
 enabledModels:
   # Startup preference; the extension fills the live scope from the catalog.
   - anthropic/claude-sonnet-5-5
@@ -7,14 +8,10 @@ enabledModels:
   - "openai-codex/*"
   - opencode-go/deepseek-v4.1-flash
   - opencode-go/hy4-flash-free
-  - openrouter/deepseek/deepseek-v4.1-flash-1017
-  - "zai/*"
-# The :floor variant is what reaches the OpenRouter flex tier.
 providers:
-  openrouterVariant: floor
   cacheWarmingStrategy: keepalive
   openaiLiveSteering: true
-# Only anthropic, openai-codex, opencode-go, openrouter and zai stay open.
+# Only anthropic, openai-codex and opencode-go stay open.
 disabledProviders:
   - google
   - local
@@ -31,6 +28,7 @@ disabledProviders:
   - alibaba-coding-plan
   - alibaba-token-plan
   - apple
+  - arkanecloud
   - azure
   - baseten
   - cerebras
@@ -50,7 +48,6 @@ disabledProviders:
   - gitlab-duo
   - gitlab-duo-agent
   - gmi-cloud
-  - google-antigravity
   - google-vertex
   - groq
   - helmcode
@@ -58,6 +55,7 @@ disabledProviders:
   - inception
   - kilo
   - kimi-code
+  - kimi-code-global
   - litellm
   - lm-studio
   - meta
@@ -76,9 +74,11 @@ disabledProviders:
   - ollama-cloud
   - openai
   - opencode-zen
+  - openrouter
   - otari
   - qianfan
   - qwen-portal
+  - refuseless
   - sakana
   - sambanova
   - scaleway
@@ -94,6 +94,7 @@ disabledProviders:
   - umans
   - venice
   - vercel-ai-gateway
+  - verda
   - vllm
   - wafer-serverless
   - xai
@@ -103,6 +104,7 @@ disabledProviders:
   - xiaomi-token-plan-cn
   - xiaomi-token-plan-sgp
   - yolo-auto
+  - zai
   - zai-api
   - zenmux
   - zhipu-coding-plan
@@ -142,7 +144,7 @@ autolearn:
   enabled: false
 display:
   showTokenUsage: false
-  hideToolActivity: false
+  toolActivity: concise
   subagentLivePreview: false
   smoothStreaming: false
   shellVisualization: false
@@ -154,6 +156,10 @@ recap:
   idleSeconds: 600
 tools:
   approvalMode: yolo
+task:
+  crossInstance: false
+stt:
+  enabled: true
 startup:
   quiet: true
   showSplash: false
