@@ -11,6 +11,15 @@ OMP этот скилл не загружает: агент приходит п�
 
 Сторож пишет «native … changed description», после `omp update` харнес ведёт себя иначе или `omp --version` не равен `INSTALL.md`: это смена версии. Апдейт идёт целиком по чек-листу, не точечной правкой.
 
+## Общий поток
+
+1. `git pull --ff-only origin main`.
+2. `<old>`: версия в `INSTALL.md`. `<new>`: `omp update --check`.
+3. Равны: шаг 4. Разные: чек-лист ниже, целиком.
+4. `omp --version` другая: `omp update`. Таймаут от 15 минут: пакет до 125 МБ. Оборванный `omp update` оставляет без `omp`: запусти `npm install -g` с теми же пакетами, `buildNpmInstallArgs` в `update-cli.ts`.
+5. Установка: раздел «Обновление харнеса» в `INSTALL.md`.
+6. Отчёт: удалено, сохранено своё, дальше.
+
 ## Правила владельца
 
 1. минимум кода, тестов и строк: «самый микро- микро-нано-минимальный, минимально достаточный».
@@ -47,8 +56,7 @@ OMP этот скилл не загружает: агент приходит п�
 
 ### 1. версии и worktree
 
-- [ ] `git pull --ff-only origin main`. `<old>`: строка `omp/<версия>` в `INSTALL.md`. `<new>`: `omp update --check`. Версию назвал владелец: бери её.
-- [ ] `<old>` равна `<new>`: этапы 2-4 и 6 не нужны. `omp update`, если `omp --version` другая, затем раздел «Обновление харнеса» в `INSTALL.md`. Конец.
+- [ ] `<old>`: строка `omp/<версия>` в `INSTALL.md`. `<new>`: `omp update --check`. Версию назвал владелец: бери её.
 - [ ] у `<new>` есть релиз: `gh api repos/can1357/oh-my-pi/releases/tags/v<new> --jq .tag_name`. Релиза нет: это блокер. Разбор и план веди на последнем выпущенном релизе.
 - [ ] worktree от свежего `main`: `git status --short && git pull -q --ff-only && git worktree add -q -b omp-<new-через-дефис> ../omp-lite-worktrees/omp-<new-через-дефис> main`. Все правки только там.
 
