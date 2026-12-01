@@ -168,3 +168,6 @@ lsp:
 claudeResets:
   autoRedeem5h: "no"
   autoRedeemWeekly: "no"
+codexResets:
+  autoRedeem5h: "no"
+  autoRedeemWeekly: "no"

@@ -3190,3 +3190,15 @@ Blind и high больше не различаются ни моделью, ни
 **Границы:** запуск на Windows VDI не проверен.
 
 **Носители:** `src/modules/rqw-windows-pack/vscode/`; `dist/ompcli-0.0.25-win32-x64.vsix`; Marketplace `arqawa.ompcli`.
+
+## D-201 — запрет авто-сброса лимита Codex
+
+**Решение:** `rqw-runtime-config` задаёт `codexResets.autoRedeem5h: "no"` и `codexResets.autoRedeemWeekly: "no"`, как уже задано для `claudeResets`.
+
+**Основание:** владелец, 2026-12-01: «Да, записывай запрет Codex в харнес, оба ключа.»
+
+**Механика OMP 19.4.0:** `packages/coding-agent/src/session/settings.ts` (`codexResets.autoRedeem5h`, `codexResets.autoRedeemWeekly`).
+
+**Проверка:** `bun dev/agents/omp-upgrade/scripts/verify.js --runtime`: 202 из 202.
+
+**Носители:** `src/modules/rqw-runtime-config/config.yml`.
