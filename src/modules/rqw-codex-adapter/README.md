@@ -2,7 +2,7 @@
 
 RQW Codex Adapter: одно расширение OMP 19.4.0. Оно делает четыре вещи.
 
-1. **Делегирование как в Codex.** Сабагенты только по прямой просьбе. Агент по умолчанию равен главному. `scout` и `sonic` только по своему назначению. Прямые `agent()` и `workpool()` в `eval` блокируются. Из `task` убрано `; run once afterward`: прогон сборки и тестов после сабагентов не назначается.
+1. **Делегирование как в Codex.** Сабагенты только по прямой просьбе. Агент по умолчанию равен главному. `scout` и `sonic` только по своему назначению. Прямые `agent()` и `workpool()` в `eval` блокируются. В `task` фраза OMP `Tasks NEVER run full builds or whole test suites mid-flight; ...` заменена нашей: `Every task MUST skip build/lint/tests/formatters mid-flight.`
 2. **`AGENTS.md` для сабагентов.** Сабагент получает эти файлы так же, как главный агент.
 3. **Поиск.** `web_search` ищет в живом интернете через бэкенд ChatGPT Codex: планировщик `gpt-6-luna`, усилие `xhigh`.
 4. **Транспорт Codex.** Запросы `openai-codex-responses` с тулами получают `parallel_tool_calls: true`, `reasoning.context: all_turns`. `text.verbosity: low` шлёт сам OMP: настройка `textVerbosity`, по умолчанию `low`. Модель с `luna` в id получает `service_tier: priority`. Усилие не трогается.

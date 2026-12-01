@@ -3157,7 +3157,7 @@ Blind и high больше не различаются ни моделью, ни
 
 ## D-199 — харнес на OMP 19.4.0
 
-**Решение:** харнес переведён с OMP 19.1.1 на 19.4.0 для проверки, без установки и доставки.
+**Решение:** харнес переведён с OMP 19.1.1 на 19.4.0 и установлен на этом Mac; `main` и VSIX не тронуты.
 
 1. `bump.js` обновил версии и пин `omp.exe` (SHA-256 `844fab3ddbb4666d7a4b69d778f4bc7f268267102738ee2030561561815ac23f`, 279476736 байт); версия расширения 0.0.24 → 0.0.25. `ffmpeg.exe` убран из пинов, сборки и теста.
 2. Подгонки без смены поведения: `stripOutputNotice` берётся из `tools/output-meta-format`; фильтр вырезает блок `<critical>` из четырёх строк; в описании `bash` нет `cwd`, текст «Another directory: `cd <dir> && command`.»; в описании `task` новая фраза про сборки и тесты заменена прежней «Every task MUST skip build/lint/tests/formatters mid-flight.»; эталон сторожа пересобран, схема `glob` без `maximum`.
@@ -3167,6 +3167,7 @@ Blind и high больше не различаются ни моделью, ни
 6. `glob`: свой маршрут показывает до 500 путей, предел 4800 знаков убран. На родном маршруте наш обрез до 200 и приписка убраны: OMP 19.4.0 режет сам.
 7. Диктовка: родная диктовка OMP ведёт запись, значок и вставку текста, свой модуль записи выброшен. Расширение `pi-voice-stt` регистрирует провайдера `soniox` с моделью `stt-async-v6` (вид API `openai-transcriptions`); роль `dictation` указывает на неё, `stt.enabled: true`. `alt+w` задаёт `keybindings.yml` (`app.stt.toggle`), его ставит манифест. Ключ: `SONIOX_API_KEY` на Mac, файл по `PI_STT_CONFIG` на VDI, переменная главнее. `ffmpeg` и `OMPCLI_GIT_BASH` убраны. Переходник на Soniox — помеченный костыль: штатного крючка расшифровки для расширений нет, расширение один раз оборачивает глобальный `fetch`, запрос на адрес Soniox выполняется внутри процесса, прочие идут в родной `fetch`.
 8. Скрипты апдейта: список провайдеров читается из `compat/rules.json`, опора `PI_CONFIG_FILES` смотрит в `config/config-overlays.ts`, `scan.js` не падает, когда проба импортов не загрузилась; две новые опоры для переходника.
+9. Установка: `omp update` до 19.4.0, шаги 1-5 `INSTALL.md`. Конфиг начат с текущего: `config.bak` равен прежнему `config.yml`, ушли `providers.openrouterVariant` и `display.hideToolActivity`, своих ключей вне фрагментов и `modelRoles.default` не было.
 
 **Основание:** владелец: «Берём родную диктовку OMP с переходником на Soniox и этими отличиями, свой модуль выбрасываю. Да?» «Да, берём.» Порог: «если у модели 600 тысяч и больше, то 490к». Провайдеры: «Джейлм, убирай полностью весь провайдер.» Глоб: «Ну пусть будет 500 строк будет по глобу.»
 
@@ -3174,8 +3175,10 @@ Blind и high больше не различаются ни моделью, ни
 
 **Механика OMP 19.4.0:** `packages/coding-agent/src/stt/stt-controller.ts` (родная диктовка, роль `dictation`), `packages/ai/src/transcription/openai-transcriptions.ts` (запрос глобальным `fetch` на `<baseUrl>/audio/transcriptions`), `packages/catalog/src/types.ts` (вид `stt`), `config/model-registry.ts` (`registerProvider`), `config/keybindings/config-file.ts` (`keybindings.yml`), `tools/output-meta-format.ts`, `tools/glob.ts`, `prompts/system/project-prompt.md`, `packages/catalog/src/compat/rules.json`, `config/config-overlays.ts`.
 
-**Проверка:** `bun test dev/tests`: 112 pass, 0 fail. `scan.js 19.1.1 19.4.0`: сломано 0, долг 0, 192 из 192 проверок проходят. `verify.js`: 196 из 196 PASS.
+**Проверка:** `bun test dev/tests`: 112 pass, 0 fail. `scan.js 19.1.1 19.4.0`: сломано 0, долг 0, 192 из 192. `verify.js`: 196 из 196; `verify.js --runtime`: 200 из 200. Новый `omp` стартует без ошибок расширений. Диктовка: родной `STTController` OMP 19.4.0 с подставленным микрофоном принял две фразы из `say` (ru, en) и через установленный переходник получил от настоящего Soniox точный текст; отправки не было. Значения `cfg://` в новой сессии равны контракту.
 
-**Границы:** установка в `~/.omp/agent`, `omp update`, `verify.js --runtime`, `probe.js`, живой вызов Soniox, диктовка с микрофона на Mac и на VDI и выпуск VSIX не выполнялись.
+**Не пройдено:** `probe.js` 11 PASS, 4 FAIL. Строки «время хода», «счётчик тулов», «сторож молчит» падают из-за `tui.py` (не снимает OSC с ST-концом, ждёт `✔`, а OMP рисует `✓`); строка «запрос» из-за `tap.js` (`getAll()` не видит модель вида `stt`) и из-за `opencode-go/hy4-flash-free`: в живом каталоге OpenCode Go этого Mac её нет, есть `hy4`, `hy4-flash`, `hy4-preview`. Открыто: правка этих скриптов и судьба `hy4-flash-free` в `config.yml`.
+
+**Границы:** диктовка с микрофона на Mac и на VDI, ключ из файла `PI_STT_CONFIG` с живым Soniox, VDI, слияние в `main` и выпуск VSIX не проверены. Выпуск VSIX получит свою запись.
 
 **Носители:** `src/modules/`, `install.manifest.json`, `dev/agents/omp-upgrade/`, `dev/tests/`, `INSTALL.md`.
