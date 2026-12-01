@@ -6,7 +6,7 @@ export default function tap(pi) {
 	pi.on("before_provider_request", (event, ctx) => {
 		const record = { model: `${ctx.model?.provider}/${ctx.model?.id}`, api: ctx.model?.api, agent: ctx.agent?.kind, payload: event.payload };
 		try {
-			record.models = ctx.modelRegistry.getAll().map(model => `${model.provider}/${model.id}`);
+			record.models = ctx.modelRegistry.getAll("all").map(model => `${model.provider}/${model.id}`);
 		} catch {}
 		if (process.env.TAP_LOG) appendFileSync(process.env.TAP_LOG, `${JSON.stringify(record)}\n`);
 		if (process.env.TAP_OUT) {

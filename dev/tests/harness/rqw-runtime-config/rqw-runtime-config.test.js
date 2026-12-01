@@ -77,14 +77,13 @@ test("the live catalog updates both model lists and compaction thresholds", asyn
 });
 
 test("OpenCode Go keeps only its configured models as the catalog updates", async () => {
-	const ids = ["deepseek-v4.1-flash", "hy4-flash-free"];
-	const enabled = ids.map(id => `opencode-go/${id}`);
+	const enabled = ["opencode-go/deepseek-v4.1-flash"];
 	expect(config.enabledModels.filter(id => id.startsWith("opencode-go/"))).toEqual(enabled);
-	for (const overlay of [{}, { enabledModels: ["opencode-go/hy4-flash-free"] }]) {
-		const models = [model("opencode-go", ids[0]), model("opencode-go", "hungerg-free")];
+	for (const overlay of [{}, { enabledModels: ["opencode-go/new-model"] }]) {
+		const models = [model("opencode-go", "deepseek-v4.1-flash"), model("opencode-go", "hungerg-free")];
 		const { scope, discover, shutdown } = await session(models, [], [], overlay);
 		expect(scope.enabled).toEqual(overlay.enabledModels ? ["rqw/no-model"] : [enabled[0]]);
-		models.push(model("opencode-go", ids[1]), model("opencode-go", "new-model"));
+		models.push(model("opencode-go", "new-model"));
 		discover();
 		const expected = overlay.enabledModels ?? enabled;
 		expect(scope.enabled).toEqual(expected);

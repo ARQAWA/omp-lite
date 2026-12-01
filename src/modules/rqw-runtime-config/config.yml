@@ -7,7 +7,6 @@ enabledModels:
   - "anthropic/*"
   - "openai-codex/*"
   - opencode-go/deepseek-v4.1-flash
-  - opencode-go/hy4-flash-free
 providers:
   cacheWarmingStrategy: keepalive
   openaiLiveSteering: true

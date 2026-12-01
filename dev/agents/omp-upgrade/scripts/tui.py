@@ -22,7 +22,7 @@ def pump(seconds):
                 return
 
 def plain(text):
-    return re.sub(r"\x1b\[[0-9;:?<>=]*[A-Za-z~]|\x1b\][^\x07]*\x07|\x1b[=>()][0-9A-B]?", "", text)
+    return re.sub(r"\x1b\[[0-9;:?<>=]*[A-Za-z~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[=>()][0-9A-B]?", "", text)
 
 def wait(text, seconds, start=0):
     end = time.time() + seconds
@@ -71,6 +71,6 @@ if not gone:
     os.kill(pid, 9)
     os.waitpid(pid, 0)
 pump(0.3)
-out["сторож молчит"] = out["время хода"] and "\u2714 Read a.txt" in plain(seen[mark:]) and "rqw-base-tools:" not in plain(seen)
+out["сторож молчит"] = out["время хода"] and "\u2713 read a.txt" in plain(seen[mark:]) and "rqw-base-tools:" not in plain(seen)
 open(os.path.join(folder, "tty.raw"), "w").write(seen)
 print(json.dumps(out, ensure_ascii=False))
