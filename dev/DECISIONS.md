@@ -3212,3 +3212,15 @@ Blind и high больше не различаются ни моделью, ни
 **Заменяет:** D-195 в части «не OMP» и строки `AGENTS.md`.
 
 **Носители:** `AGENTS.md`, `INSTALL.md`, `dev/agents/omp-upgrade/SKILL.md`.
+
+## D-203 — модуль rqw-skills с картой ленивой загрузки гайдов agentskills.io
+
+**Решение:** добавлен текстовый модуль `src/modules/rqw-skills/` без JS-кода. Скилл `rqw-skills/SKILL.md` (87 строк, `description` 487 знаков, без внешних URL) ведёт создание, изменение и оптимизацию скиллов из текущей сессии, `CLAUDE.md`, `AGENTS.md` и `git` с аудитом строк, `Gotchas` и обязательным параллельным прогоном 2–3 реальных evals через `task` (для файловых правок — в изолированной копии `/tmp/skill-eval-<id>`). В `skills/rqw-skills/references/` хранятся пять дословных гайдов `agentskills.io` (`best-practices.md`, `specification.md`, `evaluating-skills.md`, `optimizing-descriptions.md`, `using-scripts.md`, сняты только шапка `Documentation Index`, JSX `theme={null}` и внешние перекрёстные ссылки переведены на `references/*.md`). В `SKILL.md` дана древовидная карта с точными нативными селекторами `skill://rqw-skills/references/<file>.md:<start>-<end>` (без `offset`/`limit`, так как `rqw-base-tools` `runRead` отклоняет `offset`/`limit` на `skill://`, а без них делегирует нативный селектор в OMP 19.4.0 `packages/coding-agent/src/tools/read.ts`). В `install.manifest.json` добавлены шесть записей; тесты и `evals.json` лежат в `dev/tests/harness/rqw-skills/`.
+
+**Основание:** поручения владельца 2026-12-06/07: мета-скилл создания, правки и оптимизации скиллов по промпту владельца и дословным материалам `agentskills.io` с древовидной картой ленивой загрузки, автономное выполнение, blind review, локальная установка и `git push`.
+
+**Механика OMP 19.4.0:** `packages/coding-agent/src/discovery/builtin.ts` (подхват `.omp/skills` и `~/.omp/agent/skills`), `packages/coding-agent/src/tools/read.ts` (`#handleInternalUrl`, нативные диапазоны `:start-end` на `skill://`).
+
+**Проверка:** все инварианты модуля, манифеста и 13 диапазонов карты проверены `node`; живые прогоны на `anthropic/claude-sonnet-5-5:high` и `opencode-go/deepseek-v4.1-flash:high` подтвердили активацию с первого хода, ленивое чтение `skill://...:start-end` без ошибок и параллельный запуск 3 evals. Приёмка OMP Sonnet 5.5 High blind review (`rqw-gate`, `lost.md` + `extra.md`): два круга подряд `CLEAN`, 0 серьёзных находок. `bun test dev/tests` не запускался: на машине отсутствует бинарь `bun` (`/tmp/bun-tmp` пуст).
+
+**Носители:** `src/modules/rqw-skills/`, `src/modules/README.md`, `install.manifest.json`, `dev/tests/harness/rqw-skills/`, установленные файлы в `~/.omp/agent/skills/rqw-skills/`.
