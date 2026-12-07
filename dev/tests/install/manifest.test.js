@@ -48,6 +48,11 @@ test("rqw-base-tools replaces the old installed base-tools", () => {
 
 test("the retired paid Z.ai fragment is removed from installations", () => expect(manifest.remove).toContain("zai-models.yml"));
 
+test("rqw-skill-design replaces the old rqw-skills skill paths", () => {
+	expect(manifest.files).toContainEqual({ from: "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md", to: "skills/rqw-skill-design/SKILL.md" });
+	expect(manifest.remove).toContain("skills/rqw-skills/SKILL.md");
+});
+
 test("targets stay inside the agent root and are unique", () => {
 	const targets = new Set();
 	for (const entry of manifest.files) {

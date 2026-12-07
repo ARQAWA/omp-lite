@@ -1,6 +1,6 @@
 ---
-name: rqw-skills
-description: "Use this skill when creating, editing, updating, refactoring, or optimizing ANY agent skill (SKILL.md). ALWAYS read this skill first before touching any SKILL.md, even if the user gives an exact path or does not say 'skill' directly (e.g. 'turn this into a process', 'save this workflow', 'fix our skill after this mistake', 'trim this skill', 'создай скилл', 'обнови скилл', 'измени скилл', 'оптимизируй скилл', 'преврати в процесс'). Not for non-skill docs like README.md or AGENTS.md."
+name: rqw-skill-design
+description: "Use this skill when creating, analyzing, auditing, editing, updating, refactoring, or optimizing ANY agent skill (SKILL.md), including read-only skill analysis or proposing optimizations. ALWAYS read this skill first before analyzing or touching any SKILL.md, even if given an exact path or indirect wording ('turn this into a process', 'save this workflow', 'fix our skill after this mistake', 'анализ скилла', 'проанализируй скилл', 'создай скилл', 'обнови скилл', 'оптимизируй скилл', 'преврати в процесс'). Not for non-skill docs like README.md or AGENTS.md."
 ---
 
 # Agent Skills Workflow
@@ -13,7 +13,7 @@ Default to editing an existing skill when one already covers the domain; create 
 Read only the files or line slices needed for the current task using native `:start-end` selectors on `skill://` paths (omit `offset`/`limit` on `skill://` URIs, or read the whole `skill://` file when covering all of it). Never fetch external web URLs.
 
 ```text
-skill://rqw-skills/
+skill://rqw-skill-design/
 ├── SKILL.md
 └── references/
     ├── best-practices.md
@@ -25,19 +25,19 @@ skill://rqw-skills/
 
 | Lazy-load target (copy-ready `read` path) | Section | When to read |
 | --- | --- | --- |
-| `skill://rqw-skills/references/best-practices.md:5-31` | Start from real expertise | Creating a skill from a session or project artifacts |
-| `skill://rqw-skills/references/best-practices.md:32-43` | Refine with real execution | Reviewing eval traces or iterating after runs |
-| `skill://rqw-skills/references/best-practices.md:44-89` | Spending context wisely | Auditing lines, scoping coherent units, splitting to `references/` |
-| `skill://rqw-skills/references/best-practices.md:90-158` | Calibrating control | Choosing strict commands vs guidelines, defaults, procedures over declarations |
-| `skill://rqw-skills/references/best-practices.md:159-267` | Patterns for effective instructions | Writing `Gotchas`, `assets/` templates, checklists, validation loops, plan-validate-execute |
-| `skill://rqw-skills/references/specification.md:5-206` | Directory structure and `SKILL.md` format | Checking frontmatter fields (`compatibility`, `license`, `metadata`, `allowed-tools`) or strict naming rules |
-| `skill://rqw-skills/references/specification.md:207-271` | Optional dirs, progressive disclosure, validation | Adding `scripts/`, `references/`, `assets/` or checking validation rules |
-| `skill://rqw-skills/references/evaluating-skills.md:7-124` | Designing test cases and running evals | Structuring `evals/evals.json` or multi-case eval runs |
-| `skill://rqw-skills/references/evaluating-skills.md:125-297` | Assertions, grading, iterating | Writing grading rubrics or analyzing failure patterns across trials |
-| `skill://rqw-skills/references/optimizing-descriptions.md:9-72` | Triggering, writing descriptions, trigger queries | Tuning `description` or writing should-trigger / near-miss queries |
-| `skill://rqw-skills/references/optimizing-descriptions.md:73-189` | Testing triggers, splits, optimization loop | Running quantitative trigger-rate optimization |
-| `skill://rqw-skills/references/using-scripts.md:7-122` | One-off commands and referencing scripts | Calling CLI tools or wiring `scripts/` from `SKILL.md` |
-| `skill://rqw-skills/references/using-scripts.md:123-301` | Self-contained scripts and agentic CLI design | Writing new bundled scripts in `scripts/` |
+| `skill://rqw-skill-design/references/best-practices.md:5-31` | Start from real expertise | Creating a skill from a session or project artifacts |
+| `skill://rqw-skill-design/references/best-practices.md:32-43` | Refine with real execution | Reviewing eval traces or iterating after runs |
+| `skill://rqw-skill-design/references/best-practices.md:44-89` | Spending context wisely | Auditing lines, scoping coherent units, splitting to `references/` |
+| `skill://rqw-skill-design/references/best-practices.md:90-158` | Calibrating control | Choosing strict commands vs guidelines, defaults, procedures over declarations |
+| `skill://rqw-skill-design/references/best-practices.md:159-267` | Patterns for effective instructions | Writing `Gotchas`, `assets/` templates, checklists, validation loops, plan-validate-execute |
+| `skill://rqw-skill-design/references/specification.md:5-206` | Directory structure and `SKILL.md` format | Checking frontmatter fields (`compatibility`, `license`, `metadata`, `allowed-tools`) or strict naming rules |
+| `skill://rqw-skill-design/references/specification.md:207-271` | Optional dirs, progressive disclosure, validation | Adding `scripts/`, `references/`, `assets/` or checking validation rules |
+| `skill://rqw-skill-design/references/evaluating-skills.md:7-124` | Designing test cases and running evals | Structuring `evals/evals.json` or multi-case eval runs |
+| `skill://rqw-skill-design/references/evaluating-skills.md:125-297` | Assertions, grading, iterating | Writing grading rubrics or analyzing failure patterns across trials |
+| `skill://rqw-skill-design/references/optimizing-descriptions.md:9-72` | Triggering, writing descriptions, trigger queries | Tuning `description` or writing should-trigger / near-miss queries |
+| `skill://rqw-skill-design/references/optimizing-descriptions.md:73-189` | Testing triggers, splits, optimization loop | Running quantitative trigger-rate optimization |
+| `skill://rqw-skill-design/references/using-scripts.md:7-122` | One-off commands and referencing scripts | Calling CLI tools or wiring `scripts/` from `SKILL.md` |
+| `skill://rqw-skill-design/references/using-scripts.md:123-301` | Self-contained scripts and agentic CLI design | Writing new bundled scripts in `scripts/` |
 
 ## 1. Mode and Evidence Gather (1 Parallel Turn)
 

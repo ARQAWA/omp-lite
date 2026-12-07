@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 
 const dir = `${import.meta.dir}/../../../../src/modules/rqw-skills`;
-const skillDir = `${dir}/skills/rqw-skills`;
+const skillDir = `${dir}/skills/rqw-skill-design`;
 const skillPath = `${skillDir}/SKILL.md`;
 const refFiles = [
 	"best-practices.md",
@@ -11,10 +11,12 @@ const refFiles = [
 	"using-scripts.md",
 ];
 
-test("rqw-skills SKILL.md obeys agentskills.io limits and stays offline", async () => {
+test("rqw-skill-design SKILL.md obeys agentskills.io limits and stays offline", async () => {
 	const raw = await Bun.file(skillPath).text();
 	const front = Bun.YAML.parse(raw.split("---")[1]);
-	expect(front.name).toBe("rqw-skills");
+	expect(front.name).toBe("rqw-skill-design");
+	expect(front.description).toContain("analyzing");
+	expect(front.description).toContain("анализ скилла");
 	expect(front.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 	expect(front.name.length).toBeLessThanOrEqual(64);
 	expect(typeof front.description).toBe("string");
@@ -39,9 +41,9 @@ test("lazy-load reference map line ranges match actual verbatim reference files"
 		expect(refText.length).toBeGreaterThan(5000);
 		expect(refText).not.toContain("Documentation Index");
 		expect(refText).not.toContain("theme={null}");
-		expect(raw).toContain(`skill://rqw-skills/references/${name}`);
+		expect(raw).toContain(`skill://rqw-skill-design/references/${name}`);
 	}
-	const rows = [...raw.matchAll(/`skill:\/\/rqw-skills\/references\/([^:`]+):(\d+)-(\d+)`/g)];
+	const rows = [...raw.matchAll(/`skill:\/\/rqw-skill-design\/references\/([^:`]+):(\d+)-(\d+)`/g)];
 	expect(rows.length).toBeGreaterThanOrEqual(10);
 	for (const [, name, s, e] of rows) {
 		const lines = (await Bun.file(`${skillDir}/references/${name}`).text()).split("\n");

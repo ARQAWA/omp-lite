@@ -127,28 +127,28 @@
 			"to": "skills/rqw-qa/SKILL.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/rqw-skills/SKILL.md",
-			"to": "skills/rqw-skills/SKILL.md"
+			"from": "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md",
+			"to": "skills/rqw-skill-design/SKILL.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/rqw-skills/references/best-practices.md",
-			"to": "skills/rqw-skills/references/best-practices.md"
+			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/best-practices.md",
+			"to": "skills/rqw-skill-design/references/best-practices.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/rqw-skills/references/specification.md",
-			"to": "skills/rqw-skills/references/specification.md"
+			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/specification.md",
+			"to": "skills/rqw-skill-design/references/specification.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/rqw-skills/references/evaluating-skills.md",
-			"to": "skills/rqw-skills/references/evaluating-skills.md"
+			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/evaluating-skills.md",
+			"to": "skills/rqw-skill-design/references/evaluating-skills.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/rqw-skills/references/optimizing-descriptions.md",
-			"to": "skills/rqw-skills/references/optimizing-descriptions.md"
+			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/optimizing-descriptions.md",
+			"to": "skills/rqw-skill-design/references/optimizing-descriptions.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/rqw-skills/references/using-scripts.md",
-			"to": "skills/rqw-skills/references/using-scripts.md"
+			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/using-scripts.md",
+			"to": "skills/rqw-skill-design/references/using-scripts.md"
 		},
 		{
 			"from": "src/modules/rqw-windows-pack/voice/index.js",
@@ -289,7 +289,13 @@
 		"skills/reviewer/SKILL.md",
 		"extensions/rqw-harness-interface/advisor.js",
 		"extensions/rqw-harness-interface/advisor.json",
-		"rqw-advisor.json"
+		"rqw-advisor.json",
+		"skills/rqw-skills/SKILL.md",
+		"skills/rqw-skills/references/best-practices.md",
+		"skills/rqw-skills/references/specification.md",
+		"skills/rqw-skills/references/evaluating-skills.md",
+		"skills/rqw-skills/references/optimizing-descriptions.md",
+		"skills/rqw-skills/references/using-scripts.md"
 	],
 	"config": [
 		{
