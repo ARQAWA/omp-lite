@@ -3267,3 +3267,19 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** `bun test dev/tests` (на `bun` 1.4.5): 118 pass, 0 fail, 1287 `expect()` по всем 18 файлам тестов. Файлы манифеста обновлены в `~/.omp/agent/` (40 скопированы, 39 сверены `cmp`), 6 старых файлов `skills/rqw-skills/*` удалены.
 
 **Носители:** `src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md`, `src/modules/rqw-skills/README.md`, `src/modules/README.md`, `install.manifest.json`, `dev/tests/harness/rqw-skills/rqw-skills.test.js`, `dev/tests/install/manifest.test.js`, установленный каталог `~/.omp/agent/skills/rqw-skill-design/`.
+
+## D-207 — четыре модели OpenCode Go в пикере
+
+**Решение:** в `enabledModels` фрагмента `rqw-runtime-config/config.yml` у OpenCode Go четыре точных имени: `opencode-go/beam-contributor`, `opencode-go/deepseek-v4.1-flash`, `opencode-go/hy4-flash`, `opencode-go/subq-savant-1.4-free`. Остальное без правок: алиасы пикера пусты (имена каталога короткие и однозначные: `Beam Contributor`, `DeepSeek V4.1 Flash 1017`, `Hy4 flash`, `SubQ Savant 1.4 Free`), пороги сжатия считает модуль по окну (все четыре от 600 000: `f490000`), `perCall` берёт тот же список.
+
+**Основание:** владелец, 2026-12-07: добавить в пикер DeepSeek V4.1 Flash 1017, Beam Contributor, Hy4 flash и SubQ Savant 1.4, закоммитить и запушить для других систем.
+
+**Уточняет:** D-190 и D-199 п. 4 в части списка Go.
+
+**Механика OMP 19.4.0:** `packages/coding-agent/src/session/model-controls.ts` (фильтр по `enabledModels`); окна и имена из `omp models opencode-go`.
+
+**Границы:** `Beam Contributor` бесплатна за обучение на запросах: нужна галочка «Allow paid endpoints that train on request data» в Settings › Privacy консоли OpenCode, регионы ограничены (не Россия и др.). `SubQ Savant 1.4 Free` и `Beam Contributor` бесплатны на ограниченное время: имя может пропасть из каталога. Без входа в OpenCode Go модели в пикере не видны.
+
+**Проверка:** `bun test dev/tests`: 118 pass, 0 fail. Новая сессия `omp --mode rpc`, `get_available_models`: четыре модели Go в списке. Пикер вручную не открывался. Живой `~/.omp/agent/config.yml` дополнен теми же четырьмя строками.
+
+**Носители:** `src/modules/rqw-runtime-config/{config.yml,README.md}`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `INSTALL.md`.
