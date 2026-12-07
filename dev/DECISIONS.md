@@ -3224,3 +3224,18 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** все инварианты модуля, манифеста и 13 диапазонов карты проверены `node`; живые прогоны на `anthropic/claude-sonnet-5-5:high` и `opencode-go/deepseek-v4.1-flash:high` подтвердили активацию с первого хода, ленивое чтение `skill://...:start-end` без ошибок и параллельный запуск 3 evals. Приёмка OMP Sonnet 5.5 High blind review (`rqw-gate`, `lost.md` + `extra.md`): два круга подряд `CLEAN`, 0 серьёзных находок. `bun test dev/tests` не запускался: на машине отсутствует бинарь `bun` (`/tmp/bun-tmp` пуст).
 
 **Носители:** `src/modules/rqw-skills/`, `src/modules/README.md`, `install.manifest.json`, `dev/tests/harness/rqw-skills/`, установленные файлы в `~/.omp/agent/skills/rqw-skills/`.
+
+## D-204 — оптимизация rqw-reviewer по канону rqw-skills
+
+**Решение:** скиллы ревью (`blindreview`, `highreview`, `rqw-gate/SKILL.md`, `rqw-gate/lost.md`, `rqw-gate/extra.md`) оптимизированы по `rqw-skills` и живым прогонам без смены инвариантов D-098, D-110, D-113, D-156, D-189, D-197 и D-198 (`openai-codex/gpt-6.1-terra:high`, два ревьюера без профилей, `hide: true`, без кода, `rqw-contract` и `rqw-qa` не тронуты).
+
+1. `blindreview/SKILL.md` (384 знака) и `highreview/SKILL.md` (286 знаков): императивные `Use this skill when...` описания с EN/RU триггерами и явным исключением обычного code review и друг друга; тела остались по 9 строк.
+2. `rqw-gate/SKILL.md` (81 строка): сжата форма сдачи, структурирован вызов `task` в шаге 3.1, ответы `FINDINGS` без `level: serious` (только `note`) считаются `CLEAN`, добавлен `## Gotchas` (включая запрет главному агенту читать или вставлять тексты `lost.md`/`extra.md`).
+3. `rqw-gate/lost.md` (75 строк) и `rqw-gate/extra.md` (70 строк): остались цельными (без лишнего хода чтения); уточнён вердикт `CLEAN` при нуле `serious` и строгий шаблон ответа; уточнены подсчёт строк в `lost.md` при `note`, проверка до трёх реплик сессии и чтение файлов `Work` при git `base`; из `extra.md` убраны скопированные из `lost.md` пункты (`what if`, `request to add`, `item is done`) и выровнена строка про правила репозитория; сохранён жёсткий запрет запусков D-189; добавлен универсальный `## Gotchas` без привязки к `omp-lite`.
+4. `dev/tests/harness/rqw-reviewer/evals.json`: добавлены 3 сценария в `dev/` (`rqw-reviewer.test.js` не менялся по D-113).
+
+**Основание:** поручения владельца 2026-12-07: проанализировать и оптимизировать скилл ревью на базе `rqw-skills`, проверить план и сборку блайнд ревьюером, прогнать приёмку на Sonnet High / Terra High / DeepSeek High, сверить с прошлыми сессиями (`01a21662`, `123f97bb`, `01a1f218`), довести до `CLEAN`, закоммитить, установить локально и запушить.
+
+**Проверка:** все утверждения `rqw-reviewer.test.js` и правила `rqw-skills` проверены `node` (`bun test` не запускался: бинарь `bun` отсутствует на машине). Свежие 9 прогонов `omp --thinking high` на финальном коммите: Sonnet High 3/3 PASS (11/14/5 с), Terra High 3/3 PASS (24/23/11 с), DeepSeek High 2/3 PASS (56/52/7 с; в одном прогоне `e2` `lost` пропустил отсутствие описания параметров). Приёмка `rqw-gate` (`lost.md` + `extra.md`): два круга подряд `CLEAN` (круги 3 и 4 без правок между ними, 0 серьёзных находок). Файлы манифеста установлены в `~/.omp/agent/` и сверены `cmp`.
+
+**Носители:** `src/modules/rqw-reviewer/skills/{blindreview,highreview,rqw-gate}/`, `dev/tests/harness/rqw-reviewer/evals.json`, установленные файлы в `~/.omp/agent/skills/{blindreview,highreview,rqw-gate}/`.
