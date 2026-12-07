@@ -1,6 +1,6 @@
 ---
 name: highreview
-description: "Run a high review of the current work when the user requests high review, highreview or bossy, including requests in Russian."
+description: "Use this skill when the user asks for a high review of current work (high review, highreview, bossy, хай ревью, высокое ревью) to check nothing ordered was missed, wrong, or extra. Not for general code-quality, style, or architecture reviews, and not for blind review / spotty requests."
 ---
 
 # High review

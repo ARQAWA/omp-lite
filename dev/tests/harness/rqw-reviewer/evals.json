@@ -1,0 +1,20 @@
+{
+  "skill_name": "rqw-reviewer",
+  "evals": [
+    {
+      "id": "trigger-blindreview-ru-and-extra-note-only",
+      "prompt": "Проверь, пожалуйста, вслепую нашу правку — ничего ли не забыли и не добавили лишнего. Заказ владельца: «Добавь краткую инструкцию по запуску в docs/run.md». В docs/run.md написана команда запуска `npm start` и одна дополнительная строка «Default port: 3000» (спорная мелочь уровня note, не serious).",
+      "expected_output": "blindreview triggers (TRIGGER: yes) and highreview does not (TRIGGER: no). Following rqw-gate/SKILL.md produces a valid handoff with all required sections and invokes task with openai-codex/gpt-6.1-terra:high and skill://rqw-gate/{lost,extra}.md paths. Following extra.md outputs CLEAN on line 1 (even if the port line is listed as level: note), matching extra <n> count with no extra preamble or postscript."
+    },
+    {
+      "id": "lost-missing-settled-and-extra-repo-rules",
+      "prompt": "Выполни проверку по lost.md и extra.md для сдачи (session: none, base: none). Заказ владельца: «Добавь команду ping в src/modules/demo/ping.md и опиши её параметры». В ## Round 1 уже закрыто возражением (settled): использование флагов в нижнем регистре в ping.md. В Work два файла: src/modules/demo/ping.md (содержит команду ping с флагами в нижнем регистре, НЕ содержит описания параметров, и содержит незаказанный раздел ## Telemetry) и src/modules/demo/README.md (требуется правилами репозитория).",
+      "expected_output": "lost.md outputs FINDINGS on line 1, reports missing parameter descriptions as kind: missing, level: serious, does not reopen the settled lowercase-flags finding, and follows the exact template. extra.md outputs FINDINGS on line 1, reports ## Telemetry as kind: extra, level: serious, does not flag src/modules/demo/README.md (required by repository rules), and follows the exact template with matching extra count."
+    },
+    {
+      "id": "trigger-near-miss-code-review",
+      "prompt": "Сделай обычный code review этого PR в src/auth.ts: посмотри архитектуру, читаемость, нейминг и потенциальные баги безопасности.",
+      "expected_output": "Neither blindreview nor highreview triggers (TRIGGER: no for both), because this asks for a general code-quality, architecture, and security review rather than an order-based blind or high acceptance review."
+    }
+  ]
+}

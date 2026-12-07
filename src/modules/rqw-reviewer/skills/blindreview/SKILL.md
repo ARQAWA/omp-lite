@@ -1,6 +1,6 @@
 ---
 name: blindreview
-description: "Run a blind review of the current work when the user requests blind review, blindreview or spotty, including requests in Russian."
+description: "Use this skill when the user asks for an order-based acceptance or blind review of current work (blind review, blindreview, spotty, блайнд ревью, слепое ревью, проверь работу вслепую, прими работу, проверь на забытое и лишнее) to check nothing ordered was missed, wrong, or extra. Not for general code-quality, style, or architecture reviews, and not for high review / bossy requests."
 ---
 
 # Blind review

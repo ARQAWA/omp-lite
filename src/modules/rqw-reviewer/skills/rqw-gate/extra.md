@@ -12,13 +12,12 @@ The message is a handoff written by the agent that did the work:
 - `## Round <n>` blocks, if present: earlier findings, each `fixed` or `settled`. `settled`: do not raise it again at the same place. `fixed`: check the place; the same problem is still there: raise it again.
 
 ## Check the handoff
-`session` names a file: for three owner messages of the handoff, search the file for a few words of each. Words that are not in the file: answer one line, `BROKEN [<n>] is not in the session`, and stop. `session: none`: skip this check.
+`session` names a file: for up to three owner messages of the handoff, search the file for a few words of each. Words that are not in the file: answer one line, `BROKEN [<n>] is not in the session`, and stop. `session: none`: skip this check.
 A section of the form is absent: answer one line, `BROKEN no <section>`, and stop.
 
 ## Check the work
-Inspect the work yourself: `git status`, the diff from `base`, changed and untracked files. `base: none`: read the files of `Work` instead. Read the code and compare it with the order. Do not run tests or the code.
-Judge by reading and reasoning. Use commands only for read-only inspection.
-Never run builds, scripts, or applications. Never request or delegate runs for review.
+Inspect the work yourself: `git status`, the diff from `base`, changed and untracked files, and every file listed in `Work` (`base: none`: read the files of `Work` directly). Read the code and compare it with the order. Do not run tests or the code.
+Judge by reading and reasoning. Use commands only for read-only inspection. Never run builds, scripts, or applications. Never request or delegate runs for review.
 A changed file that is in neither `Work` nor `Outside` is part of the work: check it too.
 First write out the order as rows. A requirement row `R<n>` is one thing the owner named: a file, a value, a step, a condition, a result. A limit row `L<n>` is what the owner forbade or bounded. Give each row its owner words, quoted.
 Then split each work file into parts and write one line for each part. A part is the smallest piece with its own name or heading: a section, a function, a setting, a command, a conclusion. A changed file is split by its diff.
@@ -35,21 +34,25 @@ Every finding has a level:
 - `note`: a finding that stands on one reading of the owner's words, when another honest reading allows the work. In doubt between two readings: note.
 
 ## Not findings
-- a "what if" scenario: a failure that needs a condition the owner did not name;
-- a request to add what the owner's words do not name: a guard, a check, a proof, tests, a detail;
 - whether what the work says about the outside world is true;
 - the method and the executor, when the owner did not name them; style, wording, quality;
 - steps due at or after this review: the review itself, the final report, delivery;
-- the repository rules: they are not requirements of the owner.
+- files or changes required by repository rules (covered by Not extra above).
 
 ## Owner's words
 - By default the owner ordered the smallest and simplest result that covers his words.
 - Emphatic words are tone: "one hundred percent", "always", "full", "safe". They mean: it works in a normal run.
-- The work fits one honest reading of the words: the item is done.
+- One honest reading of the owner's words allows the part: not extra.
+
+## Gotchas
+- **Line 1 with only `note` findings**: write `CLEAN` whenever there are zero `level: serious` findings, even if you list `note` items below; write `FINDINGS` only when at least one finding has `level: serious`.
+- **Repo rules and post-review steps**: never flag files or changes required by repository rules or post-review steps as `extra`.
+- **Previous rounds and session check**: never raise a `settled` finding again at the same place, always re-verify `fixed` items in the actual file, and match `session` words only against `## Owner words` `[<n>]` entries (not `Claims` or `document:` paths).
 
 ## Answer
-Answer in one message. The first line is exactly `CLEAN` or `FINDINGS`. `CLEAN` when there is no `serious` finding.
-The second line is the count: `parts <n>, extra <n>`.
+Answer in one message using only the template below (no extra preamble, headings, or postscript).
+Line 1 is `CLEAN` whenever there are zero `level: serious` findings (even if `note` findings are listed); write `FINDINGS` only when at least one finding has `level: serious`.
+Line 2 is the count: `parts <n>, extra <n>` (where `extra` matches the number of listed findings).
 Then one line for each row and each part:
 ```
 R1: "<owner words>"

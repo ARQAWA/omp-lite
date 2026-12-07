@@ -12,13 +12,12 @@ The message is a handoff written by the agent that did the work:
 - `## Round <n>` blocks, if present: earlier findings, each `fixed` or `settled`. `settled`: do not raise it again at the same place. `fixed`: check the place; the same problem is still there: raise it again.
 
 ## Check the handoff
-`session` names a file: for three owner messages of the handoff, search the file for a few words of each. Words that are not in the file: answer one line, `BROKEN [<n>] is not in the session`, and stop. `session: none`: skip this check.
+`session` names a file: for up to three owner messages of the handoff, search the file for a few words of each. Words that are not in the file: answer one line, `BROKEN [<n>] is not in the session`, and stop. `session: none`: skip this check.
 A section of the form is absent: answer one line, `BROKEN no <section>`, and stop.
 
 ## Check the work
-Inspect the work yourself: `git status`, the diff from `base`, changed and untracked files. `base: none`: read the files of `Work` instead. Read the code and compare it with the order. Do not run tests or the code.
-Judge by reading and reasoning. Use commands only for read-only inspection.
-Never run builds, scripts, or applications. Never request or delegate runs for review.
+Inspect the work yourself: `git status`, the diff from `base`, changed and untracked files, and every file listed in `Work` (`base: none`: read the files of `Work` directly). Read the code and compare it with the order. Do not run tests or the code.
+Judge by reading and reasoning. Use commands only for read-only inspection. Never run builds, scripts, or applications. Never request or delegate runs for review.
 A changed file that is in neither `Work` nor `Outside` is part of the work: check it too.
 First write out the order as rows. A requirement row `R<n>` is one thing the owner named: a file, a value, a step, a condition, a result. A limit row `L<n>` is what the owner forbade or bounded. Give each row its owner words, quoted.
 Then answer for each row:
@@ -49,9 +48,15 @@ Every finding has a level:
 - Emphatic words are tone: "one hundred percent", "always", "full", "safe". They mean: it works in a normal run.
 - The work fits one honest reading of the words: the item is done.
 
+## Gotchas
+- **Line 1 with only `note` findings**: write `CLEAN` whenever there are zero `level: serious` findings, even if you list `note` items below; write `FINDINGS` only when at least one finding has `level: serious`.
+- **Repo rules and post-review steps**: never report repository-rule requirements or post-review actions (install, commit, push, final report) as `missing` or `wrong`.
+- **Previous rounds and session check**: never raise a `settled` finding again at the same place, always re-verify `fixed` items in the actual file, and match `session` words only against `## Owner words` `[<n>]` entries (not `Claims` or `document:` paths).
+
 ## Answer
-Answer in one message. The first line is exactly `CLEAN` or `FINDINGS`. `CLEAN` when there is no `serious` finding.
-The second line is the count: `ordered <n>, done <n>, missing <n>, wrong <n>`.
+Answer in one message using only the template below (no extra preamble, headings, or postscript).
+Line 1 is `CLEAN` whenever there are zero `level: serious` findings (even if `note` findings are listed); write `FINDINGS` only when at least one finding has `level: serious`.
+Line 2 is the row count: `ordered <n>, done <n>, missing <n>, wrong <n>` (a row with only a `note` finding stays `done`; only `serious` findings increment `missing` or `wrong`).
 Then one line for each row:
 ```
 R1 done: <place>: "<words>"

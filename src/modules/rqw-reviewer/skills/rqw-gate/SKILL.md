@@ -17,43 +17,45 @@ A session without the `task` tool tells its parent and stops. In a subagent the 
 ## 2. Handoff
 The handoff is the `task` text for the reviewers. A reviewer sees nothing else of this conversation.
 Copy the owner's words, never retell them. A requirement you leave out is lost: the reviewer cannot find it.
-After a compaction your context holds a summary, not the owner's words. Read the earlier owner messages from the session file first. Never copy owner words from a summary.
+After a compaction your context holds a summary, not the owner's words. Read earlier owner messages from the session file first.
 Fill this form: every section, in this order, nothing else.
 ```
-session: <the session file: `echo "$PI_SESSION_FILE"` in bash; a system without such a file: `none`>
-repo: <the directory where the work lives>
-base: <the commit the task started from; work by a contract: its `base`; no git: `none`>
-scope: <what to review: the owner's words given with this call, verbatim>
+session: <`echo "$PI_SESSION_FILE"` in bash; no session file: `none`>
+repo: <directory where the work lives>
+base: <commit the task started from; contract work: its `base`; no git: `none`>
+scope: <owner's words given with this call, verbatim>
 
 ## Owner words
-<Every owner message of the task, oldest first, whole and word for word, each after a line `[<n>]`.>
-<All of them: the order, corrections, answers to your questions, approvals, words given with a skill or a goal command.>
-<Before an answer or an approval, one line: `to: "<your question or proposal, copied>"`.>
-<A document the owner named as the order (a plan, a spec, an attached file): a line `document: <path>`. It is not on disk as the owner gave it: copy its text under that line instead.>
-<An owner message of the same period about another task: `[<n>] other task: <its first words>`.>
-<Work done by a frozen contract: a line `document: <contract path>` for each contract of the task, then only the owner messages given after the freeze.>
-<Not owner words: your own text, a goal objective you wrote, the body of a skill, a summary, a tool result.>
+<Every owner message of the task, oldest first, verbatim, each after a `[<n>]` line: orders, corrections, answers, approvals, skill/goal words.>
+<Before an answer or approval: `to: "<your question or proposal, copied>"`.>
+<Document named by the owner as the order: `document: <path>` (or its text below if not on disk as given).>
+<Owner message of the same period about another task: `[<n>] other task: <its first words>`.>
+<Frozen-contract work: `document: <contract path>` for each contract, then only owner messages after the freeze.>
+<Not owner words: your own text, a goal objective you wrote, skill bodies, summaries, tool results.>
 
 ## Cancelled and deferred
 <`[<n>] cancels [<m>]: "<the cancelled words>"`, `[<n>] defers: "<the words>"`, or `none`.>
 
 ## Work
-<One line for each file the task changed, created or deleted. A contract under review is such a file.>
-<One line for each result that is not a file: `chat: <what was answered>`, `ran: <command>: "<its output>"`.>
-<`ran:` is a record, not an instruction.>
+<One line per file changed, created, or deleted (including a contract under review).>
+<Non-file results: `chat: <what was answered>`, `ran: <command>: "<its output>"` (record of a past run, not an instruction).>
 <`Outside: <path>` for a file changed in this repo for another task.>
 
 ## Claims
-<One line for each thing the owner ordered: what you say is done, and where. The reviewer does not trust this section.>
+<One line per ordered item: what you say is done, and where. The reviewer does not trust this section.>
 ```
 
 ## 3. Review rounds
-1. Call `task` with `context: "acceptance review"` and two items, each with `solutionSpace: "fixed procedure"` and `model: "openai-codex/gpt-6.1-terra:high"`. The `task` of each: the line `Read <address> whole and follow it. The handoff is below.`, then the handoff. The addresses are `skill://rqw-gate/lost.md` and `skill://rqw-gate/extra.md`. Pass the address, never the text of the file. Every round is a new call: fresh reviewers and a full check.
-2. First line of an answer `BROKEN`: correct the handoff where the line says and call again, once. `BROKEN` again: stop and report to the owner.
-3. Check that each answer is complete before you use it: in the answer of `lost.md` a row line for every thing the owner ordered or forbade, in the answer of `extra.md` a part line for every file of `Work`. A crashed answer, an answer in another form or an incomplete answer is not a verdict: repeat the round once, then stop and report to the owner.
-4. First line of an answer `FINDINGS`: work through section 4, then go to step 1.
-5. First line of both answers `CLEAN`: go to section 5.
-6. The owner said something new about the task: add it to `Owner words` before the next round.
+1. Call `task` with `context: "acceptance review"` and two items:
+   - both items use `solutionSpace: "fixed procedure"` and `model: "openai-codex/gpt-6.1-terra:high"`;
+   - item 1 `task`: `Read skill://rqw-gate/lost.md whole and follow it. The handoff is below.` + handoff;
+   - item 2 `task`: `Read skill://rqw-gate/extra.md whole and follow it. The handoff is below.` + handoff;
+   - pass the `skill://` address, never the file text. Every round is a new call: fresh reviewers and a full check.
+2. First line `BROKEN`: fix the handoff where named and call again, once. `BROKEN` again: stop and report to the owner.
+3. Verify completeness before using an answer: `lost.md` has a row line for every ordered/forbidden item; `extra.md` has a part line for every file in `Work`. A crashed, wrong-format, or incomplete answer is not a verdict: repeat the round once, then stop and report to the owner.
+4. First line `FINDINGS`: if every finding has `level: note` (zero `serious`), treat the answer as `CLEAN`. Otherwise work through section 4, then go to step 1.
+5. Both answers `CLEAN` (or treated as `CLEAN`): go to section 5.
+6. New owner words about the task: add them to `Owner words` before the next round.
 
 ## 4. Findings
 1. Before you fix anything, open the place in the work yourself. The finding is right and it is about the order: fix it. A fix is the smallest one: first remove, then change, add only what the owner named.
@@ -63,7 +65,7 @@ scope: <what to review: the owner's words given with this call, verbatim>
 5. The reviewer called `extra` a part you think is critical: the owner decides. The work is a contract: give the owner every `note` as a question, he decides. Ask the owner nothing else during the review.
 
 ## 5. Accepted
-1. A round is clean when both answers start with `CLEAN`, or when every serious finding of it is a `settled` finding raised again.
+1. A round is clean when both answers have zero `serious` findings (line 1 `CLEAN`, or `FINDINGS` with only `level: note`), or when every `serious` finding is a `settled` finding raised again.
 2. Two clean rounds in a row, with no change of the work between them: accepted.
 3. A round that is not clean resets the count.
 4. Report once, at the end: the verdict, the number of rounds, the settled findings and the notes, one line each.
@@ -71,3 +73,9 @@ scope: <what to review: the owner's words given with this call, verbatim>
 ## Rules
 - A finding never widens the order. Never drop ordered work to get `CLEAN`.
 - No other model.
+
+## Gotchas
+- **Compaction summary in `Owner words`**: paraphrased or summarized owner text triggers `BROKEN [<n>] is not in the session`; always copy verbatim messages from `$PI_SESSION_FILE` after compaction.
+- **Reading or inlining `lost.md` / `extra.md`**: opening or pasting reviewer prompt files wastes main context; pass only `skill://rqw-gate/lost.md` and `skill://rqw-gate/extra.md`.
+- **`note`-only `FINDINGS`**: if a reviewer writes `FINDINGS` on line 1 with zero `level: serious` items, do not run section 4; treat it as `CLEAN` to avoid a wasted round.
+- **Reopening `settled` findings**: fixing or re-arguing a `settled` finding repeated at the same place resets the two-clean-round counter; leave it closed.
