@@ -523,6 +523,12 @@ test("read honors positive and negative offsets and delegates native targets", (
 	expect(await run({ path, offset: -2 })).toBe(`[a:b.txt#ABCD]\n4:${notice}\n5:five`);
 	partial = true;
 	expect(await run({ path, offset: 2, limit: 1 })).toBe("two");
+	const eofInvoke = ctx.invokeTool, eofText = "Line 99 is beyond end of file (5 lines total). Use :1- to read from the start, or :5 to read the last line.";
+	ctx.invokeTool = async () => ({ content: [{ type: "text", text: eofText }], details: { raw: true } });
+	expect(await run({ path, offset: 99 })).toBe("No line 99: the file has 5 lines.");
+	ctx.invokeTool = async () => ({ content: [{ type: "text", text: eofText }], details: { raw: true, fileSize: content.length, totalLines: 5, displayContent: { text: eofText, lineNumbers: [1] }, meta: { source: { type: "path", value: full } } } });
+	expect(await run({ path, offset: 1, limit: 1 })).toBe(`1:${eofText}\n[4 more lines. Use offset=2 to continue]`);
+	ctx.invokeTool = eofInvoke;
 	expect(await run({ path: "skill://test" })).toBe('{"path":"skill://test"}');
 	expect(await run({ path: "a.txt:1-2" })).toBe('{"path":"a.txt:1-2"}');
 	await handlers.session_start({}, ctx);
@@ -531,35 +537,58 @@ test("read honors positive and negative offsets and delegates native targets", (
 	expect(reader.approvalCacheTargets({ path: "a.txt" })).toEqual(["read a.txt"]);
 }));
 
-test("ranged read waits for earlier same-message bash before examining any file", () => tmp(async dir => {
-	for (const before of [undefined, "", "\0binary", "old\noutdated\n"]) for (const offset of [2, -1]) {
-		const path = `file-${offset}.txt`, full = join(dir, path);
+test("read, grep and glob wait for earlier non-read calls via earlierSettled before examining files", () => tmp(async dir => {
+	const batch = (...calls) => {
+		const gates = calls.map(call => ({ ...call, gate: Promise.withResolvers() }));
+		return {
+			resolve: index => gates[index].gate.resolve(),
+			toolContext: { toolCall: { earlierSettled: matches => {
+				const waits = gates.filter(matches).map(item => item.gate.promise);
+				return waits.length ? Promise.all(waits).then(() => undefined) : undefined;
+			} } },
+		};
+	};
+	for (const effect of ["exec", "write"]) for (const before of [undefined, "", "\0binary", "old\noutdated\n"]) for (const offset of [2, -1]) {
+		const path = `file-${effect}-${offset}.txt`, full = join(dir, path), calls = [], run = batch({ name: effect === "write" ? "edit" : "bash", effect }, { name: "read", effect: "read" });
 		await rm(full, { force: true });
 		if (before !== undefined) await writeFile(full, before);
-		const { tools, ctx, handlers } = setup(undefined, undefined, dir), calls = [];
+		const { tools, ctx } = setup(undefined, undefined, dir);
+		ctx.toolContext = run.toolContext;
 		ctx.invokeTool = async args => {
 			calls.push(args.path);
 			const range = /:raw:(\d+)-(\d*)$/.exec(args.path);
 			const text = await Bun.file(full).text(), start = +range[1], end = +(range[2] || 2), body = text.split("\n").slice(start - 1, end).join("\n");
 			return { content: [{ type: "text", text: body }], details: { raw: true, fileSize: text.length, totalLines: 2, displayContent: { text: body, lineNumbers: [start] }, meta: { source: { type: "path", value: full } } } };
 		};
-		await handlers.tool_call({ toolName: "bash", toolCallId: "b", input: {} }, ctx);
-		await handlers.tool_call({ toolName: "read", toolCallId: "x", input: { path, offset, limit: 1 } }, ctx);
 		const pending = tools.find(t => t.name === "read").execute("x", { path, offset, limit: 1 }, undefined, undefined, ctx);
 		await writeFile(full, "new\nfresh\n");
-		handlers.tool_execution_end({ toolCallId: "b" });
+		run.resolve(0);
 		const result = await pending;
 		expect(result.isError).toBeUndefined();
 		expect(result.content[0].text).toBe(`[${path}#ABCD]\n2:fresh`);
 		expect(calls).toEqual([`${full}:raw:2-2`]);
 	}
-	const cancelled = setup(undefined, undefined, dir), abort = new AbortController();
-	await cancelled.handlers.tool_call({ toolName: "bash", toolCallId: "b", input: {} }, cancelled.ctx);
-	await cancelled.handlers.tool_call({ toolName: "read", toolCallId: "r", input: { path: "created.txt", offset: 1 } }, cancelled.ctx);
+	for (const [name, args] of [["grep", { path: "later.txt", pattern: "hit" }], ["glob", { glob_pattern: "*.txt", target_directory: "." }]]) {
+		const order = [], run = batch({ name: "edit", effect: "write" }, { name: "read", effect: "read" });
+		const natives = { ...engine(["later.txt"]), grep: async () => (order.push("grep"), { matches: [] }), glob: async () => (order.push("glob"), { matches: [{ path: "later.txt" }] }) };
+		const { tools, ctx } = setup(natives, undefined, dir);
+		await rm(join(dir, "later.txt"), { force: true });
+		ctx.toolContext = run.toolContext;
+		const pending = tools.find(t => t.name === name).execute("x", args, undefined, undefined, ctx);
+		await Bun.sleep(0);
+		expect(order).toEqual([]);
+		await writeFile(join(dir, "later.txt"), "hit\n");
+		order.push("edit");
+		run.resolve(0);
+		await pending;
+		expect(order).toEqual(["edit", name]);
+	}
+	const cancelled = setup(undefined, undefined, dir), abort = new AbortController(), held = batch({ name: "bash", effect: "exec" });
+	cancelled.ctx.toolContext = held.toolContext;
 	const waiting = cancelled.tools.find(tool => tool.name === "read").execute("r", { path: "created.txt", offset: 1 }, abort.signal, undefined, cancelled.ctx);
 	abort.abort();
 	await expect(waiting).rejects.toBe(abort.signal.reason);
-	cancelled.handlers.tool_execution_end({ toolCallId: "b" });
+	held.resolve(0);
 	await writeFile(join(dir, "created.txt"), "new\nfresh\n");
 	const { tools, ctx } = setup(undefined, undefined, dir), reader = tools.find(t => t.name === "read"), controller = new AbortController();
 	const reason = new DOMException("cancelled", "AbortError");

@@ -113,7 +113,7 @@ async function runRead(params, ctx, signal, onUpdate, load, editable) {
 	const result = await abortable(signal, () => delegated(ctx, { path: selected }, signal, onUpdate, load));
 	if (!unchanged(info, stamp(full))) return answer("File changed during read; retry.", true);
 	const details = result.details, display = details?.displayContent, block = result.content?.[0];
-	const eof = !result.isError && details?.raw && block?.type === "text" && block.text === "" && /^Line \d+ is beyond end of file \((\d+) lines total\)\./.exec(details.notes?.[0]);
+	const eof = !result.isError && details?.raw && !details.displayContent && block?.type === "text" && /^Line \d+ is beyond end of file \((\d+) lines total\)\./.exec(block.text);
 	if (eof) return answer(texts.readPastEnd.replace("{line}", start).replace("{total}", eof[1]));
 	if (result.isError || !display?.lineNumbers?.length || block?.type !== "text" || details.truncation?.firstLineExceedsLimit || /^\n\n\[Showing line \d+ \(partial, [^\n]+\); file not scanned to EOF\]$/.test(block.text.slice(display.text.length))) return result;
 	if (!details.raw || details.fileSize !== length || details.meta?.source?.type !== "path" || real(details.meta.source.value) !== real(full)) return result;
@@ -516,7 +516,10 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 	const z = pi.zod, text = z.string().optional(), flag = z.boolean().optional();
 	const int = z.number().int(), nonnegative = int.min(0).max(Number.MAX_SAFE_INTEGER).optional();
 	let session, keys, store, builtins, natives;
-	const pending = new Map(), readWaits = new Map();
+	const waitEarlier = (ctx, signal) => {
+		const earlier = ctx.toolContext?.toolCall?.earlierSettled?.(call => call.effect !== "read");
+		return earlier && abortable(signal, () => earlier);
+	};
 	const editable = async ctx => {
 		try {
 			const [{ resolveFileDisplayMode }, { formatModelStringWithRouting }] = await Promise.all([load(`${OMP}utils/file-display-mode`), load(`${OMP}config/model-resolver`)]);
@@ -558,7 +561,10 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 			"-A": nonnegative, "-B": nonnegative, "-C": nonnegative, "-i": flag, head_limit: nonnegative, offset: nonnegative, multiline: flag,
 			case: flag, gitignore: flag, skip: z.number().nullable().optional(),
 		}),
-		execute: async (_id, params, signal, onUpdate, ctx) => runGrep(params, ctx, signal, onUpdate, load, store, await editable(ctx)),
+		execute: async (_id, params, signal, onUpdate, ctx) => {
+			await waitEarlier(ctx, signal);
+			return runGrep(params, ctx, signal, onUpdate, load, store, await editable(ctx));
+		},
 	});
 	pi.registerTool({
 		name: "glob", label: "glob", loadMode: "essential", strict: false,
@@ -569,7 +575,10 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 		},
 		description: texts.glob,
 		parameters: z.object({ glob_pattern: text, target_directory: text, path: text, hidden: flag, gitignore: flag, limit: z.number().positive().optional() }),
-		execute: (_id, params, signal, onUpdate, ctx) => runGlob(params, ctx, signal, onUpdate, load),
+		execute: async (_id, params, signal, onUpdate, ctx) => {
+			await waitEarlier(ctx, signal);
+			return runGlob(params, ctx, signal, onUpdate, load);
+		},
 	});
 	pi.registerTool({
 		name: "read", label: "read", loadMode: "essential", readsSkillUris: true, strict: false,
@@ -577,10 +586,8 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 		docTopics: () => builtins?.read?.docTopics?.() ?? {},
 		description: texts.read,
 		parameters: z.object({ path: z.string(), offset: z.union([int.min(-Number.MAX_SAFE_INTEGER).max(-1), int.min(1).max(Number.MAX_SAFE_INTEGER)]).optional(), limit: int.min(1).max(Number.MAX_SAFE_INTEGER).optional() }),
-		execute: async (id, params, signal, onUpdate, ctx) => {
-			const wait = readWaits.get(id);
-			readWaits.delete(id);
-			if (wait) await abortable(signal, () => wait);
+		execute: async (_id, params, signal, onUpdate, ctx) => {
+			await waitEarlier(ctx, signal);
 			return runRead(params, ctx, signal, onUpdate, load, await editable(ctx));
 		},
 	});
@@ -607,16 +614,9 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 
 	const skips = new Map();
 	// A call that was denied or cancelled gets no result: its entry goes when the call ends.
-	pi.on("tool_execution_end", event => {
-		skips.delete(event.toolCallId);
-		pending.get(event.toolCallId)?.resolve();
-		pending.delete(event.toolCallId);
-		readWaits.delete(event.toolCallId);
-	});
+	pi.on("tool_execution_end", event => void skips.delete(event.toolCallId));
 	pi.on("tool_call", async (event, ctx) => {
-		const name = canon(event.toolName), input = event.input?.input;
-		if (name === "bash") pending.set(event.toolCallId, Promise.withResolvers());
-		if (name === "read") readWaits.set(event.toolCallId, Promise.all([...pending.values()].map(item => item.promise)));
+		const input = event.input?.input;
 		skips.delete(event.toolCallId);
 		if (canon(event.toolName) !== "edit" || typeof input !== "string") return;
 		// Fail open: an error or a slow dry run leaves the patch to the native edit.

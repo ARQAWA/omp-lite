@@ -3299,3 +3299,22 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** `bun test dev/tests`: 118 pass, 0 fail.
 
 **Носители:** `src/modules/rqw-runtime-config/{config.yml,README.md}`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `INSTALL.md`.
+
+## D-209 — харнес на OMP 19.4.8
+
+**Решение:** харнес переведён с OMP 19.4.0 на 19.4.8 и установлен на Mac.
+
+1. `bump.js` обновил версии (`19.4.0` → `19.4.8` в 14 файлах), пин `omp.exe` (SHA-256 `fee4d51814abe5202e044805afa394a76aa06d031936a75c0fe07973e10778a7`, 322419456 байт) и версию расширения (`0.0.25` → `0.0.26`).
+2. `reference.js 19.4.8` обновил эталон сторожа для `bash`, `edit`, `glob`; в `rqw-base-tools.reference.json` также обновлены `edit.alt[1].description` (убрана фраза `Tool errors on edit before read.` по `crates/edit/prompts/replace.md`) и `edit.alt[2].description` (`read`/`search` → `read`/`grep` по `packages/coding-agent/src/edit/hashline-compact.md`).
+3. Подгонки R1 в `src/modules/rqw-base-tools/index.js` без смены поведения и без фолбэков к 19.4.0:
+   - `runRead` читает сообщение past-EOF из `block.text` при `!details.displayContent` вместо `details.notes[0]` при пустом `block.text` (`packages/coding-agent/src/tools/read.ts:2898`, `read-format.ts:53-61`);
+   - убран обход `pending`/`readWaits` из `tool_call`/`tool_execution_end`; `read`, `grep` и `glob` ждут ранние не-read вызовы одного сообщения через штатный `ctx.toolContext?.toolCall?.earlierSettled` (`packages/agent/src/agent-loop.ts:3550-3567`, `packages/coding-agent/src/extensibility/extensions/runner.ts:2241-2245`).
+4. Настройки и промпт: новый провайдер `minimax-cn` уже был закрыт в `disabledProviders`; `doubleEscapeAction: rewind` не тронут; новые выключенные функции (`toolInterceptor.enabled: false`, `thinkingProgressUpdates: false`, `providers.anthropic.cacheKeepalive: false` и др.) и умолчания (`secrets.enabled: "auto"`, системный промпт с полными `<skills>`, `<redacted-content>` и `<chrome-tab>`) оставлены штатно, криты R2 записаны для подтверждения владельцем.
+
+**Основание:** владелец, 2026-12-07: апгрейд на OMP 19.4.8 минимальными сейфовыми правками без фолбэков и оверинженеринга, ревайнд не трогать, чипы оставить, довести до доставки и VSIX автономно.
+
+**Заменяет:** D-199 в части целевой версии OMP, пина `omp.exe` и ожидания ранних вызовов в `rqw-base-tools`.
+
+**Проверка:** `bun test dev/tests`: 118 pass, 0 fail, 1317 `expect()` across 18 files. `verify.js`: 198 из 198 PASS; `verify.js --runtime`: 202 из 202 PASS (включая `composer`). `probe.js` на `omp/19.4.8`: 15 из 15 PASS, 0 FAIL (`частичный патч`: `PASS, сбой модели` у `luna`, у `haiku` — да; все 8 проверок TUI — да). `omp -p --no-session`: чистый старт без ошибок расширений.
+
+**Носители:** `INSTALL.md`, `src/modules/rqw-base-tools/{index.js,rqw-base-tools.reference.json,README.md}`, `src/modules/rqw-codex-adapter/{index.js,agentsmd.js,README.md}`, `src/modules/rqw-harness-interface/model-picker.js`, `src/modules/rqw-runtime-config/README.md`, `src/modules/rqw-system-core/{index.js,README.md}`, `src/modules/rqw-windows-pack/{README.md,voice/index.js,vscode/package.json,vscode/runtime.json}`, `dev/tests/harness/rqw-base-tools/rqw-base-tools.test.js`, `dev/tests/harness/rqw-system-core/rqw-system-core.test.js`, `dev/tests/repository/rqw-windows-pack.test.js`.
