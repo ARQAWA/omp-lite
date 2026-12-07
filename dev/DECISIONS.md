@@ -3283,3 +3283,19 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** `bun test dev/tests`: 118 pass, 0 fail. Новая сессия `omp --mode rpc`, `get_available_models`: четыре модели Go в списке. Пикер вручную не открывался. Живой `~/.omp/agent/config.yml` дополнен теми же четырьмя строками.
 
 **Носители:** `src/modules/rqw-runtime-config/{config.yml,README.md}`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `INSTALL.md`.
+
+## D-208 — убрать Beam Contributor из пикера
+
+**Решение:** `opencode-go/beam-contributor` удалена из `enabledModels` фрагмента `rqw-runtime-config/config.yml`, из README, `INSTALL.md`, теста и живого `~/.omp/agent/config.yml`. У Go в пикере три модели: `opencode-go/deepseek-v4.1-flash`, `opencode-go/hy4-flash`, `opencode-go/subq-savant-1.4-free`.
+
+**Основание:** владелец, 2026-12-07: убрать Beam Contributor из списка, довести работу и проверить блайнд ревью.
+
+**Заменяет:** D-207 в части Beam Contributor. Остальное в D-207 в силе.
+
+**Механика OMP 19.4.0:** `packages/coding-agent/src/session/model-controls.ts` (фильтр по `enabledModels`).
+
+**Границы:** список регионов Beam в D-207 взят из документации OpenCode как справка, к стране владельца (Казахстан) он не относился.
+
+**Проверка:** `bun test dev/tests`: 118 pass, 0 fail.
+
+**Носители:** `src/modules/rqw-runtime-config/{config.yml,README.md}`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `INSTALL.md`.
