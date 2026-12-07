@@ -3253,3 +3253,17 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** все 10 тестов `dev/tests/harness/rqw-harness-interface/model-picker.test.js` пройдены через `node` (`bun test` не запускался: бинарь `bun` отсутствует на машине). Приёмка `rqw-gate` (`lost.md` + `extra.md`): два круга подряд `CLEAN` (круги 1 и 2 без правок между ними, 0 находок). Файлы манифеста обновлены в `~/.omp/agent/` и сверены `cmp`.
 
 **Носители:** `src/modules/rqw-harness-interface/model-picker.js`, `src/modules/rqw-harness-interface/README.md`, `dev/tests/harness/rqw-harness-interface/model-picker.test.js`, установленный файл `~/.omp/agent/extensions/rqw-harness-interface/model-picker.js`.
+
+## D-206 — переименование скилла rqw-skills в rqw-skill-design и триггеры анализа
+
+**Решение:** скилл в модуле `src/modules/rqw-skills/` переименован из `rqw-skills` в `rqw-skill-design` (`skills/rqw-skill-design/SKILL.md`, `name: rqw-skill-design`, пути `skill://rqw-skill-design/references/...`). В `description` добавлены триггеры на анализ и аудит скилла без правок (`analyzing`, `auditing`, `анализ скилла`, `проанализируй скилл`). В `install.manifest.json` обновлены шесть записей `files` и добавлены шесть прежних путей `skills/rqw-skills/*` в `remove`. На Mac установлен `bun` 1.4.5 для запуска штатного набора тестов без перевода репозитория на Node.js.
+
+**Основание:** владелец, 2026-12-07: подтвердил переименование в `rqw-skill-design` с правкой описания и установку `bun` вместо переноса на Node.js.
+
+**Уточняет:** D-203 в части имени скилла, его `description` и путей в манифесте.
+
+**Механика OMP 19.4.0:** `packages/coding-agent/src/autocomplete/autocomplete.ts:371-388` (при вводе `/skills` встроенная команда `packages/coding-agent/src/slash-commands/builtin-skills.ts:104` получает вес 1000 против 900 у сегмента `skills` и скрывает `skill:rqw-skills`; при `/design` сегмент `design` в `rqw-skill-design` получает 900 против 0 и показывается сразу).
+
+**Проверка:** `bun test dev/tests` (на `bun` 1.4.5): 118 pass, 0 fail, 1287 `expect()` по всем 18 файлам тестов. Файлы манифеста обновлены в `~/.omp/agent/` (40 скопированы, 39 сверены `cmp`), 6 старых файлов `skills/rqw-skills/*` удалены.
+
+**Носители:** `src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md`, `src/modules/rqw-skills/README.md`, `src/modules/README.md`, `install.manifest.json`, `dev/tests/harness/rqw-skills/rqw-skills.test.js`, `dev/tests/install/manifest.test.js`, установленный каталог `~/.omp/agent/skills/rqw-skill-design/`.
