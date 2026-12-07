@@ -136,6 +136,25 @@ test("truecolor is fixed by JSON; provider labels are absent", () => {
 	for (const level of data.effortOrder) { expect(x.dialogs[0].render(120)[5]).toContain(hex(level) + `**${data.effortLabels[level]}**\x1b[39m`); x.dialogs[0].handleInput(right); }
 });
 
+test("Claude models exclude max and allow only low, medium, high, xhigh", async () => {
+	const sonnet = model("anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5", ["minimal", "low", "medium", "high", "xhigh", "max"]);
+	const routed = { ...model("openrouter", "anthropic/claude-fable-5-2", "Claude Fable 5.2", ["low", "medium", "high", "xhigh", "max"]), identity: { class: "anthropic" } };
+	const s = session({ models: [sonnet, routed, sol], level: "max" }); s.start(); s.open(up);
+	expect(s.rows()[5]).toContain("› Sonnet 5.5 lo md hi xh");
+	expect(s.rows()[5]).not.toContain("mx");
+	s.dialogs[0].handleInput(right); s.dialogs[0].handleInput("\r"); await flush();
+	expect(s.calls).toEqual([["effort", "xhigh"]]);
+	const x = session({ models: [sol, routed], level: "max" }); x.start(); x.open(down);
+	expect(x.rows()[5]).toContain("› Fable 5.2 lo md hi xh");
+	expect(x.rows()[5]).not.toContain("mx");
+	x.dialogs[0].handleInput(right); x.dialogs[0].handleInput("\r"); await flush();
+	expect(x.calls).toEqual([["model", routed], ["effort", "xhigh"]]);
+	const y = session({ models: [sonnet, sol], level: "xhigh" }); y.start(); y.open(down);
+	expect(y.rows()[5]).toContain("› Sol lo hi mx");
+	y.dialogs[0].handleInput(right); y.dialogs[0].handleInput("\r"); await flush();
+	expect(y.calls).toEqual([["model", sol], ["effort", "max"]]);
+});
+
 test("subagents, non-TUI and headless sessions do not subscribe", () => {
 	for (const change of [{ agent: { kind: "sub" } }, { mode: "rpc" }, { hasUI: false }]) {
 		const s = session(); s.start("session_start", { ...s.ctx, ...change }); expect(s.inputs).toEqual([]);
