@@ -3239,3 +3239,17 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** все утверждения `rqw-reviewer.test.js` и правила `rqw-skills` проверены `node` (`bun test` не запускался: бинарь `bun` отсутствует на машине). Свежие 9 прогонов `omp --thinking high` на финальном коммите: Sonnet High 3/3 PASS (11/14/5 с), Terra High 3/3 PASS (24/23/11 с), DeepSeek High 2/3 PASS (56/52/7 с; в одном прогоне `e2` `lost` пропустил отсутствие описания параметров). Приёмка `rqw-gate` (`lost.md` + `extra.md`): два круга подряд `CLEAN` (круги 3 и 4 без правок между ними, 0 серьёзных находок). Файлы манифеста установлены в `~/.omp/agent/` и сверены `cmp`.
 
 **Носители:** `src/modules/rqw-reviewer/skills/{blindreview,highreview,rqw-gate}/`, `dev/tests/harness/rqw-reviewer/evals.json`, установленные файлы в `~/.omp/agent/skills/{blindreview,highreview,rqw-gate}/`.
+
+## D-205 — убрать усилие max для моделей Claude в пикере
+
+**Решение:** в `src/modules/rqw-harness-interface/model-picker.js` для всех моделей Claude (`model?.provider === "anthropic"` или `model?.identity?.class === "anthropic"`) из лестницы усилий исключён уровень `max`. В пикере для моделей Claude остаются только поддерживаемые уровни из `low`, `medium`, `high`, `xhigh` (`lo md hi xh`); при открытии или переходе с `max` выбор прижимается к `xhigh`. У остальных провайдеров (`openai-codex`, `opencode-go`) уровень `max` сохранён.
+
+**Основание:** поручение владельца 2026-12-07: убрать `Reasoning Max` у всех моделей Claude в пикере, оставить только `low`, `medium`, `high`, `extra high`, провести blind review, установить локально и запушить.
+
+**Уточняет:** D-106 в части верхней границы усилий моделей Claude в пикере.
+
+**Механика OMP 19.4.0:** `packages/coding-agent/src/extensibility/extensions/model-api.ts` (`ctx.models.list()`, `family`), `packages/catalog/src/models.ts` (`identity.class`), `packages/coding-agent/src/thinking/levels.ts` (штатного по-провайдерного потолка усилий для кастомного пикера нет).
+
+**Проверка:** все 10 тестов `dev/tests/harness/rqw-harness-interface/model-picker.test.js` пройдены через `node` (`bun test` не запускался: бинарь `bun` отсутствует на машине). Приёмка `rqw-gate` (`lost.md` + `extra.md`): два круга подряд `CLEAN` (круги 1 и 2 без правок между ними, 0 находок). Файлы манифеста обновлены в `~/.omp/agent/` и сверены `cmp`.
+
+**Носители:** `src/modules/rqw-harness-interface/model-picker.js`, `src/modules/rqw-harness-interface/README.md`, `dev/tests/harness/rqw-harness-interface/model-picker.test.js`, установленный файл `~/.omp/agent/extensions/rqw-harness-interface/model-picker.js`.
