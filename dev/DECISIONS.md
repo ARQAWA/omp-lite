@@ -3318,3 +3318,13 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** `bun test dev/tests`: 118 pass, 0 fail, 1317 `expect()` across 18 files. `verify.js`: 198 из 198 PASS; `verify.js --runtime`: 202 из 202 PASS (включая `composer`). `probe.js` на `omp/19.4.8`: 15 из 15 PASS, 0 FAIL (`частичный патч`: `PASS, сбой модели` у `luna`, у `haiku` — да; все 8 проверок TUI — да). `omp -p --no-session`: чистый старт без ошибок расширений.
 
 **Носители:** `INSTALL.md`, `src/modules/rqw-base-tools/{index.js,rqw-base-tools.reference.json,README.md}`, `src/modules/rqw-codex-adapter/{index.js,agentsmd.js,README.md}`, `src/modules/rqw-harness-interface/model-picker.js`, `src/modules/rqw-runtime-config/README.md`, `src/modules/rqw-system-core/{index.js,README.md}`, `src/modules/rqw-windows-pack/{README.md,voice/index.js,vscode/package.json,vscode/runtime.json}`, `dev/tests/harness/rqw-base-tools/rqw-base-tools.test.js`, `dev/tests/harness/rqw-system-core/rqw-system-core.test.js`, `dev/tests/repository/rqw-windows-pack.test.js`.
+
+## D-210 — выпуск ARQAWA OMPCLI 0.0.26
+
+**Решение:** `arqawa.ompcli` 0.0.26 опубликован для `win32-x64` после обновления OMP на 19.4.8 (D-209). В VSIX две программы: `omp.exe` и `llama/`.
+
+**Проверка:** ревизия payload `629a23c733067b666f3ba11e90f011481b38e67f`. VSIX: 179625620 байт, SHA-256 `b42bf57b9dde129668a3ad712d755e850d3c9c3d472eb242dfaf4f2e2213d0be`. `vsce publish` начат `2026-12-07T12:37:59Z`, завершён `2026-12-07T12:38:31Z` (`DONE`). Marketplace: `{"version":"0.0.26","targetPlatform":"win32-x64","flags":"validated","lastUpdated":"2026-12-07T12:51:19.367Z"}`. `index.js` и `runtime.json` в VSIX равны файлам репозитория, размер `omp.exe` (322419456 байт) и SHA-256 `llama-server.exe` (`75e1099fec4b0e2c0ddd90813653a6a70638b79c6f6d38bf3103c85d7312e89e`) равны пинам, других `.exe` нет. `bun test dev/tests`: 118 pass, 0 fail.
+
+**Границы:** запуск на Windows VDI не проверен.
+
+**Носители:** `src/modules/rqw-windows-pack/vscode/`; `dist/ompcli-0.0.26-win32-x64.vsix`; Marketplace `arqawa.ompcli`.
