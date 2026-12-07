@@ -173,3 +173,5 @@ claudeResets:
 codexResets:
   autoRedeem5h: "no"
   autoRedeemWeekly: "no"
+secrets:
+  enabled: "off"

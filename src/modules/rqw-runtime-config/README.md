@@ -18,6 +18,8 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Окна omp:** `task.crossInstance: false`: агенты разных окон omp не читают и не будят друг друга.
 
+**Секреты:** `secrets.enabled: "off"`: скрытие вставленных секретов, `@s:` и блок `<redacted-content>` в промпте выключены.
+
 **Диктовка:** `stt.enabled: true` и `modelRoles.dictation: soniox/stt-async-v6`: запись, значок и вставку текста ведёт родная диктовка OMP, расшифровку делает расширение `pi-voice-stt` из `rqw-windows-pack`. Клавишу `app.stt.toggle: alt+w` задаёт `keybindings.yml` того же модуля; `stt.submitTrigger` не задан, действует `never`.
 
 **Модели:** `anthropic`, `openai-codex`, `opencode-go`. Остальные провайдеры закрыты в `disabledProviders`. Фильтр каталога задаёт `enabledModels` и `modelRoles.perCall` в сессии. Для OpenCode Go пропускается только точное имя из `enabledModels` установочного фрагмента: `opencode-go/deepseek-v4.1-flash`, `opencode-go/hy4-flash`, `opencode-go/subq-savant-1.4-free`. Для остальных действует `blocked-models.json`.
@@ -38,6 +40,6 @@ RQW Runtime Config: общие настройки и список моделей
 - Новый провайдер надо добавить в список явно. Закрыты последние новые: `arkanecloud`, `kimi-code-global`, `refuseless`, `verda`.
 - Остальные окна сжимаются по правилам OMP.
 
-**Механика OMP 19.4.8**, каталог `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `config/model-settings.ts` (`modelRoles`, `enabledModels`, `disabledProviders`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveModelRoleValue`: роль это список через запятую, берётся первая доступная модель), `task/model-approval.ts` (список моделей в описании тула `task` строится из `perCall`), `session/settings.ts` (подогрев, `retry.fallbackChains`), `session/cache-warmer.ts` (подогрев и стратегия), `tools/settings.ts` (`tools.approvalMode`, `dev.autoqaConsent`), `modes/controllers/event-controller.ts` (плавное появление текста и аргументов).
+**Механика OMP 19.4.8**, каталог `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `config/model-settings.ts` (`modelRoles`, `enabledModels`, `disabledProviders`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveModelRoleValue`: роль это список через запятую, берётся первая доступная модель), `task/model-approval.ts` (список моделей в описании тула `task` строится из `perCall`), `session/settings.ts` (подогрев, `retry.fallbackChains`), `session/cache-warmer.ts` (подогрев и стратегия), `tools/settings.ts` (`tools.approvalMode`, `dev.autoqaConsent`), `secrets/settings.ts` (`secrets.enabled`), `modes/controllers/event-controller.ts` (плавное появление текста и аргументов).
 
 Обновление каталога: `config/model-registry.ts` (`getAvailableForProviders`, `subscribeMirror`). Слои настроек: `config/settings.ts` (`mirrorState`: глобальный конфиг на Mac, `PI_CONFIG_FILES` на VDI). Выбор в сессии: `session/model-controls.ts` (`getAvailableModels`). Отдельный каталог: `cli/models-cli.ts`.

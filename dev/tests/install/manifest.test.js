@@ -88,7 +88,8 @@ test("every setting lives in one config fragment", () => {
 	expect(seen["claudeResets.autoRedeem5h"]).toBe('"no"');
 	expect(seen["claudeResets.autoRedeemWeekly"]).toBe('"no"');
 	expect(seen["read.summarize.enabled"]).toBe("false");
-	expect(Object.keys(seen).filter(key => /token$|secret|password/i.test(key))).toEqual([]);
+	expect(seen["secrets.enabled"]).toBe('"off"');
+	expect(Object.keys(seen).filter(key => key !== "secrets.enabled" && /token$|secret|password/i.test(key))).toEqual([]);
 });
 
 test("the VS Code section ships the four extension files and no license", () => {

@@ -3328,3 +3328,17 @@ Blind и high больше не различаются ни моделью, ни
 **Границы:** запуск на Windows VDI не проверен.
 
 **Носители:** `src/modules/rqw-windows-pack/vscode/`; `dist/ompcli-0.0.26-win32-x64.vsix`; Marketplace `arqawa.ompcli`.
+
+## D-211 — выключить secrets.enabled
+
+**Решение:** в `src/modules/rqw-runtime-config/config.yml` задано `secrets.enabled: "off"`. Отключает подмену вставленных секретов в чипы, `@s:` и блок `<redacted-content>` в системном промпте.
+
+**Основание:** владелец, 2026-12-07: выключить `secrets.enabled` (`"off"`), функция не нужна.
+
+**Заменяет:** D-209 в части умолчания `secrets.enabled: "auto"`.
+
+**Механика OMP 19.4.8:** `packages/coding-agent/src/secrets/settings.ts` (`cfgSecretsEnabled`, допустимые значения `["auto", "on", "off"]`, по умолчанию `"auto"`), `packages/coding-agent/src/prompts/system/custom-system-prompt.md` (`{% if secretsEnabled %}`).
+
+**Проверка:** `bun test dev/tests` (118 pass, 0 fail); живой `~/.omp/agent/config.yml` обновлён по `INSTALL.md`.
+
+**Носители:** `src/modules/rqw-runtime-config/{config.yml,README.md}`, `dev/tests/install/manifest.test.js`.
