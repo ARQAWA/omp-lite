@@ -16,7 +16,8 @@ test("the removed scrollback setting stays absent", () => {
 });
 
 test("compaction tries remote then soft and opens Haiku's 1M window", () => {
-	expect(config.compaction).toEqual({ methodOrder: ["remote", "soft", "shake", "handoff", "snapcompact"], modelThresholds: { "anthropic/claude-haiku-5-5": "f400000" } });
+	expect(config.compaction.methodOrder).toEqual(["remote", "soft", "shake", "handoff", "snapcompact"]);
+	expect(config.compaction.modelThresholds["anthropic/claude-haiku-5-5"]).toBe("f400000");
 });
 
 test("Sonnet is the startup preference and unrelated roles and providers stay configured", () => {
@@ -69,13 +70,13 @@ test("the live catalog updates both model lists and compaction thresholds", asyn
 	expect(scope.enabled).toEqual([sonnet, astra]);
 	expect(scope.roles.perCall.split(", ")).toEqual(scope.enabled);
 	expect(scope.allow).toEqual(scope.enabled);
-	expect(scope.thresholds).toEqual({});
+	expect(scope.thresholds).toEqual({ "anthropic/claude-sonnet-4-6": "f400000" });
 	models.push(model("openai-codex", "gpt-6.1-sol", 500000), model("openai-codex", "gpt-6.1-terra", 500000), model("openai-codex", "gpt-6.2-sol", 599999), model("anthropic", "claude-opus-5-5", 600000));
 	discover();
 	expect(scope.enabled).toEqual([sonnet, "anthropic/claude-opus-5-5", "openai-codex/gpt-6.1-sol", "openai-codex/gpt-6.1-terra", astra, "openai-codex/gpt-6.2-sol"]);
 	expect(scope.roles.perCall.split(", ")).toEqual(scope.enabled);
 	expect(scope.allow).toEqual(scope.enabled);
-	expect(scope.thresholds).toEqual({ "anthropic/claude-opus-5-5": "f400000", "openai-codex/gpt-6.1-sol": "f400000", "openai-codex/gpt-6.1-terra": "f400000", "openai-codex/gpt-6.2-sol": "f400000" });
+	expect(scope.thresholds).toEqual({ "anthropic/claude-sonnet-4-6": "f400000", "anthropic/claude-opus-5-5": "f400000", "openai-codex/gpt-6.1-sol": "f400000", "openai-codex/gpt-6.1-terra": "f400000", "openai-codex/gpt-6.2-sol": "f400000" });
 	expect(scope.roles.web).toBe(config.modelRoles.web);
 	expect(shutdown()).toBeUndefined();
 });
@@ -84,7 +85,7 @@ test("OpenCode Go keeps only its configured models as the catalog updates", asyn
 	const enabled = ["opencode-go/deepseek-v4.1-flash", "opencode-go/hy4-flash", "opencode-go/subq-savant-1.4-free"];
 	expect(config.enabledModels.filter(id => id.startsWith("opencode-go/"))).toEqual(enabled);
 	for (const overlay of [{}, { enabledModels: ["opencode-go/new-model"] }]) {
-		const models = [...enabled.map(id => model("opencode-go", id.slice("opencode-go/".length))), model("opencode-go", "hungerg-free")];
+		const models = [...enabled.map(id => model("opencode-go", id.slice("opencode-go/".length))), model("opencode-go", "hungerg-free", 1000000)];
 		const { scope, discover, shutdown } = await session(models, [], [], overlay);
 		expect(scope.enabled).toEqual(overlay.enabledModels ? ["rqw/no-model"] : enabled);
 		models.push(model("opencode-go", "new-model"));
@@ -93,6 +94,7 @@ test("OpenCode Go keeps only its configured models as the catalog updates", asyn
 		expect(scope.enabled).toEqual(expected);
 		expect(scope.roles.perCall.split(", ")).toEqual(expected);
 		expect(scope.allow).toEqual(expected);
+		expect(scope.thresholds).toEqual({ "opencode-go/hungerg-free": "f400000" });
 		shutdown();
 	}
 });

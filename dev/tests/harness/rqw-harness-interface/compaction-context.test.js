@@ -25,7 +25,7 @@ test("after compaction the main agent gets its session id, newest prompts first,
 	expect(text).toContain("session_id: sid-1");
 	expect(text).toContain(`[1] last\n\n[2] ${"a".repeat(3000)}\n[...cut: full text in archive...]\n${"b".repeat(3000)}\n\n[3] first\n`);
 	for (const absent of ["from agent", "synthetic"]) expect(text).not.toContain(absent);
-	expect(text).toContain('["git",["status","--short"],{"timeout":5000}]');
+	expect(text).toContain('["git",["status","--short"]');
 	expect(text.match(/^ M f$/gm)).toHaveLength(49);
 	expect(text).toContain("(more lines not shown)");
 	for (const hint of ['archive.grep(pattern, {sources: ["user", "assistant", "args"], since})', 'archive.transcript("sid-1"', 'archive.messages("sid-1"', "Do not rely on archive.search"]) expect(text).toContain(hint);

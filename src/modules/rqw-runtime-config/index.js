@@ -20,15 +20,16 @@ export default async function runtimeConfig(pi, modules) {
 		const update = () => {
 			const { global, project, configOverlay, overrides } = scope.mirrorState();
 			const goModels = configOverlay.enabledModels ?? global.enabledModels ?? [];
-			const entries = new Map();
+			const entries = new Set(), thresholds = {};
 			for (const model of registry.getAvailableForProviders(providers)) {
 				const id = `${model.provider}/${model.id}`;
-				if (/[,\s*?]/.test(id) || blocked.has(id)) continue;
-				if (model.provider === "opencode-go" && !goModels.includes(id)) continue;
-				entries.set(id, model.contextWindow);
+				if (/[,\s*?]/.test(id)) continue;
+				// Models outside the picker can still be chosen by name, so they get the threshold too.
+				if (model.contextWindow >= 500000) thresholds[id] = "f400000";
+				if (blocked.has(id) || (model.provider === "opencode-go" && !goModels.includes(id))) continue;
+				entries.add(id);
 			}
-			const ids = [...entries.keys()].sort((a, b) => a === sonnet ? -1 : b === sonnet ? 1 : a.localeCompare(b));
-			const thresholds = Object.fromEntries(ids.filter(id => entries.get(id) >= 500000).map(id => [id, "f400000"]));
+			const ids = [...entries].sort((a, b) => a === sonnet ? -1 : b === sonnet ? 1 : a.localeCompare(b));
 			const current = allow(overrides);
 			if (!Bun.deepEquals(current, applied)) runtimeAllow = current;
 			const operator = allow(configOverlay) ?? allow(global);
