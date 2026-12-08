@@ -79,6 +79,14 @@
 			"to": "extensions/rqw-harness-interface/compactions.js"
 		},
 		{
+			"from": "src/modules/rqw-harness-interface/compaction-context.js",
+			"to": "extensions/rqw-harness-interface/compaction-context.js"
+		},
+		{
+			"from": "src/modules/rqw-harness-interface/compaction-context.json",
+			"to": "extensions/rqw-harness-interface/compaction-context.json"
+		},
+		{
 			"from": "src/modules/rqw-harness-interface/tool-summary.js",
 			"to": "extensions/rqw-harness-interface/tool-summary.js"
 		},

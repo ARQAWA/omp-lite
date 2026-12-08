@@ -12,6 +12,16 @@ enabledModels:
 providers:
   cacheWarmingStrategy: keepalive
   openaiLiveSteering: true
+compaction:
+  methodOrder:
+    - remote
+    - soft
+    - shake
+    - handoff
+    - snapcompact
+  # A fixed point at or past Haiku's standard 100K window opens its 1M window.
+  modelThresholds:
+    "anthropic/claude-haiku-5-5": f400000
 # Only anthropic, openai-codex and opencode-go stay open.
 disabledProviders:
   - google

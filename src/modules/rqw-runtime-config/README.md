@@ -4,13 +4,15 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Назначение:**
 1. общие настройки харнеса: провайдеры, модели, роли, тулы, интерфейс, служебное.
-2. единый список выбора и порог сжатия по окну модели: `f490000` от 600 000 токенов, `f400000` от 500 000 до 599 999, меньше 500 000 порога от харнеса нет.
+2. единый список выбора и порог сжатия по окну модели: `f400000` от 500 000 токенов, меньше 500 000 порога от харнеса нет.
 
 **Правило:** один ключ лежит в одном месте. Здесь только настройки, которые не принадлежат ни одному плагину. Свои настройки несут `rqw-base-tools`, `rqw-harness-interface`, `rqw-codex-adapter`. Итоговый конфиг это сумма их файлов.
 
 **Вход:** `index.js` и `config.yml` из [манифеста](../../../install.manifest.json).
 
 **Подогрев:** `providers.cacheWarmingStrategy: keepalive` не запускает сжатие ради сохранения кэша при долгом вызове тула. Когда подогрев перестаёт окупаться, кэш может истечь. `providers.cacheWarming` не задан: штатный `idle` допускает подогрев и в простое. Обычные пороги сжатия не меняются.
+
+**Сжатие:** `compaction.methodOrder`: `remote`, `soft`, `shake`, `handoff`, `snapcompact`. Claude и Codex сжимает сервер провайдера; у OpenCode Go серверного сжатия нет, идёт `soft`. Запись `compaction.modelThresholds` для `anthropic/claude-haiku-5-5` со значением `f400000` открывает Haiku 5.5 окно 1 000 000: фиксированная точка не ниже стандартного окна 100 000 включает расширенное окно. Ввод выше 100 000 токенов у Haiku идёт по дорогому тарифу. Дальше Haiku получает общий порог `f400000` как модель с окном от 500 000.
 
 **Руление на лету:** `providers.openaiLiveSteering: true`. Сообщение, набранное во время ответа модели GPT-6, уходит в этот же ответ по WebSocket Codex, а не ждёт границы тула. Работает только на `openai-codex` и только пока соединение идёт по WebSocket (`providers.openaiWebsockets`, по умолчанию `auto`).
 
@@ -40,6 +42,6 @@ RQW Runtime Config: общие настройки и список моделей
 - Новый провайдер надо добавить в список явно. Закрыты последние новые: `arkanecloud`, `kimi-code-global`, `refuseless`, `verda`.
 - Остальные окна сжимаются по правилам OMP.
 
-**Механика OMP 19.4.8**, каталог `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `config/model-settings.ts` (`modelRoles`, `enabledModels`, `disabledProviders`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveModelRoleValue`: роль это список через запятую, берётся первая доступная модель), `task/model-approval.ts` (список моделей в описании тула `task` строится из `perCall`), `session/settings.ts` (подогрев, `retry.fallbackChains`), `session/cache-warmer.ts` (подогрев и стратегия), `tools/settings.ts` (`tools.approvalMode`, `dev.autoqaConsent`), `secrets/settings.ts` (`secrets.enabled`), `modes/controllers/event-controller.ts` (плавное появление текста и аргументов).
+**Механика OMP 19.4.8**, каталог `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `session/context-settings.ts` (`compaction.methodOrder`, `compaction.modelThresholds`), `config/model-registry.ts` (`compactionPointReaches`: точка сжатия не ниже стандартного окна открывает расширенное), `config/model-settings.ts` (`modelRoles`, `enabledModels`, `disabledProviders`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveModelRoleValue`: роль это список через запятую, берётся первая доступная модель), `task/model-approval.ts` (список моделей в описании тула `task` строится из `perCall`), `session/settings.ts` (подогрев, `retry.fallbackChains`), `session/cache-warmer.ts` (подогрев и стратегия), `tools/settings.ts` (`tools.approvalMode`, `dev.autoqaConsent`), `secrets/settings.ts` (`secrets.enabled`), `modes/controllers/event-controller.ts` (плавное появление текста и аргументов).
 
 Обновление каталога: `config/model-registry.ts` (`getAvailableForProviders`, `subscribeMirror`). Слои настроек: `config/settings.ts` (`mirrorState`: глобальный конфиг на Mac, `PI_CONFIG_FILES` на VDI). Выбор в сессии: `session/model-controls.ts` (`getAvailableModels`). Отдельный каталог: `cli/models-cli.ts`.

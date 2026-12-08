@@ -3342,3 +3342,35 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** `bun test dev/tests` (118 pass, 0 fail); живой `~/.omp/agent/config.yml` обновлён по `INSTALL.md`.
 
 **Носители:** `src/modules/rqw-runtime-config/{config.yml,README.md}`, `dev/tests/install/manifest.test.js`.
+
+## D-212 — путь А: порог 400k, шаблон сводки, запись контекста после компакшена
+
+**Решение:**
+1. Порог сжатия один: окно от 500 000 даёт `f400000`. `f490000` убран. Меньше 500 000 порога от харнеса нет.
+2. Haiku 5.5: запись `compaction.modelThresholds` `anthropic/claude-haiku-5-5: f400000` в `rqw-runtime-config/config.yml` открывает окно 1 000 000 штатным способом OMP. Дальше Haiku получает общий порог.
+3. `compaction.methodOrder`: `remote`, `soft`, `shake`, `handoff`, `snapcompact`. Claude и Codex сжимает сервер, OpenCode Go идёт в `soft`.
+4. Хук `session.compacting` в `rqw-harness-interface` отдаёт шаблон сводки: штатный `compaction-summary.md`, первым правило не переписывать прежнюю сводку с нуля, новые разделы `Rejected Options & Failed Attempts` и `Exact Errors & Open Questions`, без `Additional Notes`.
+5. Хук `session_compact` шлёт главному агенту одну скрытую запись `omp-lite.compaction-context`: `session_id`, сообщения владельца от новых к старым (28 000 знаков, одно до 6 000 с вырезанной серединой), `git status --short` до 50 строк, три строки про `archive`. Ход ещё вызывает тулы: `deliverAs: "aside"`. Иначе `deliverAs: "nextTurn"`: лишний ход не запускается.
+6. `session_before_compact` не используется: его обработчик выключает фоновую подготовку сжатия. Ядро OMP не патчится, `remote` и `compaction.asyncEnabled` остаются.
+
+**Основание:** владелец, 2026-12-09: путь А минимальной кровью против потери контекста в длинных сессиях.
+
+**Заменяет:** D-199 в части порога сжатия (п. 5).
+
+**Механика OMP 19.4.8:** `packages/agent/src/compaction/compaction.ts` (`resolveThresholdTokens`: точка ниже окна точная; `summarizeConversationWindow`: `promptOverride` заменяет промпт сводки; `generateTurnPrefixSummary` его не читает), `packages/agent/src/compaction/prompts/compaction-summary.md`, `packages/coding-agent/src/config/model-registry.ts` (`compactionPointReaches`, `#applyConfiguredExtendedWindow`), `packages/coding-agent/src/session/context-settings.ts` (`compaction.methodOrder`, `compaction.modelThresholds`), `packages/coding-agent/src/session/session-maintenance.ts` (`#commitCompactionEntry` шлёт `session_compact` при любом методе; в середине хода без ожидания), `packages/coding-agent/src/session/agent-session.ts` (`#dispatchCustomMessage`: `aside` и `nextTurn`; `setAsideMessageProvider`), `packages/agent/src/agent-loop.ts` (`getAsideMessages("work")` не прерывает тулы, `"stop"` продлевает ход), `packages/coding-agent/src/extensibility/extensions/runner.ts` (слияние ответов `session.compacting`), `packages/coding-agent/src/task/executor.ts` (`createSubagentSettings`: сабагент читает пороги родителя).
+
+**Проверка:** `bun test dev/tests`: 122 pass, 0 fail. Живые прогоны `omp -p` с расширениями ветки и `/compact`:
+1. Sonnet 5.5: метод `remote`, сводка по шаблону с обоими новыми разделами, запись идёт сразу за компакшеном; окно 1 000 000, порог 400 000.
+2. `subq-savant-1.4-free`: метод `soft`, история по шаблону, запись на месте; окно 4 194 304, порог 400 000.
+3. `gpt-6-luna`: метод `remote`, запись на месте; окно 272 000, порог 231 200.
+4. Haiku 5.5: окно 1 000 000, порог 400 000; запрос на 451 097 токенов принят без ошибки.
+
+**Границы:**
+1. В `soft` начало текущего хода до точки среза OMP сводит своим `compaction-turn-prefix.md`. Хук его не меняет.
+2. Серверное сжатие Codex шаблон не читает.
+3. Компакшен на последнем шаге хода или перед новым запросом: запись приходит со следующим запросом.
+4. Запуск без расширений (`--no-tools`, `--no-extensions`) порога харнеса не получает: действует штатный потолок 690 000.
+5. Ввод Haiku выше 100 000 токенов идёт по дорогому тарифу.
+6. Не проверено вживую: доставка `aside` в середине хода, второй компакшен подряд, строка Haiku в пикере.
+
+**Носители:** `src/modules/rqw-runtime-config/{index.js,config.yml,README.md}`, `src/modules/rqw-harness-interface/{index.js,compaction-context.js,compaction-context.json,README.md}`, `src/modules/README.md`, `install.manifest.json`, `AGENTS.md`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `dev/tests/harness/rqw-harness-interface/compaction-context.test.js`, `dev/tests/install/manifest.test.js`.
