@@ -1,5 +1,5 @@
 # Drives the OMP interface in a pseudo-terminal: status line, guard silence, model picker, one turn, exit.
-# python3 tui.py <dir> <model> <thinking> <json: title, outside, inside, noModels, summary, turnMark, status>. Prints {check: bool}.
+# python3 tui.py <dir> <model> <thinking> <json: title, outside, inside, noModels, turnMark, status>. Prints {check: bool}.
 import fcntl, json, os, pty, re, select, struct, sys, termios, time
 
 folder, model, thinking, want = sys.argv[1], sys.argv[2], sys.argv[3], json.loads(sys.argv[4])
@@ -57,7 +57,6 @@ send("Read a.txt with the read tool, then reply ok.")
 time.sleep(0.5)
 send("\r")
 out["время хода"] = wait(want["turnMark"], 120, mark)
-out["счётчик тулов"] = want["summary"] in plain(seen[mark:])
 send("/exit", 0.4)
 time.sleep(2)
 send("\r")

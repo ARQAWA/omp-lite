@@ -87,14 +87,6 @@
 			"to": "extensions/rqw-harness-interface/compaction-context.json"
 		},
 		{
-			"from": "src/modules/rqw-harness-interface/tool-summary.js",
-			"to": "extensions/rqw-harness-interface/tool-summary.js"
-		},
-		{
-			"from": "src/modules/rqw-harness-interface/tool-summary.json",
-			"to": "extensions/rqw-harness-interface/tool-summary.json"
-		},
-		{
 			"from": "src/modules/rqw-harness-interface/turn-duration.js",
 			"to": "extensions/rqw-harness-interface/turn-duration.js"
 		},
@@ -297,6 +289,8 @@
 		"skills/reviewer/SKILL.md",
 		"extensions/rqw-harness-interface/advisor.js",
 		"extensions/rqw-harness-interface/advisor.json",
+		"extensions/rqw-harness-interface/tool-summary.js",
+		"extensions/rqw-harness-interface/tool-summary.json",
 		"rqw-advisor.json",
 		"skills/rqw-skills/SKILL.md",
 		"skills/rqw-skills/references/best-practices.md",

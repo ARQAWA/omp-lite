@@ -70,7 +70,7 @@
 	],
 	"stamps": ["src", "INSTALL.md", "AGENTS.md", "README.md", "dev/tests", "dev/agents", ":!dev/agents/omp-upgrade/evals"],
 	"extension": "src/modules/rqw-windows-pack/vscode/package.json",
-	"tui": { "status": "cmp 0", "title": "Model / effort", "outside": "haiku-4", "noModels": "No models", "inside": "haiku-5", "summary": "read 1", "turnMark": "⏱" },
+	"tui": { "status": "cmp 0", "title": "Model / effort", "outside": "haiku-4", "noModels": "No models", "inside": "haiku-5", "turnMark": "⏱" },
 	"probes": [
 		{ "slug": "luna", "model": "openai-codex/gpt-6-luna", "thinking": "high", "hashline": true, "codex": true },
 		{ "slug": "haiku", "model": "anthropic/claude-haiku-5-5", "thinking": "high", "hashline": true }
