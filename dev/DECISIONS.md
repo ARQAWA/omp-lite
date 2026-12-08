@@ -3346,7 +3346,7 @@ Blind и high больше не различаются ни моделью, ни
 ## D-212 — путь А: порог 400k, шаблон сводки, запись контекста после компакшена
 
 **Решение:**
-1. Порог сжатия один: окно от 500 000 даёт `f400000`. `f490000` убран. Меньше 500 000 порога от харнеса нет.
+1. Порог сжатия один: окно от 500 000 даёт `f400000` каждой доступной модели трёх провайдеров, и вне списка выбора. `f490000` убран. Меньше 500 000 порога от харнеса нет.
 2. Haiku 5.5: запись `compaction.modelThresholds` `anthropic/claude-haiku-5-5: f400000` в `rqw-runtime-config/config.yml` открывает окно 1 000 000 штатным способом OMP. Дальше Haiku получает общий порог.
 3. `compaction.methodOrder`: `remote`, `soft`, `shake`, `handoff`, `snapcompact`. Claude и Codex сжимает сервер, OpenCode Go идёт в `soft`.
 4. Хук `session.compacting` в `rqw-harness-interface` отдаёт шаблон сводки: штатный `compaction-summary.md`, первым правило не переписывать прежнюю сводку с нуля, новые разделы `Rejected Options & Failed Attempts` и `Exact Errors & Open Questions`, без `Additional Notes`.
@@ -3364,6 +3364,7 @@ Blind и high больше не различаются ни моделью, ни
 2. `subq-savant-1.4-free`: метод `soft`, история по шаблону, запись на месте; окно 4 194 304, порог 400 000.
 3. `gpt-6-luna`: метод `remote`, запись на месте; окно 272 000, порог 231 200.
 4. Haiku 5.5: окно 1 000 000, порог 400 000; запрос на 451 097 токенов принят без ошибки.
+5. Приёмка (D-212, D-213, D-214): отдельное ревью кода без находок; ревью тестов, две правки; блайнд-ревью, три круга, принято. Одна находка: порог не доставался моделям вне списка выбора, исправлено в `190f946`.
 
 **Границы:**
 1. В `soft` начало текущего хода до точки среза OMP сводит своим `compaction-turn-prefix.md`. Хук его не меняет.
@@ -3374,3 +3375,33 @@ Blind и high больше не различаются ни моделью, ни
 6. Не проверено вживую: доставка `aside` в середине хода, второй компакшен подряд, строка Haiku в пикере.
 
 **Носители:** `src/modules/rqw-runtime-config/{index.js,config.yml,README.md}`, `src/modules/rqw-harness-interface/{index.js,compaction-context.js,compaction-context.json,README.md}`, `src/modules/README.md`, `install.manifest.json`, `AGENTS.md`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `dev/tests/harness/rqw-harness-interface/compaction-context.test.js`, `dev/tests/install/manifest.test.js`.
+
+## D-213 — gpt-6.1-sol снова в пикере
+
+**Решение:** `openai-codex/gpt-6.1-sol` убрана из `blocked-models.json`. Модель снова в пикере и `perCall`, порог `f400000` по окну 500 000. Алиас не нужен: имя каталога `GPT-6.1 Sol` короткое, однозначное и находится поиском.
+
+**Основание:** владелец, 2026-12-09: «Gpt шесть один сол верни, пожалуйста. Из блок теста верни в пикер».
+
+**Заменяет:** D-136 в части удаления `openai-codex/gpt-6.1-sol`.
+
+**Механика OMP 19.4.8:** каталог `omp models openai-codex` (`gpt-6.1-sol`, `GPT-6.1 Sol`, окно 500 000); `packages/coding-agent/src/config/model-registry.ts` (`getAvailableForProviders`).
+
+**Проверка:** `bun test dev/tests`: 122 pass, 0 fail. Новая сессия после установки, `dev/agents/omp-upgrade/scripts/tui.py` на `openai-codex/gpt-6.1-sol`: пикер находит модель по `gpt-6.1-sol`, ход проходит, окно 500 000, порог 400 000. `perCall` вживую не проверен: список тот же, сверен тестом.
+
+**Носители:** `src/modules/rqw-runtime-config/blocked-models.json`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`.
+
+## D-214 — строка вызовов тулов удалена
+
+**Решение:** строка под вводом со счётом вызовов тулов (`read`, `edit`, `search`, `run`) удалена целиком: код, данные, тест, записи поставки, описание в README, проверка в пробе апдейта. Установленные копии стоят в `remove` манифеста.
+
+**Основание:** владелец, 2026-12-09: «внизу в интерфейсе, которая показывает тулколы ... ее нужно удалить вообще, как будто ее не было».
+
+**Заменяет:** D-015; D-114 и D-160 в части строки тулов.
+
+**Механика OMP 19.4.8:** виджет ставился через `ctx.ui.setWidget` (`packages/coding-agent/src/extensibility/extensions/types.ts`). Штатной настройки строки нет: удалён свой код.
+
+**Проверка:** `bun test dev/tests`: 122 pass, 0 fail. Новая сессия после установки: после хода с тулом `read` на экране нет строки `read 1`; файлы `extensions/rqw-harness-interface/tool-summary.{js,json}` удалены из `~/.omp/agent`.
+
+**Границы:** история оставлена: `dev/history/tool-summary.md`, строки `dev/REVIEW-LOG.md`, прежние решения.
+
+**Носители:** `src/modules/rqw-harness-interface/{index.js,README.md}`, `src/modules/README.md`, `install.manifest.json`, `dev/tests/install/manifest.test.js`, `dev/agents/omp-upgrade/{contract.json,scripts/tui.py}`; удалены `src/modules/rqw-harness-interface/tool-summary.{js,json}` и `dev/tests/harness/rqw-harness-interface/tool-summary.test.js`.
