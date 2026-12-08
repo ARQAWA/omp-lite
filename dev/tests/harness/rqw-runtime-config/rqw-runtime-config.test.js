@@ -70,12 +70,12 @@ test("the live catalog updates both model lists and compaction thresholds", asyn
 	expect(scope.roles.perCall.split(", ")).toEqual(scope.enabled);
 	expect(scope.allow).toEqual(scope.enabled);
 	expect(scope.thresholds).toEqual({});
-	models.push(model("openai-codex", "gpt-6.1-terra", 500000), model("openai-codex", "gpt-6.2-sol", 599999), model("anthropic", "claude-opus-5-5", 600000));
+	models.push(model("openai-codex", "gpt-6.1-sol", 500000), model("openai-codex", "gpt-6.1-terra", 500000), model("openai-codex", "gpt-6.2-sol", 599999), model("anthropic", "claude-opus-5-5", 600000));
 	discover();
-	expect(scope.enabled).toEqual([sonnet, "anthropic/claude-opus-5-5", "openai-codex/gpt-6.1-terra", astra, "openai-codex/gpt-6.2-sol"]);
+	expect(scope.enabled).toEqual([sonnet, "anthropic/claude-opus-5-5", "openai-codex/gpt-6.1-sol", "openai-codex/gpt-6.1-terra", astra, "openai-codex/gpt-6.2-sol"]);
 	expect(scope.roles.perCall.split(", ")).toEqual(scope.enabled);
 	expect(scope.allow).toEqual(scope.enabled);
-	expect(scope.thresholds).toEqual({ "anthropic/claude-opus-5-5": "f400000", "openai-codex/gpt-6.1-terra": "f400000", "openai-codex/gpt-6.2-sol": "f400000" });
+	expect(scope.thresholds).toEqual({ "anthropic/claude-opus-5-5": "f400000", "openai-codex/gpt-6.1-sol": "f400000", "openai-codex/gpt-6.1-terra": "f400000", "openai-codex/gpt-6.2-sol": "f400000" });
 	expect(scope.roles.web).toBe(config.modelRoles.web);
 	expect(shutdown()).toBeUndefined();
 });
