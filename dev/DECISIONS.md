@@ -3503,3 +3503,13 @@ Blind и high больше не различаются ни моделью, ни
 4. `/resume @claude`, `/resume @codex`, ветвление и `/tree` вживую не проверялись. Проверка смотрит текущую ветку на каждом запросе.
 
 **Носители:** `src/modules/rqw-harness-interface/{compaction-context.js,README.md}`, `dev/tests/harness/rqw-harness-interface/compaction-context.test.js`, `dev/acceptance/compaction/README.md`.
+
+## D-218 — выпуск ARQAWA OMPCLI 0.0.27
+
+**Решение:** `arqawa.ompcli` 0.0.27 опубликован для `win32-x64` по заказу владельца. Пин OMP 19.4.8 не менялся. VSIX несёт харнес с правками D-212 по D-217.
+
+**Проверка:** ревизия payload `b7623dfc72bf132c51af0cf982f2511b11b68310`. VSIX: 179627770 байт, SHA-256 `c57faf261ca2b4730af5a808118a9ff93a99b4e25f4cd74b1639c5a683e02cfe`. `vsce publish` начат `2026-12-09T09:27:26Z`, завершён `2026-12-09T09:28:00Z` (`DONE`). Marketplace: `{"version":"0.0.27","targetPlatform":"win32-x64","flags":"validated","lastUpdated":"2026-12-09T09:40:49.773Z"}`. `index.js` и `runtime.json` в VSIX равны файлам репозитория, размер `omp.exe` (322419456 байт) и SHA-256 `llama-server.exe` (`75e1099fec4b0e2c0ddd90813653a6a70638b79c6f6d38bf3103c85d7312e89e`) равны пинам, других `.exe` нет. `bun test dev/tests`: 123 pass, 0 fail.
+
+**Границы:** запуск на Windows VDI не проверен.
+
+**Носители:** `src/modules/rqw-windows-pack/vscode/`; `dist/ompcli-0.0.27-win32-x64.vsix`; Marketplace `arqawa.ompcli`.
