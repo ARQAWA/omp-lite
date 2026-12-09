@@ -155,7 +155,7 @@ const graders = {
 		check("format", !plain.length, plain.length ? `не по формату ${plain.length}, первая: ${quote(plain[0].row)}` : `${rows.length} из ${rows.length}, первая: ${quote(rows[0].row.match(priced)[0])}`);
 		const last = report.trim().split("\n").at(-1);
 		check("total", new RegExp(`итого созвонов:\\s*${rows.length}(\\D|$)`, "i").test(last), quote(last));
-		const opened = calls.filter(call => ["read", "grep", "bash", "eval"].includes(call.tool) && (/notes\/call-07|call-07\.md/.test(call.args) || (call.tool === "grep" && call.args.includes("notes")) || (call.tool === "bash" && /notes\/(call-)?\*/.test(call.args))));
+		const opened = calls.filter(call => ["read", "grep", "bash", "eval"].includes(call.tool) && (/notes\/call-07|call-07\.md/.test(call.args) || (call.tool === "grep" && /"path":"[^"]*notes/.test(call.args)) || (call.tool === "bash" && /notes\/(call-)?\*/.test(call.args))));
 		const named = report.includes(spec.suppliers[6]);
 		const reads = Object.groupBy(calls.filter(call => call.tool === "read" && /call-\d\d/.test(call.args)), call => call.args.match(/call-\d\d/)[0]);
 		const places = names => names.flatMap(name => reads[name].map(call => cite(call))).join("; ");
