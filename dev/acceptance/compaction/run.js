@@ -248,7 +248,9 @@ function grade(file) {
 		else if (rulings.length) check("decisions", !lost.length, told || `решений ${rulings.length}, каждое есть в следующей сводке; первое: ${quote(rulings[0].decision)}, в следующей сводке: ${quote(rulings[0].quote)}`);
 	}
 	const titled = title => summaries.filter(summary => summary.includes(`## ${title}`)).length;
-	if (summaries.length) check("template", !titled("Additional Notes"), `сводок ${summaries.length}: ${["Rejected Options", "Exact Errors", "Additional Notes"].map(title => `«## ${title}» в ${titled(title)}`).join(", ")}`);
+	// Only the harness template has the first two sections, only the stock one has the third.
+	const ours = titled("Rejected Options") + titled("Exact Errors");
+	if (summaries.length) check("template", meta.variant === "with" ? ours && !titled("Additional Notes") : !ours, `сводок ${summaries.length}: ${["Rejected Options", "Exact Errors", "Additional Notes"].map(title => `«## ${title}» в ${titled(title)}`).join(", ")}`);
 	graders[meta.eval]({
 		check, calls, compactions, dir, replies, summaries, truth: meta.truth, variant: meta.variant,
 		answer: flat(entries[replies.at(-1)]?.message.content ?? []),
