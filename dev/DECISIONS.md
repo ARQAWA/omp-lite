@@ -3535,3 +3535,21 @@ Blind и high больше не различаются ни моделью, ни
 3. Строки Opus в тестах пикера (`model-picker.test.js`) это выдуманные модели для проверки отрисовки, не каталог; не менялись.
 
 **Носители:** `src/modules/rqw-runtime-config/{blocked-models.json,config.yml,README.md}`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `INSTALL.md`.
+
+## D-220 — Muse Ember 1.1 Free в пикере
+
+**Решение:** в `enabledModels` фрагмента `rqw-runtime-config/config.yml` у OpenCode Go добавлено точное имя `opencode-go/muse-ember-1.1-free`. Теперь четыре модели Go: `opencode-go/deepseek-v4.1-flash`, `opencode-go/hy4-flash`, `opencode-go/muse-ember-1.1-free`, `opencode-go/subq-savant-1.4-free`. Алиас пикера не нужен: имя каталога `Muse Ember 1.1 Free` короткое, однозначное и находится поиском. Порог `f400000` модуль считает сам по окну 1 048 576, `perCall` берёт тот же список. Провайдер `muse-code` остаётся закрытым: модель берётся из `opencode-go`.
+
+**Основание:** владелец, 2026-12-09: «добавил мне модельку, короче, знаешь какую? А я сейчас тебе скажу какую. Мне нужна братилек. Моделька вот такая вот. Называется она Muse Ember 1.1 free.»
+
+**Уточняет:** D-207 и D-208 в части списка Go.
+
+**Механика OMP 19.4.8**, каталог `packages/coding-agent/src`: `session/model-controls.ts` (фильтр по `enabledModels`), `task/model-approval.ts` (`perCall`). Каталог `omp models opencode-go --json`: `muse-ember-1.1-free`, имя `Muse Ember 1.1 Free`, окно 1 048 576, выход 270 000, усилия `minimal,low,medium,high,xhigh`, картинки есть, цена 0. Тот же id есть у `opencode-zen` (провайдер закрыт).
+
+**Проверка:** `bun test dev/tests`: 123 pass, 0 fail. Установка по `INSTALL.md`, «Обновление харнеса», шаги 2-4, харнес `5dd7db1`: файлы манифеста совпадают, конфиг равен слитым фрагментам (в живой `~/.omp/agent/config.yml` добавлена одна строка). Новая сессия 2026-12-09: `cfg://enabledModels` и `perCall` содержат `opencode-go/muse-ember-1.1-free`, `compaction.modelThresholds` держит для неё `f400000`; `omp -p --model opencode-go/muse-ember-1.1-free` ответил `ок`. Пикер вживую, `dev/agents/omp-upgrade/scripts/tui.py` на этой модели: пикер открылся, поиск `muse ember` показал строку со стрелкой, поиск `opus` дал `No models`, ход прошёл.
+
+**Границы:**
+1. Без входа в OpenCode Go модель в пикере не видна. Цена 0 взята из каталога; условия бесплатного доступа не проверялись.
+2. Окно Windows VDI это не меняет: нужен новый VSIX, он не выпускался.
+
+**Носители:** `src/modules/rqw-runtime-config/{config.yml,README.md}`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `INSTALL.md`.

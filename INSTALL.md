@@ -69,7 +69,7 @@ omp -p --no-session "ответь одним словом: ок"
 Харнес виден только в новой сессии.
 
 Пикер и сабагенты берут модели из одного списка.
-Из OpenCode Go в списке три модели: DeepSeek V4.1 Flash, Hy4 flash, SubQ Savant 1.4 Free. `omp models` и явный ручной выбор используют штатные правила OMP.
+Из OpenCode Go в списке четыре модели: DeepSeek V4.1 Flash, Hy4 flash, Muse Ember 1.1 Free, SubQ Savant 1.4 Free. `omp models` и явный ручной выбор используют штатные правила OMP.
 
 ## Откат
 
