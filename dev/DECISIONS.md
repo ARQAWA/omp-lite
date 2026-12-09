@@ -3513,3 +3513,25 @@ Blind и high больше не различаются ни моделью, ни
 **Границы:** запуск на Windows VDI не проверен.
 
 **Носители:** `src/modules/rqw-windows-pack/vscode/`; `dist/ompcli-0.0.27-win32-x64.vsix`; Marketplace `arqawa.ompcli`.
+
+## D-219 — Opus 5.5 вне пикера, модель по умолчанию Sonnet 5.5 xhigh
+
+**Решение:**
+1. `anthropic/claude-opus-5-5` добавлена в `blocked-models.json`. Модели нет в пикере и в `perCall` тула `task`. Порог `f400000` по окну 1 000 000 она получает как раньше, явный выбор по имени работает.
+2. В `rqw-runtime-config/config.yml` задана роль `modelRoles.default: anthropic/claude-sonnet-5-5:xhigh`. Новая сессия стартует на Sonnet 5.5 с усилием `xhigh`. Sonnet 5.5 по-прежнему первая в `enabledModels`.
+3. ARQAWA OMPCLI не выпускался.
+
+**Основание:** владелец, 2026-12-09: «вырезать из этого, из модул пикера нашего, вырезать опус модель. Вот, и сделать, чтобы модель по умолчанию была сонная 5.5 экстра хай. По всем правилам нашего репозитория максимально узко, минималистично.»; «Видиай выпускать новый не надо.»
+
+**Заменяет:** D-168 в части «ключа `modelRoles.default` нет» и D-169, D-170 в части «старт идёт по первой модели `enabledModels`»: теперь старт задаёт роль `default`.
+
+**Механика OMP 19.4.8**, каталог `packages/coding-agent/src`: `main.ts` (`applyStartupScopedModels`: роль `default` разрешается в области `enabledModels`, усилие берётся из её суффикса), `sdk.ts` (`pickInitialThinkingLevel`), `config/settings.ts` (`overrideModelRoles` меняет роли по одной, `default` не стирает), `config/model-settings.ts` (`cfgEnabledModels`, из него пикер берёт список). Каталог `omp models anthropic`: у `claude-sonnet-5-5` усилия `low,medium,high,xhigh,max`, окно 1M.
+
+**Проверка:** `bun test dev/tests`: 123 pass, 0 fail. Установка по `INSTALL.md`, «Обновление харнеса», шаги 1-4, харнес `8623c55`: файлы манифеста совпадают с репозиторием, путей из `remove` нет, конфиг равен слитым фрагментам. Новая сессия 2026-12-09, `omp -p` в изолированной папке сессий: запись `model_change` на `anthropic/claude-sonnet-5-5`, запись `thinking_level_change` на `xhigh`. В новой сессии `cfg://enabledModels` и `perCall` без Opus, `cfg://modelRoles` содержит `default: anthropic/claude-sonnet-5-5:xhigh`.
+
+**Границы:**
+1. Пикер на Shift со стрелкой в TUI не открывался: отсутствие Opus проверено в `enabledModels`, из которого пикер строит список.
+2. `dev/acceptance/compaction/evals.json` держит `opus` как модель прогонов; явный `--model` фильтр не ограничивает, файл не менялся.
+3. Строки Opus в тестах пикера (`model-picker.test.js`) это выдуманные модели для проверки отрисовки, не каталог; не менялись.
+
+**Носители:** `src/modules/rqw-runtime-config/{blocked-models.json,config.yml,README.md}`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `INSTALL.md`.
