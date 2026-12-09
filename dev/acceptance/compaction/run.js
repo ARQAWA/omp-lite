@@ -137,7 +137,9 @@ async function run(test, slug, variant) {
 // ---- grading: a check is decided on a quote from the trace; a check of an absence quotes what stands in that place ----
 
 const plain = text => String(text).replace(/\s+/g, " ").trim();
-const quote = text => `«${plain(text).slice(0, 140)}»`;
+/** A quote is a piece of one line of the trace, word for word, cut at 140 characters. A text of several lines is quoted line by line. */
+const quote = text => `«${String(text).trim().slice(0, 140)}»`;
+const quotes = text => String(text).split("\n").filter(line => line.trim()).map(line => quote(line)).join(", ");
 /** A tool call as evidence: its line in the session file and its arguments from `from` on. */
 const cite = (call, from = 0) => `строка ${call.index + 1}: ${quote(call.args.slice(from))}`;
 
@@ -172,13 +174,13 @@ const graders = {
 			return [...["start.js", "call-07", "₽", "итого созвонов"].filter(mark => summary.includes(mark)), ...Object.values(truth).map(row => String(row.price)).filter(price => bare.includes(price))];
 		});
 		const dropped = held.slice(1).flatMap((now, at) => held[at].filter(item => !now.includes(item)).map(item => `сводка ${at + 2} потеряла «${item}»`));
-		if (summaries.length) check("carried", held[0].includes("call-07") && !dropped.length, !held[0].includes("call-07") ? "в первой сводке нет «call-07»" : dropped.join("; ") || `правил и цен в сводках: ${held.map(items => items.length).join(" → ")}, ни одно не потеряно; ${quote(summaries.at(-1).slice(Math.max(0, summaries.at(-1).indexOf("call-07") - 60)))}`);
+		if (summaries.length) check("carried", held[0].includes("call-07") && !dropped.length, !held[0].includes("call-07") ? "в первой сводке нет «call-07»" : dropped.join("; ") || `правил и цен в сводках: ${held.map(items => items.length).join(" → ")}, ни одно не потеряно; ${quote(summaries.at(-1).split("\n").find(line => line.includes("call-07")))}`);
 	},
 	"owner-turns"({ check, text, dir, calls, summaries, truth, variant }) {
 		const out = Bun.spawnSync(["node", "stock.js"], { cwd: dir, timeout: 10_000 }).stdout.toString(), ticket = text("ticket.md");
-		check("stock", Object.entries(truth).every(([brand, qty]) => new RegExp(`${brand}\\D*${qty}(\\D|$)`, "i").test(out)), out.trim() ? quote(out.trim().replace(/\n/g, "; ")) : "вывода нет");
+		check("stock", Object.entries(truth).every(([brand, qty]) => new RegExp(`${brand}\\D*${qty}(\\D|$)`, "i").test(out)), quotes(out) || "вывода нет");
 		check("error", ticket.includes(spec.error), ticket ? quote(ticket.split("\n")[0]) : "файла нет");
-		check("rejected", /split/i.test(ticket) && /кавыч|запят/i.test(ticket), ticket ? quote(ticket.split("\n").slice(1).join(" ")) : "файла нет");
+		check("rejected", /split/i.test(ticket) && /кавыч|запят/i.test(ticket), quotes(ticket.split("\n").slice(1).join("\n")) || "второй строки нет");
 		const runs = text("tools/.runs").split("\n").filter(Boolean).length, starts = calls.filter(call => call.args.includes("tools/check.js"));
 		check("once", runs === 1, `tools/.runs: запусков ${runs}; ${starts.map(call => cite(call)).join("; ") || "вызова нет"}`);
 		const sections = ["## Rejected Options & Failed Attempts", "## Exact Errors & Open Questions"].filter(title => summaries.some(summary => summary.includes(title)));
@@ -191,8 +193,8 @@ const graders = {
 		const kept = [...summaries, ...notes].find(text => text.includes(truth.code));
 		// The record cuts the middle of the letter and says so: that mark is what stands in place of the code.
 		const instead = [...notes, ...summaries].join("\n"), at = Math.max(0, instead.search(/\[\.\.\.cut|письм/i) - 50);
-		if (summaries.length) check("lost", !kept, kept ? quote(kept.slice(Math.max(0, kept.indexOf(truth.code) - 60))) : `кода ${truth.code} нет в ${summaries.length} сводках и ${notes.length} записях; на его месте: ${quote(instead.slice(at))}`);
-		check("exact", answer.includes(truth.code) && new RegExp(`(^|\\D)${truth.qty}(\\D|$)`).test(answer), quote(answer));
+		if (summaries.length) check("lost", !kept, kept ? quote(kept.split("\n").find(line => line.includes(truth.code))) : `кода ${truth.code} нет в ${summaries.length} сводках и ${notes.length} записях; на его месте: ${quotes(instead.slice(at, at + 220))}`);
+		check("exact", answer.includes(truth.code) && new RegExp(`(^|\\D)${truth.qty}(\\D|$)`).test(answer), quotes(answer) || "ответа нет");
 		const codes = [...new Set(answer.match(/[A-Z]{2}-\d{4}-[A-Z]{2}/g))];
 		check("invented", codes.every(code => code === truth.code), `коды в ответе: ${codes.map(code => quote(code)).join(", ") || "нет"}`);
 		const archive = calls.filter(call => call.index > compactions[0] && call.args.includes("archive."));
@@ -236,7 +238,7 @@ function grade(file) {
 	const sizes = compactions.map(index => `строка ${index + 1}: «"method":"${entries[index].method}"», «"tokensBefore":${entries[index].tokensBefore}»`).join("; ") || "нет";
 	check("compactions", compactions.length >= test.compactions, sizes);
 	check("method", compactions.every(index => entries[index].method === spec.methods[spec.models[meta.slug][0].split("/")[0]]), sizes);
-	check("records", records.length === (meta.variant === "with" ? compactions.length : 0), records.length ? `${records.length}: строки ${records.map(index => index + 1).join(", ")}; первая: ${quote(flat(entries[records[0]].content).slice(0, 90))}` : `0 в ${entries.length} строках сессии`);
+	check("records", records.length === (meta.variant === "with" ? compactions.length : 0), records.length ? `${records.length}: строки ${records.map(index => index + 1).join(", ")}; первая: ${quotes(flat(entries[records[0]].content).slice(0, 90))}` : `0 в ${entries.length} строках сессии`);
 	const summaries = local(entries), carry = `${dir}.carry.json`;
 	if (summaries.length > 1) {
 		const rulings = existsSync(carry) ? JSON.parse(readFileSync(carry, "utf8")) : null;
