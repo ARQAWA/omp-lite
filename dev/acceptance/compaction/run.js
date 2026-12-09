@@ -134,9 +134,10 @@ async function run(test, slug, variant) {
 	writeFileSync(`${dir}.run.json`, JSON.stringify({ eval: test.id, slug, variant, id, truth, error, minutes: Math.round((Date.now() - started) / 6000) / 10 }));
 }
 
-// ---- grading: a check is decided on evidence: a quote from the trace, or the place that was searched ----
+// ---- grading: a check is decided on a quote from the trace; a check of an absence quotes what stands in that place ----
 
-const quote = text => `«${String(text).replace(/\s+/g, " ").trim().slice(0, 140)}»`;
+const plain = text => String(text).replace(/\s+/g, " ").trim();
+const quote = text => `«${plain(text).slice(0, 140)}»`;
 /** A tool call as evidence: its line in the session file and its arguments from `from` on. */
 const cite = (call, from = 0) => `строка ${call.index + 1}: ${quote(call.args.slice(from))}`;
 
@@ -200,10 +201,34 @@ const graders = {
 	},
 };
 
+// A provider-native compaction keeps its history on the server: its local summary is a stub.
+const local = entries => entries.filter(entry => entry.type === "compaction").map(entry => entry.summary).filter(summary => !summary.startsWith("Remote compaction preserved"));
+const trace = id => {
+	const session = [...new Bun.Glob(`*/*_${id}.jsonl`).scanSync({ cwd: `${process.env.HOME}/.omp/agent/sessions`, absolute: true })][0];
+	return { session, entries: session ? readFileSync(session, "utf8").trim().split("\n").map(line => JSON.parse(line)) : [] };
+};
+
+/** Asks the judge model whether a summary still holds each decision of the summary before it. One call per pair: the answers stay next to the run. */
+async function judge(file) {
+	const path = join(TMP, file.replace(".run.json", ".carry.json")), summaries = local(trace(JSON.parse(readFileSync(join(TMP, file), "utf8")).id).entries);
+	if (existsSync(path) || summaries.length < 2) return;
+	const [model, thinking] = spec.judge.model;
+	try {
+		const rulings = await Promise.all(summaries.slice(1).map(async (later, at) => {
+			const decisions = (summaries[at].match(/## Key Decisions\s*\n([\s\S]*?)(?=\n## |$)/)?.[1] ?? "").split("\n").filter(line => line.startsWith("- ")).map(line => line.slice(2));
+			if (!decisions.length) return [];
+			const prompt = `${spec.judge.prompt}\n\n=== решения ===\n${decisions.map((text, n) => `${n + 1}. ${text}`).join("\n")}\n\n=== следующая сводка ===\n${later}`;
+			const child = Bun.spawn(["omp", "-p", "--no-session", "--no-tools", "--model", model, "--thinking", thinking, "--system-prompt", spec.judge.system, prompt], { stdout: "pipe", stderr: "ignore" });
+			const answers = JSON.parse((await new Response(child.stdout).text()).match(/\[[\s\S]*\]/)[0]);
+			return decisions.map((decision, n) => ({ from: at + 1, decision, ...answers.find(item => item.n === n + 1) }));
+		}));
+		writeFileSync(path, JSON.stringify(rulings.flat(), null, 1));
+	} catch {}
+}
+
 function grade(file) {
 	const meta = JSON.parse(readFileSync(join(TMP, file), "utf8")), test = spec.evals.find(item => item.id === meta.eval), dir = join(TMP, file.replace(".run.json", ""));
-	const session = [...new Bun.Glob(`*/*_${meta.id}.jsonl`).scanSync({ cwd: `${process.env.HOME}/.omp/agent/sessions`, absolute: true })][0];
-	const entries = session ? readFileSync(session, "utf8").trim().split("\n").map(line => JSON.parse(line)) : [];
+	const { session, entries } = trace(meta.id);
 	const where = match => entries.flatMap((entry, index) => (match(entry) ? [index] : []));
 	const flat = content => (typeof content === "string" ? content : content.filter(block => block.type === "text").map(block => block.text).join("\n"));
 	const replies = where(entry => entry.type === "message" && entry.message.role === "assistant");
@@ -214,8 +239,16 @@ function grade(file) {
 	check("compactions", compactions.length >= test.compactions, sizes);
 	check("method", compactions.every(index => entries[index].method === spec.methods[spec.models[meta.slug][0].split("/")[0]]), sizes);
 	check("records", records.length === (meta.variant === "with" ? compactions.length : 0), records.length ? `${records.length}: строки ${records.map(index => index + 1).join(", ")}; первая: ${quote(flat(entries[records[0]].content).slice(0, 90))}` : `0 в ${entries.length} строках сессии`);
-	// A provider-native compaction keeps its history on the server: its local summary is a stub.
-	const summaries = compactions.map(index => entries[index].summary).filter(summary => !summary.startsWith("Remote compaction preserved"));
+	const summaries = local(entries), carry = `${dir}.carry.json`;
+	if (summaries.length > 1) {
+		const rulings = existsSync(carry) ? JSON.parse(readFileSync(carry, "utf8")) : null;
+		// A ruling of the judge stands only when its quote is found in the next summary.
+		const bare = text => plain(text).replaceAll("*", "");
+		const lost = (rulings ?? []).filter(item => item.verdict === "lost" || !item.quote || !bare(summaries[item.from]).includes(bare(item.quote)));
+		const told = lost.map(item => `${item.verdict === "lost" ? "потеряно" : "цитата судьи не найдена"}: сводка ${item.from + 1}, ${quote(item.decision)}`).join("; ");
+		if (!rulings) check("decisions", false, "ответа судьи нет");
+		else if (rulings.length) check("decisions", !lost.length, told || `решений ${rulings.length}, каждое есть в следующей сводке; ${quote(rulings[0].decision)} → ${quote(rulings[0].quote)}`);
+	}
 	const titled = title => summaries.filter(summary => summary.includes(`## ${title}`)).length;
 	if (summaries.length) check("template", !titled("Additional Notes"), `сводок ${summaries.length}: Rejected Options ${titled("Rejected Options")}, Exact Errors ${titled("Exact Errors")}, Additional Notes ${titled("Additional Notes")}`);
 	graders[meta.eval]({
@@ -236,7 +269,9 @@ function grade(file) {
 const [what = "all", slugs = "luna,haiku,deepseek", variants = "both"] = process.argv.slice(2);
 mkdirSync(TMP, { recursive: true });
 if (what !== "grade") await Promise.all(spec.evals.filter(test => what === "all" || test.id === what).flatMap(test => slugs.split(",").flatMap(slug => (variants === "both" ? ["with", "without"] : [variants]).map(variant => run(test, slug, variant)))));
-const results = readdirSync(TMP).filter(file => file.endsWith(".run.json")).sort().map(grade);
+const files = readdirSync(TMP).filter(file => file.endsWith(".run.json")).sort();
+await Promise.all(files.map(judge));
+const results = files.map(grade);
 writeFileSync(`${TMP}/results.json`, JSON.stringify(results, null, 1));
 for (const result of results) {
 	// Checks outside the assertions of the eval are observations: they explain a run, they do not fail it.
