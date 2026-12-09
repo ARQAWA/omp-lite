@@ -24,11 +24,11 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Диктовка:** `stt.enabled: true` и `modelRoles.dictation: soniox/stt-async-v6`: запись, значок и вставку текста ведёт родная диктовка OMP, расшифровку делает расширение `pi-voice-stt` из `rqw-windows-pack`. Клавишу `app.stt.toggle: alt+w` задаёт `keybindings.yml` того же модуля; `stt.submitTrigger` не задан, действует `never`.
 
-**Модели:** `anthropic`, `openai-codex`, `opencode-go`. Остальные провайдеры закрыты в `disabledProviders`. Фильтр каталога задаёт `enabledModels` и `modelRoles.perCall` в сессии. Для OpenCode Go пропускается только точное имя из `enabledModels` установочного фрагмента: `opencode-go/deepseek-v4.1-flash`, `opencode-go/hy4-flash`, `opencode-go/subq-savant-1.4-free`. Для остальных действует `blocked-models.json`.
+**Модели:** `anthropic`, `openai-codex`, `opencode-go`. Остальные провайдеры закрыты в `disabledProviders`. Фильтр каталога задаёт `enabledModels` и `modelRoles.perCall` в сессии. Для OpenCode Go пропускается только точное имя из `enabledModels` установочного фрагмента: `opencode-go/deepseek-v4.1-flash`, `opencode-go/hy4-flash`, `opencode-go/subq-savant-1.4-free`. Для остальных действует `blocked-models.json`; в нём и `anthropic/claude-opus-5-5`: Opus нет ни в пикере, ни в `perCall`, порог он по-прежнему получает, выбор по имени работает.
 
 **Хуки:** `session_start` отслеживает каталог и ограничения `perCall`. `session_shutdown` снимает обе подписки.
 
-**Старт:** Sonnet 5.5 идёт первой. До загрузки фильтра используются стартовые шаблоны, но Go уже ограничен тремя именами. Расширение не меняет `modelRoles.default` и `web`.
+**Старт:** `modelRoles.default: anthropic/claude-sonnet-5-5:xhigh`: новая сессия идёт на Sonnet 5.5 с усилием `xhigh`. Sonnet 5.5 стоит первой и в `enabledModels`. До загрузки фильтра используются стартовые шаблоны, но Go уже ограничен тремя именами. Расширение не меняет `modelRoles.default` и `web`.
 
 **Установка:** по [INSTALL.md](../../../INSTALL.md). Секретов нет.
 

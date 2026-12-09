@@ -20,8 +20,8 @@ test("compaction tries remote then soft and opens Haiku's 1M window", () => {
 	expect(config.compaction.modelThresholds["anthropic/claude-haiku-5-5"]).toBe("f400000");
 });
 
-test("Sonnet is the startup preference and unrelated roles and providers stay configured", () => {
-	expect(config.modelRoles).not.toHaveProperty("default");
+test("Sonnet 5.5 xhigh is the default model and unrelated roles and providers stay configured", () => {
+	expect(config.modelRoles.default).toBe("anthropic/claude-sonnet-5-5:xhigh");
 	expect(config.enabledModels[0]).toBe("anthropic/claude-sonnet-5-5");
 	for (const name of ["anthropic", "openai-codex", "opencode-go"]) expect(config.disabledProviders).not.toContain(name);
 	expect(config.disabledProviders).toContain("kiro");
@@ -73,7 +73,7 @@ test("the live catalog updates both model lists and compaction thresholds", asyn
 	expect(scope.thresholds).toEqual({ "anthropic/claude-sonnet-4-6": "f400000" });
 	models.push(model("openai-codex", "gpt-6.1-sol", 500000), model("openai-codex", "gpt-6.1-terra", 500000), model("openai-codex", "gpt-6.2-sol", 599999), model("anthropic", "claude-opus-5-5", 600000));
 	discover();
-	expect(scope.enabled).toEqual([sonnet, "anthropic/claude-opus-5-5", "openai-codex/gpt-6.1-sol", "openai-codex/gpt-6.1-terra", astra, "openai-codex/gpt-6.2-sol"]);
+	expect(scope.enabled).toEqual([sonnet, "openai-codex/gpt-6.1-sol", "openai-codex/gpt-6.1-terra", astra, "openai-codex/gpt-6.2-sol"]);
 	expect(scope.roles.perCall.split(", ")).toEqual(scope.enabled);
 	expect(scope.allow).toEqual(scope.enabled);
 	expect(scope.thresholds).toEqual({ "anthropic/claude-sonnet-4-6": "f400000", "anthropic/claude-opus-5-5": "f400000", "openai-codex/gpt-6.1-sol": "f400000", "openai-codex/gpt-6.1-terra": "f400000", "openai-codex/gpt-6.2-sol": "f400000" });

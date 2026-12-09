@@ -1,4 +1,5 @@
 modelRoles:
+  default: anthropic/claude-sonnet-5-5:xhigh
   web: openai-codex/gpt-6-luna
   dictation: soniox/stt-async-v6
 enabledModels:
