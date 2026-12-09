@@ -3553,3 +3553,15 @@ Blind и high больше не различаются ни моделью, ни
 2. Окно Windows VDI это не меняет: нужен новый VSIX, он не выпускался.
 
 **Носители:** `src/modules/rqw-runtime-config/{config.yml,README.md}`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `INSTALL.md`.
+
+## D-221 — выпуск ARQAWA OMPCLI 0.0.28
+
+**Решение:** `arqawa.ompcli` 0.0.28 опубликован для `win32-x64` по заказу владельца. Пин OMP 19.4.8 не менялся. VSIX несёт харнес с D-219 и D-220: Opus 5.5 вне пикера, Sonnet 5.5 `xhigh` по умолчанию, Muse Ember 1.1 Free в пикере. Закрывает D-219 п. 3 и границу 2 D-220.
+
+**Основание:** владелец, 2026-12-09: «Теперь выпусти новый VSIX для VDI с этими изменениями.»
+
+**Проверка:** ревизия payload `5fcc88f1db90559a0c92d345184ecb1e04e86bcf` равна `HEAD`. VSIX: 179627799 байт, SHA-256 `28080b68a0bd6d28f327d1ea15b0eccc0dddbbb5751dc1f7bf757dbb29c0c4bb`. `vsce publish` начат `2026-12-09T18:44:49Z`, завершён `2026-12-09T18:45:19Z` (`DONE`). Marketplace: `{"version":"0.0.28","targetPlatform":"win32-x64","flags":"validated","lastUpdated":"2026-12-09T18:58:49.88Z"}`. `index.js` и `runtime.json` в VSIX равны файлам репозитория, размер `omp.exe` (322419456 байт) равен пину, SHA-256 `llama-server.exe` (`75e1099fec4b0e2c0ddd90813653a6a70638b79c6f6d38bf3103c85d7312e89e`) равен пину, других `.exe` нет. В payload `blocked-models.json` держит `anthropic/claude-opus-5-5`, `config.yml` держит `modelRoles.default: anthropic/claude-sonnet-5-5:xhigh` и `opencode-go/muse-ember-1.1-free`. `bun test dev/tests`: 123 pass, 0 fail.
+
+**Границы:** запуск на Windows VDI не проверен.
+
+**Носители:** `src/modules/rqw-windows-pack/vscode/`; `dist/ompcli-0.0.28-win32-x64.vsix`; Marketplace `arqawa.ompcli`.
