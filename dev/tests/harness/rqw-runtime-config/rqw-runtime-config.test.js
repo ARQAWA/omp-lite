@@ -82,7 +82,7 @@ test("the live catalog updates both model lists and compaction thresholds", asyn
 });
 
 test("OpenCode Go keeps only its configured models as the catalog updates", async () => {
-	const enabled = ["opencode-go/deepseek-v4.1-flash", "opencode-go/hy4-flash", "opencode-go/subq-savant-1.4-free"];
+	const enabled = ["opencode-go/deepseek-v4.1-flash", "opencode-go/hy4-flash", "opencode-go/muse-ember-1.1-free", "opencode-go/subq-savant-1.4-free"];
 	expect(config.enabledModels.filter(id => id.startsWith("opencode-go/"))).toEqual(enabled);
 	for (const overlay of [{}, { enabledModels: ["opencode-go/new-model"] }]) {
 		const models = [...enabled.map(id => model("opencode-go", id.slice("opencode-go/".length))), model("opencode-go", "hungerg-free", 1000000)];
