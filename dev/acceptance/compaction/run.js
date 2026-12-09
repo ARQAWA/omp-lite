@@ -238,14 +238,18 @@ function grade(file) {
 	const where = match => entries.flatMap((entry, index) => (match(entry) ? [index] : []));
 	const flat = content => (typeof content === "string" ? content : content.filter(block => block.type === "text").map(block => block.text).join("\n"));
 	const replies = where(entry => entry.type === "message" && entry.message.role === "assistant");
-	const compactions = where(entry => entry.type === "compaction"), records = where(entry => entry.customType === "omp-lite.compaction-context");
+	const kept = (entry, type) => entry.type === type && entry.customType === "omp-lite.compaction-context";
+	const compactions = where(entry => entry.type === "compaction"), records = where(entry => kept(entry, "custom_message"));
+	// A record still waiting for the next prompt when the run ended is in the session as its copy.
+	const copies = where(entry => kept(entry, "custom") && !records.some(index => entries[index].content === entry.data));
+	const first = entries[records[0] ?? copies[0]];
 	const calls = replies.flatMap(index => entries[index].message.content.filter(block => block.type === "toolCall").map(block => ({ index, tool: block.name.replace(/^_/, ""), args: JSON.stringify(block.arguments) })));
 	const checks = {}, check = (id, pass, evidence) => (checks[id] = { pass: Boolean(pass), evidence });
 	// A compaction entry as evidence: its line in the session file and its fields as they stand there.
 	const sizes = compactions.map(index => `строка ${index + 1}: «"method":"${entries[index].method}"», «"tokensBefore":${entries[index].tokensBefore}»`).join("; ") || "нет";
 	check("compactions", compactions.length >= test.compactions, sizes);
 	check("method", compactions.every(index => entries[index].method === spec.methods[spec.models[meta.slug][0].split("/")[0]]), sizes);
-	check("records", records.length === (meta.variant === "with" ? compactions.length : 0), records.length ? `${records.length}: строки ${records.map(index => index + 1).join(", ")}; первая: ${quotes(flat(entries[records[0]].content).slice(0, 90))}` : `0 в ${entries.length} строках сессии`);
+	check("records", records.length + copies.length === (meta.variant === "with" ? compactions.length : 0), first ? `доставлено ${records.length}: строки ${records.map(index => index + 1).join(", ") || "нет"}; копий без доставки ${copies.length}: строки ${copies.map(index => index + 1).join(", ") || "нет"}; первая: ${quotes(flat(first.content ?? first.data).slice(0, 90))}` : `0 в ${entries.length} строках сессии`);
 	const summaries = local(entries), carry = `${dir}.carry.json`;
 	if (summaries.length > 1) {
 		const rulings = existsSync(carry) ? JSON.parse(readFileSync(carry, "utf8")) : null;

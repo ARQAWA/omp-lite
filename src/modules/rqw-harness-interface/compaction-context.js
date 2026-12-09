@@ -1,8 +1,10 @@
 import data from "./compaction-context.json";
 
+const TYPE = "omp-lite.compaction-context";
 const text = message => typeof message.content === "string" ? message.content : message.content.filter(block => block.type === "text").map(block => block.text).join("\n");
 
 export default function compactionContext(pi) {
+	const send = (content, deliverAs) => pi.sendMessage({ customType: TYPE, content, display: false }, { deliverAs });
 	pi.on("session.compacting", () => ({ prompt: data.prompt }));
 	pi.on("session_compact", async (_event, ctx) => {
 		if (ctx.agent.kind !== "main") return;
@@ -20,6 +22,16 @@ export default function compactionContext(pi) {
 		const git = await pi.exec("git", ["status", "--short"], { timeout: 5000 }).catch(() => ({ code: 1 }));
 		const lines = git.code ? [data.noGit] : git.stdout.trimEnd().split("\n");
 		const fill = { session: ctx.sessionManager.getSessionId(), messages: prompts.join("\n\n"), git: lines.slice(0, data.gitLines).join("\n") + (lines.length > data.gitLines ? data.more : "") || data.clean };
-		pi.sendMessage({ customType: "omp-lite.compaction-context", content: data.context.replace(/\{(session|messages|git)\}/g, (_match, key) => fill[key]), display: false }, { deliverAs: working ? "aside" : "nextTurn" });
+		const content = data.context.replace(/\{(session|messages|git)\}/g, (_match, key) => fill[key]);
+		if (working) return send(content, "aside");
+		// The record waiting for the next prompt lives in memory: the copy is in the session file now, for a process that ends first.
+		pi.appendEntry(TYPE, content);
+		send(content, "nextTurn");
+	});
+	// A resumed session with a copy and no delivered record after its last compaction takes the record now.
+	pi.on("session_start", (_event, ctx) => {
+		const branch = ctx.sessionManager.getBranch(), tail = branch.slice(branch.findLastIndex(entry => entry.type === "compaction"));
+		const copy = tail.findLast(entry => entry.type === "custom" && entry.customType === TYPE);
+		if (copy && !tail.some(entry => entry.type === "custom_message" && entry.customType === TYPE)) send(copy.data, "nextTurn");
 	});
 }
