@@ -247,10 +247,9 @@ function grade(file) {
 		if (!rulings) check("decisions", false, "ответа судьи нет");
 		else if (rulings.length) check("decisions", !lost.length, told || `решений ${rulings.length}, каждое есть в следующей сводке; первое: ${quote(rulings[0].decision)}, в следующей сводке: ${quote(rulings[0].quote)}`);
 	}
-	const titled = title => summaries.filter(summary => summary.includes(`## ${title}`)).length;
-	// Only the harness template has the first two sections, only the stock one has the third.
-	const ours = titled("Rejected Options") + titled("Exact Errors");
-	if (summaries.length) check("template", meta.variant === "with" ? ours && !titled("Additional Notes") : !ours, `сводок ${summaries.length}: ${["Rejected Options", "Exact Errors", "Additional Notes"].map(title => `«## ${title}» в ${titled(title)}`).join(", ")}`);
+	// The headings of the summaries as they stand: only the harness template has the first two sections, only the stock one has the third.
+	const heads = [...new Set(summaries.flatMap(summary => summary.match(/^## .*$/gm) ?? []))], ours = heads.some(head => /^## (Rejected Options|Exact Errors)/.test(head));
+	if (summaries.length) check("template", meta.variant === "with" ? ours && !heads.includes("## Additional Notes") : !ours, `сводок ${summaries.length}, их заголовки: ${heads.map(head => quote(head)).join(", ")}`);
 	graders[meta.eval]({
 		check, calls, compactions, dir, replies, summaries, truth: meta.truth, variant: meta.variant,
 		answer: flat(entries[replies.at(-1)]?.message.content ?? []),
