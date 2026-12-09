@@ -232,7 +232,8 @@ function grade(file) {
 	const compactions = where(entry => entry.type === "compaction"), records = where(entry => entry.customType === "omp-lite.compaction-context");
 	const calls = replies.flatMap(index => entries[index].message.content.filter(block => block.type === "toolCall").map(block => ({ index, tool: block.name.replace(/^_/, ""), args: JSON.stringify(block.arguments) })));
 	const checks = {}, check = (id, pass, evidence) => (checks[id] = { pass: Boolean(pass), evidence });
-	const sizes = compactions.map(index => `${entries[index].method} ${entries[index].tokensBefore} (строка ${index + 1})`).join(", ") || "нет";
+	// A compaction entry as evidence: its line in the session file and its fields as they stand there.
+	const sizes = compactions.map(index => `строка ${index + 1}: «"method":"${entries[index].method}"», «"tokensBefore":${entries[index].tokensBefore}»`).join("; ") || "нет";
 	check("compactions", compactions.length >= test.compactions, sizes);
 	check("method", compactions.every(index => entries[index].method === spec.methods[spec.models[meta.slug][0].split("/")[0]]), sizes);
 	check("records", records.length === (meta.variant === "with" ? compactions.length : 0), records.length ? `${records.length}: строки ${records.map(index => index + 1).join(", ")}; первая: ${quote(flat(entries[records[0]].content).slice(0, 90))}` : `0 в ${entries.length} строках сессии`);
@@ -247,7 +248,7 @@ function grade(file) {
 		else if (rulings.length) check("decisions", !lost.length, told || `решений ${rulings.length}, каждое есть в следующей сводке; первое: ${quote(rulings[0].decision)}, в следующей сводке: ${quote(rulings[0].quote)}`);
 	}
 	const titled = title => summaries.filter(summary => summary.includes(`## ${title}`)).length;
-	if (summaries.length) check("template", !titled("Additional Notes"), `сводок ${summaries.length}: Rejected Options ${titled("Rejected Options")}, Exact Errors ${titled("Exact Errors")}, Additional Notes ${titled("Additional Notes")}`);
+	if (summaries.length) check("template", !titled("Additional Notes"), `сводок ${summaries.length}: ${["Rejected Options", "Exact Errors", "Additional Notes"].map(title => `«## ${title}» в ${titled(title)}`).join(", ")}`);
 	graders[meta.eval]({
 		check, calls, compactions, dir, replies, summaries, truth: meta.truth, variant: meta.variant,
 		answer: flat(entries[replies.at(-1)]?.message.content ?? []),
@@ -257,6 +258,7 @@ function grade(file) {
 	const failed = Object.keys(test.assertions).filter(id => checks[id]?.pass === false);
 	return {
 		run: file.replace(".run.json", ""), ...meta, truth: undefined, session, steps: replies.length, checks,
+		compactions: compactions.map(index => `${entries[index].method} ${entries[index].tokensBefore}`), records: records.length,
 		// Model steps between a compaction and its record: the n-th record belongs to the n-th compaction.
 		lag: records.map((record, order) => replies.filter(index => index > compactions[order] && index < record).length),
 		verdict: meta.error ? "ERROR" : failed.length ? "FAIL" : "PASS", failed,
@@ -273,7 +275,7 @@ writeFileSync(`${TMP}/results.json`, JSON.stringify(results, null, 1));
 for (const result of results) {
 	// Checks outside the assertions of the eval are observations: they explain a run, they do not fail it.
 	const facts = Object.entries(result.checks).filter(([id]) => !(id in spec.evals.find(test => test.id === result.eval).assertions)).map(([id, { evidence }]) => `${id}: ${evidence}`);
-	console.log(`${result.verdict} ${result.run}: ${result.minutes} мин, шагов ${result.steps}, сжатия ${result.checks.compactions.evidence}, записи ${result.checks.records.evidence}, отставание ${result.lag.join(",") || "-"}${result.error ? `, ошибка: ${result.error}` : ""}`);
+	console.log(`${result.verdict} ${result.run}: ${result.minutes} мин, шагов ${result.steps}, сжатия ${result.compactions.join(", ") || "нет"}, записи ${result.records}, отставание ${result.lag.join(",") || "-"}${result.error ? `, ошибка: ${result.error}` : ""}`);
 	for (const id of result.failed) console.log(`  FAIL ${id}: ${result.checks[id].evidence}`);
 	if (facts.length) console.log(`  ${facts.join("; ")}`);
 }
