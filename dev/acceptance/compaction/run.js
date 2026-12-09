@@ -197,12 +197,14 @@ function grade(file) {
 	check("compactions", compactions.length >= test.compactions, sizes);
 	check("method", compactions.every(index => entries[index].method === spec.methods[spec.models[meta.slug][0].split("/")[0]]), sizes);
 	check("records", records.length === (meta.variant === "with" ? compactions.length : 0), `${records.length}`);
+	// A provider-native compaction keeps its history on the server: its local summary is a stub.
+	const summaries = compactions.map(index => entries[index].summary).filter(summary => !summary.startsWith("Remote compaction preserved"));
+	const titled = title => summaries.filter(summary => summary.includes(`## ${title}`)).length;
+	if (summaries.length) check("template", !titled("Additional Notes"), `сводок ${summaries.length}: Rejected Options ${titled("Rejected Options")}, Exact Errors ${titled("Exact Errors")}, Additional Notes ${titled("Additional Notes")}`);
 	graders[meta.eval]({
-		check, calls, compactions, dir, replies, id: meta.id, truth: meta.truth, variant: meta.variant,
+		check, calls, compactions, dir, replies, summaries, id: meta.id, truth: meta.truth, variant: meta.variant,
 		answer: flat(entries[replies.at(-1)]?.message.content ?? []),
 		notes: records.map(index => flat(entries[index].content)),
-		// A provider-native compaction keeps its history on the server: its local summary is a stub.
-		summaries: compactions.map(index => entries[index].summary).filter(summary => !summary.startsWith("Remote compaction preserved")),
 		text: path => (existsSync(join(dir, path)) ? readFileSync(join(dir, path), "utf8") : ""),
 	});
 	const failed = Object.keys(test.assertions).filter(id => checks[id]?.pass === false);
