@@ -3372,7 +3372,7 @@ Blind и high больше не различаются ни моделью, ни
 3. Компакшен на последнем шаге хода или перед новым запросом: запись приходит со следующим запросом.
 4. Запуск без расширений (`--no-tools`, `--no-extensions`) порога харнеса не получает: действует штатный потолок 690 000.
 5. Ввод Haiku выше 100 000 токенов идёт по дорогому тарифу.
-6. Не проверено вживую: доставка `aside` в середине хода, второй компакшен подряд, строка Haiku в пикере.
+6. Не проверено вживую: строка Haiku в пикере. Доставка `aside` в середине хода и второй компакшен подряд проверены в D-215.
 
 **Носители:** `src/modules/rqw-runtime-config/{index.js,config.yml,README.md}`, `src/modules/rqw-harness-interface/{index.js,compaction-context.js,compaction-context.json,README.md}`, `src/modules/README.md`, `install.manifest.json`, `AGENTS.md`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `dev/tests/harness/rqw-harness-interface/compaction-context.test.js`, `dev/tests/install/manifest.test.js`.
 
@@ -3405,3 +3405,33 @@ Blind и high больше не различаются ни моделью, ни
 **Границы:** история оставлена: `dev/history/tool-summary.md`, строки `dev/REVIEW-LOG.md`, прежние решения.
 
 **Носители:** `src/modules/rqw-harness-interface/{index.js,README.md}`, `src/modules/README.md`, `install.manifest.json`, `dev/tests/install/manifest.test.js`, `dev/agents/omp-upgrade/{contract.json,scripts/tui.py}`; удалены `src/modules/rqw-harness-interface/tool-summary.{js,json}` и `dev/tests/harness/rqw-harness-interface/tool-summary.test.js`.
+
+## D-215 — живые эвалы сжатия контекста
+
+**Решение:**
+1. Сжатие контекста принимается живыми эвалами по методу `rqw-skill-design`: реальные сценарии с ожидаемым результатом, чистый запуск на каждый, тот же сценарий без хуков, оценка по следам с цитатой.
+2. Сценарии, данные, запускалка и результаты лежат в `dev/acceptance/compaction/`. Это не `bun test`: скрипт запускает настоящий OMP и сеть.
+3. Порог на время прогона задаёт `--config`: `compaction.thresholdTokens: 60000` и `compaction.modelThresholdsEnabled: false`. Окно моделей, установленный конфиг и код продукта не меняются. `gpt-6.1-sol` в прогонах нет.
+4. Вариант без хуков: тот же харнес с `disabledExtensions: ["extension-module:rqw-harness-interface"]`.
+5. Код продукта по находкам не менялся: находки ждут решения владельца.
+
+**Основание:** владелец, 2026-12-09: «по этому же принципу, как в дизайн-скилле ... протестировал работоспособность нашего текущего функционала сжатия»; «не контекстное окно, а порог компакшна на время тестов»; «Соло не трогай».
+
+**Дополняет:** D-212, границы, п. 6.
+
+**Механика OMP 19.4.8:** `packages/coding-agent/src/config/settings.ts` (`#mergeOwnLayers`: запись харнеса в `compaction.modelThresholds` стоит в слое выше `--config`, отсюда второй ключ), `packages/coding-agent/src/extensibility/extensions/loader.ts` (`discoverExtensionPaths`: `disabledExtensions`), `packages/coding-agent/src/modes/rpc/rpc-types.ts`, `packages/coding-agent/src/cli/flag-tables.ts`, `packages/coding-agent/src/session/agent-session.ts` (`#dispatchCustomMessage`, `#queueHiddenNextTurnMessage`).
+
+**Проверка:** 23 прогона, 2026-12-09, харнес `b410742`. Luna max, haiku xhigh, deepseek max: три сценария с хуками и без. Opus medium, fable low, sonnet high, terra high: `long-run` с хуками; opus ещё `owner-turns`. Итог: 17 PASS, 6 FAIL, разбор каждого в [README](acceptance/compaction/README.md). Три длинных прогона одной задачи на установленном пороге: haiku сжался на 402 301, deepseek на 400 201, luna на 232 660. Ревью кода и ревью тестов отдельно; блайнд-ревью, 14 кругов, принято. `bun test dev/tests`: 122 pass, 0 fail.
+
+**Находки:**
+1. Работает на всех семи моделях: сжатие по порогу, метод по провайдеру, запись посреди хода (`aside`), продолжение без перезапуска, повторное сжатие. Между соседними сводками 117 решений: 114 сохранены, 3 заменены, потерянных нет.
+2. Запись сжатия на конце хода живёт в памяти до следующего запроса и пропадает при выходе процесса. `omp -p` теряет её всегда.
+3. Посреди хода запись приходит на один шаг модели позже сжатия.
+4. Шаблон есть в 21 сводке из 25. Opus заполняет новые разделы скупо. Первая сводка `soft` при срезе посреди хода идёт по штатной форме OMP.
+5. Codex: локальная сводка заглушка, шаблон не используется, поведение верное.
+6. Сжатие съедает результаты параллельных вызовов, которые модель не успела увидеть.
+7. Запреты нарушены в двух прогонах, оба без хуков.
+
+**Границы:** порог 60 000 проверяет хуки и поведение моделей, не сам порог. Один прогон на ячейку. Проверку `decisions` решает модель-судья. У оценщика нет автотестов. У terra одно сжатие.
+
+**Носители:** `dev/acceptance/compaction/{README.md,evals.json,run.js}`, `dev/acceptance/README.md`.
