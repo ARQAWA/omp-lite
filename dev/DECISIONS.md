@@ -3372,7 +3372,7 @@ Blind и high больше не различаются ни моделью, ни
 3. Компакшен на последнем шаге хода или перед новым запросом: запись приходит со следующим запросом. Её текст сразу ложится в файл сессии: D-216, D-217.
 4. Запуск без расширений (`--no-tools`, `--no-extensions`) порога харнеса не получает: действует штатный потолок 690 000.
 5. Ввод Haiku выше 100 000 токенов идёт по дорогому тарифу.
-6. Не проверено вживую: строка Haiku в пикере. Доставка `aside` в середине хода и второй компакшен подряд проверены в D-215.
+6. Строка Haiku в пикере проверена вживую 2026-12-09, харнес `f07557a`: TUI стартовал на luna, по фильтру `haiku` строка `› Haiku 5.5 lo md hi xh`, по `haiku-4` моделей нет, Enter переключил сессию на `anthropic/claude-haiku-5-5`, ход прошёл, в логе окно 1 000 000 и порог 400 000. Доставка `aside` в середине хода и второй компакшен подряд проверены в D-215.
 
 **Носители:** `src/modules/rqw-runtime-config/{index.js,config.yml,README.md}`, `src/modules/rqw-harness-interface/{index.js,compaction-context.js,compaction-context.json,README.md}`, `src/modules/README.md`, `install.manifest.json`, `AGENTS.md`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `dev/tests/harness/rqw-harness-interface/compaction-context.test.js`, `dev/tests/install/manifest.test.js`.
 
@@ -3386,7 +3386,7 @@ Blind и high больше не различаются ни моделью, ни
 
 **Механика OMP 19.4.8:** каталог `omp models openai-codex` (`gpt-6.1-sol`, `GPT-6.1 Sol`, окно 500 000); `packages/coding-agent/src/config/model-registry.ts` (`getAvailableForProviders`).
 
-**Проверка:** `bun test dev/tests`: 122 pass, 0 fail. Новая сессия после установки, `dev/agents/omp-upgrade/scripts/tui.py` на `openai-codex/gpt-6.1-sol`: пикер находит модель по `gpt-6.1-sol`, ход проходит, окно 500 000, порог 400 000. `perCall` вживую не проверен: список тот же, сверен тестом.
+**Проверка:** `bun test dev/tests`: 122 pass, 0 fail. Новая сессия после установки, `dev/agents/omp-upgrade/scripts/tui.py` на `openai-codex/gpt-6.1-sol`: пикер находит модель по `gpt-6.1-sol`, ход проходит, окно 500 000, порог 400 000. `perCall` проверен вживую 2026-12-09, харнес `f07557a`: в новой сессии `openai-codex/gpt-6.1-sol` стоит в списке `perCall` тула `task`, haiku вызвала `task` с `openai-codex/gpt-6.1-sol:low`, запрос сабагента ушёл на `gpt-6.1-sol` с усилием `low`, ответ вернулся.
 
 **Носители:** `src/modules/rqw-runtime-config/blocked-models.json`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`.
 
