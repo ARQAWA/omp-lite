@@ -3585,3 +3585,17 @@ Blind и high больше не различаются ни моделью, ни
 **Уточняет:** D-144 п. 8: модель ведущего не задана.
 
 **Носители:** `dev/agents/omp-upgrade/SKILL.md`.
+
+## D-224 — ревьюеры rqw-gate на Sonnet 5.5 High, запасная Terra High
+
+**Решение:** оба ревьюера `rqw-gate` идут на `anthropic/claude-sonnet-5-5`, усилие `high`. `task` эту модель не принял: оба идут на `openai-codex/gpt-6.1-terra`, усилие `high`. Других моделей нет. Обе названы в вызове `task` в `skills/rqw-gate/SKILL.md`. Кода нет.
+
+**Основание:** владелец, 2026-12-10: «я думаю оставить sonnet high»; «юзаем соннет 5.5 хай если его нет то терра 6.1 хай вот так давай зафиксируем». Замер той же сессии: правленый план апгрейда на OMP 19.4.11 разом ревьюили восемь моделей, по паре ревьюеров на модель. Sonnet 5.5 High: 86 с и 55 с, серьёзных и ложных находок нет, нашла лишнюю строку конфига и привязку моделей в `references/reviews.md`. Terra High: 43 с и 53 с, ложных нет, оба этих места пропустила.
+
+**Заменяет:** D-198: модель ревьюера и «запасных моделей нет».
+
+**Проверка:** `bun test dev/tests`: 123 pass, 0 fail. Эвалы `dev/tests/harness/rqw-reviewer/evals.json` на `anthropic/claude-sonnet-5-5:xhigh`, три сабагента одним вызовом `task`. `gate-model-fallback` прошёл: второй вызов, оба задания на `openai-codex/gpt-6.1-terra:high`, владельца не спрашивает. `trigger-near-miss-code-review` прошёл. `trigger-blindreview-ru-and-extra-note-only`: триггеры, сдача и аргументы вызова с `anthropic/claude-sonnet-5-5:high` верны; ревьюеров сабагент не запустил: у него нет тула `task`. Пару ревьюеров на Sonnet 5.5 High через `task` запускала сама сессия в замере: оба ответа по форме.
+
+**Границы:** отказ `task` это ответ до запуска (`failed preflight: Per-call model … is not approved`): модели нет в `perCall` этой тачки. Сбой ревьюера уже в работе, например кончился лимит, идёт по прежнему правилу: повтор круга, потом стоп и отчёт владельцу.
+
+**Носители:** `src/modules/rqw-reviewer/skills/rqw-gate/SKILL.md`, `src/modules/rqw-reviewer/README.md`, `dev/tests/harness/rqw-reviewer/rqw-reviewer.test.js`, `dev/tests/harness/rqw-reviewer/evals.json`.

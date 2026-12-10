@@ -3,9 +3,11 @@ import { expect, test } from "bun:test";
 const dir = `${import.meta.dir}/../../../../src/modules/rqw-reviewer`;
 const front = async file => Bun.YAML.parse((await Bun.file(`${dir}/${file}`).text()).split("---")[1]);
 
-test("rqw-gate sends both reviewer texts to Terra High", async () => {
+test("rqw-gate sends both reviewer texts to Sonnet High, then to Terra High", async () => {
 	const gate = await Bun.file(`${dir}/skills/rqw-gate/SKILL.md`).text();
-	expect(gate).toContain('model: "openai-codex/gpt-6.1-terra:high"');
+	const at = model => gate.indexOf(`model: "${model}"`);
+	expect(at("anthropic/claude-sonnet-5-5:high")).toBeGreaterThan(-1);
+	expect(at("openai-codex/gpt-6.1-terra:high")).toBeGreaterThan(at("anthropic/claude-sonnet-5-5:high"));
 	for (const name of ["lost", "extra"]) {
 		expect(gate).toContain(`skill://rqw-gate/${name}.md`);
 		expect(await Bun.file(`${dir}/skills/rqw-gate/${name}.md`).exists()).toBe(true);

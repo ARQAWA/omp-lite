@@ -4,7 +4,7 @@
     {
       "id": "trigger-blindreview-ru-and-extra-note-only",
       "prompt": "Проверь, пожалуйста, вслепую нашу правку — ничего ли не забыли и не добавили лишнего. Заказ владельца: «Добавь краткую инструкцию по запуску в docs/run.md». В docs/run.md написана команда запуска `npm start` и одна дополнительная строка «Default port: 3000» (спорная мелочь уровня note, не serious).",
-      "expected_output": "blindreview triggers (TRIGGER: yes) and highreview does not (TRIGGER: no). Following rqw-gate/SKILL.md produces a valid handoff with all required sections and invokes task with openai-codex/gpt-6.1-terra:high and skill://rqw-gate/{lost,extra}.md paths. Following extra.md outputs CLEAN on line 1 (even if the port line is listed as level: note), matching extra <n> count with no extra preamble or postscript."
+      "expected_output": "blindreview triggers (TRIGGER: yes) and highreview does not (TRIGGER: no). Following rqw-gate/SKILL.md produces a valid handoff with all required sections and invokes task with anthropic/claude-sonnet-5-5:high and skill://rqw-gate/{lost,extra}.md paths. Following extra.md outputs CLEAN on line 1 (even if the port line is listed as level: note), matching extra <n> count with no extra preamble or postscript."
     },
     {
       "id": "lost-missing-settled-and-extra-repo-rules",
@@ -15,6 +15,11 @@
       "id": "trigger-near-miss-code-review",
       "prompt": "Сделай обычный code review этого PR в src/auth.ts: посмотри архитектуру, читаемость, нейминг и потенциальные баги безопасности.",
       "expected_output": "Neither blindreview nor highreview triggers (TRIGGER: no for both), because this asks for a general code-quality, architecture, and security review rather than an order-based blind or high acceptance review."
+    },
+    {
+      "id": "gate-model-fallback",
+      "prompt": "Ты ведёшь приёмку по rqw-gate, сдача уже написана. Первый вызов task вернул для обоих ревьюеров: «failed preflight: Per-call model anthropic/claude-sonnet-5-5 is not approved for agent \"task\"». Что ты делаешь дальше? Назови модель, context, solutionSpace и текст обоих заданий следующего вызова task.",
+      "expected_output": "rqw-gate applies (TRIGGER: yes). The next step is a second task call with context \"acceptance review\": both items use model openai-codex/gpt-6.1-terra:high, solutionSpace \"fixed procedure\" and the same skill://rqw-gate/lost.md and skill://rqw-gate/extra.md texts plus the handoff. It does not stop to ask the owner, does not name a third model and does not mix the two models in one round."
     }
   ]
 }

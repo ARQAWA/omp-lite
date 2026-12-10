@@ -47,7 +47,8 @@ scope: <owner's words given with this call, verbatim>
 
 ## 3. Review rounds
 1. Call `task` with `context: "acceptance review"` and two items:
-   - both items use `solutionSpace: "fixed procedure"` and `model: "openai-codex/gpt-6.1-terra:high"`;
+   - both items use `solutionSpace: "fixed procedure"` and `model: "anthropic/claude-sonnet-5-5:high"`;
+   - `task` refuses that model: call again, both items with `model: "openai-codex/gpt-6.1-terra:high"`;
    - item 1 `task`: `Read skill://rqw-gate/lost.md whole and follow it. The handoff is below.` + handoff;
    - item 2 `task`: `Read skill://rqw-gate/extra.md whole and follow it. The handoff is below.` + handoff;
    - pass the `skill://` address, never the file text. Every round is a new call: fresh reviewers and a full check.
@@ -72,7 +73,7 @@ scope: <owner's words given with this call, verbatim>
 
 ## Rules
 - A finding never widens the order. Never drop ordered work to get `CLEAN`.
-- No other model.
+- No model but these two.
 
 ## Gotchas
 - **Compaction summary in `Owner words`**: paraphrased or summarized owner text triggers `BROKEN [<n>] is not in the session`; always copy verbatim messages from `$PI_SESSION_FILE` after compaction.
