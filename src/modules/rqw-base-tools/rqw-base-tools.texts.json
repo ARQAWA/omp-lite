@@ -8,6 +8,10 @@
 		"add": "Use JavaScript (Bun) by default.\nFor project file reading and searching, use the read, grep and glob tools. Use eval for computation, not as a substitute for those tools.",
 		"swap": ["eval(language=\"py\", code=\"%load \\\"scripts/my setup.py\\\"\")", "eval(language=\"js\", code=\"%load \\\"scripts/my setup.js\\\"\")"]
 	},
+	"wait": [
+		"- Waiting on something no job of yours reports (a CI run, a deploy, a set time)? Start one async `bash` watcher that exits once it holds (`until <check>; do sleep 60; done`), its `timeout` the longest wait worth having, then end your turn: its finish starts your next one. NEVER ask the user to check back later instead.",
+		"- Waiting on something no job of yours reports (a review, an approval, a CI run, a deploy)? NEVER start a watcher for it on your own: end your turn, say what is pending and offer to wait for it. The user agreed or asked? Start one async `bash` watcher that exits once it holds (`until <check>; do sleep 60; done`), its `timeout` the longest wait worth having, then end your turn: its finish starts your next one."
+	],
 	"native": {
 		"bash": [
 			"Terminal only: git, tests, builds, package managers, running programs.\n",

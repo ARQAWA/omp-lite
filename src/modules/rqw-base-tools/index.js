@@ -347,6 +347,7 @@ function rewrite(tools) {
 	for (const tool of tools) {
 		// OMP gives some models `edit` in the replace mode: it has its own text.
 		const text = tool.description, name = canon(tool.name) === "edit" && text.includes("old_string") ? "replace" : canon(tool.name);
+		if (name === "wait") tool.description = text.replace(...texts.wait);
 		if (!Object.hasOwn(texts.native, name)) continue;
 		const parts = [].concat(texts.native[name]), marker = parts.at(-1).native;
 		const own = parts.filter(part => typeof part === "string").join("");

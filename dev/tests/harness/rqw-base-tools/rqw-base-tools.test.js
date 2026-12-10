@@ -163,6 +163,13 @@ test("no text names subagents", () => {
 	expect(JSON.stringify(texts)).not.toMatch(/scout|subagent|Task \+/i);
 });
 
+test("wait: the watcher line of the main agent becomes an offer; a line with another ending stays native", async () => {
+	const { handlers, ctx } = setup(), [native, own] = texts.wait, other = native.replace("end your turn: its finish starts your next one", "call `wait`: its finish ends the wait");
+	const body = { tools: [{ name: "_wait", description: `Wait only when blocked.\n${native}\nNEVER poll.` }, { name: "wait", description: other }] };
+	for (let pass = 0; pass < 2; pass++) await handlers.before_provider_request({ payload: body }, ctx);
+	expect(body.tools.map(entry => entry.description)).toEqual([`Wait only when blocked.\n${own}\nNEVER poll.`, other]);
+});
+
 test("the guard names the first change, once per session, and our text is applied anyway", async () => {
 	const prefix = "rqw-base-tools: ";
 	const cases = [
