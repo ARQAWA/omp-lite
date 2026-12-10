@@ -3599,3 +3599,28 @@ Blind и high больше не различаются ни моделью, ни
 **Границы:** отказ `task` это ответ до запуска (`failed preflight: Per-call model … is not approved`): модели нет в `perCall` этой тачки. Сбой ревьюера уже в работе, например кончился лимит, идёт по прежнему правилу: повтор круга, потом стоп и отчёт владельцу.
 
 **Носители:** `src/modules/rqw-reviewer/skills/rqw-gate/SKILL.md`, `src/modules/rqw-reviewer/README.md`, `dev/tests/harness/rqw-reviewer/rqw-reviewer.test.js`, `dev/tests/harness/rqw-reviewer/evals.json`.
+
+## D-225 — агент предлагает подождать, а не ставит вотчер сам
+
+**Решение:** работа упёрлась во внешнее событие (ревью, апрув, CI, деплой): агент сам фоновый вотчер не ставит. Он заканчивает ход, говорит, чего ждём, и предлагает подождать. Вотчер ставит после согласия или просьбы. Носителей два.
+1. `rqw-base-tools` точной заменой меняет одну строку описания `wait` у основного агента в интерфейсе, тем же хуком `before_provider_request`, что правит `bash`, `edit`, `write`. Родная: «Waiting on something no job of yours reports (a CI run, a deploy, a set time)? Start one async `bash` watcher … NEVER ask the user to check back later instead.» Новая: «Waiting on something no job of yours reports (a review, an approval, a CI run, a deploy)? NEVER start a watcher for it on your own: end your turn, say what is pending and offer to wait for it. The user agreed or asked? Start one async `bash` watcher …». У сабагентов и в `omp -p` строка кончается иначе и остаётся родной.
+2. `SYSTEM.md`, раздел `<general>`: «Work is blocked on something outside this session (a review, an approval, a CI run, a deploy): end your turn, say what is pending and offer to wait for it. Start a background watcher only when the user agreed or asked.» Её получают все агенты. Добавлена после первых эвалов: одной строки `wait` haiku не хватило.
+
+Сторож: опора в `dev/agents/omp-upgrade/contract.json` на родную строку `wait.md`.
+
+**Основание:** владелец, 2026-12-10: «выглядит так, как будто он что-то делает, но он ничего не делает, и он стоит АФК, и он не генерирует следующий шаг»; «чтобы, короче, он типа не поднимал автоматически, а если есть что подождать, чтобы он спрашивал, предлагал»; «надо, чтобы эта правка была подтверждена, что она работает корректно эвалами»; «Надо использовать для замера Sonet High и этот самый Хайку Хай модели»; про строку в `SYSTEM.md`: «да, добавляй и перегоняй эвалы»; про результаты: «да, доставляй в main как есть».
+
+**Механика OMP 19.4.8**, каталог `packages/coding-agent/src`: `prompts/tools/wait.md` (строка про вотчер: в 19.1.1 её нет, появилась в 19.4.0, в 19.4.11 переписана с тем же смыслом), `tools/wait.ts` (конец строки у сабагента и в `omp -p`), `session/agent-session.ts` (пока жива фоновая джоба, прогон на паузе), `modes/controllers/event-controller.ts` (интерфейс рисует работу; подсказку composer просят только после закрытия прогона), `modes/controllers/composer-prediction-controller.ts` (подсказку пишет модель сессии, отказ это `NO_PREDICTION`).
+
+**Проверка:** `bun test dev/tests`: 124 pass, 0 fail. Живые эвалы `dev/acceptance/wait-offer` на настоящем интерфейсе, sonnet high и haiku high, 64 прогона, ошибок прогона нет. Сценарии без просьбы ждать, 13 прогонов на ячейку, до и после правки. Сам вотчер не поднял: sonnet 10 и 13, haiku 13 и 13. Предложил подождать: sonnet 2 и 13, haiku 1 и 10. Подсказка composer: sonnet 7 и 12, haiku 0 и 0. Вотчер после «да»: sonnet 10 и 13, haiku 4 и 12. Сценарий с просьбой ждать сразу: 12 из 12. Установка по `INSTALL.md`, «Обновление харнеса», шаги 2-4, харнес `08a5001`: скопировано 40 файлов, слияние фрагментов равно текущему конфигу. Новая сессия, запрос перехвачен `tap.js` до модели: в системном промпте и в описании `wait` стоят новые строки.
+
+**Границы:**
+1. Подсказки composer на haiku в эвалах нет: 0 из 26, до и после. Запрос подсказки был каждый раз, модель ответила `NO_PREDICTION`. Причина не выяснялась. Владелец принял результат как есть.
+2. Haiku после правки: в 3 прогонах из 13 не предложил подождать, в 1 из 13 после «да» вотчер не поставил и переспросил.
+3. Самовольный вотчер воспроизведён только на sonnet: 3 прогона из 10 до правки, 0 из 10 после.
+4. Джобы, которые заказал владелец, и обычные фоновые прогоны по-прежнему держат прогон на паузе без подсказки: штатной настройки нет.
+5. Обновление OMP меняет родную строку: в 19.4.11 точная замена не сработает. Опора в `contract.json` это покажет; ключ `wait` в `rqw-base-tools.texts.json` надо обновить вместе с OMP.
+6. Уведомление `wait-idle.md` не менялось.
+7. Окно Windows VDI это не меняет: нужен новый VSIX, он не выпускался.
+
+**Носители:** `src/modules/rqw-base-tools/{index.js,rqw-base-tools.texts.json,README.md}`, `src/modules/rqw-system-core/{SYSTEM.md,README.md}`, `dev/tests/harness/rqw-base-tools/rqw-base-tools.test.js`, `dev/agents/omp-upgrade/contract.json`, `dev/acceptance/wait-offer/`, `dev/acceptance/README.md`.
