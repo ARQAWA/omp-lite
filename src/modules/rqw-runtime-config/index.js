@@ -1,6 +1,6 @@
 import blockedModels from "./blocked-models.json";
 
-const providers = new Set(["anthropic", "openai-codex", "opencode-go"]);
+const providers = new Set(["anthropic", "google-ai-ultra", "openai-codex", "opencode-go"]);
 const blocked = new Set(blockedModels);
 const sonnet = "anthropic/claude-sonnet-5-5";
 

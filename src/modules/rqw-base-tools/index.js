@@ -303,8 +303,14 @@ const toolsOf = payload => [payload, payload?.tools, payload?.functions, payload
 	.flatMap(tool => tool?.functionDeclarations ?? [tool?.function ?? tool?.toolSpec ?? tool]).filter(tool => typeof tool?.name === "string" && tool.description);
 // OMP lists its shell builtins in bash (prompts/tools/bash.md): the list follows the platform, not a change.
 // In the hashline mode `read` gets one more line (prompts/tools/read.md, IS_HL_MODE).
+// OMP 19.4.11 adds these two lines after notify only when the session can manage services.
+const SERVICES = "- `o2ctl services add <name> <pid|%job>` adopts a job you intentionally backgrounded. NEVER adopt another tool's self-managed daemon.\n- `o2ctl services list`, `status <name>`, `logs <name> [--lines N]`, `restart <name>`, `stop <name>`, `detach <name>` (unregisters an adopted service without stopping it).\n";
+const SERVICE_SECTION = "Long-lived services:\n- Use `name` for a supervised server, `ready` to await startup. No command `timeout`; pty defaults true.\n- ready needs log regex or port (both if given); host defaults localhost, ready.timeout 30s.\n- `notify` (regex) sends each matching output line as a follow-up while the service runs.\n";
 const BUILTINS = /^In-process builtins, ahead of PATH: .*$|^- Selected file: .*\n/m;
-const native = text => String(text).replace(BUILTINS, "").trim();
+const native = text => {
+	text = String(text).replace(BUILTINS, "");
+	return (text.startsWith("Persistent bash") ? text.replace(SERVICE_SECTION + SERVICES, SERVICE_SECTION) : text).trim();
+};
 
 /** The first native tool or setting that moved away from the reference. */
 function checkReference(tools, current, isChild) {

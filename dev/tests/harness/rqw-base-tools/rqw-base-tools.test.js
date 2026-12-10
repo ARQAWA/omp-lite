@@ -164,16 +164,22 @@ test("no text names subagents", () => {
 });
 
 test("wait: the watcher line of the main agent becomes an offer; a line with another ending stays native", async () => {
-	const { handlers, ctx } = setup(), [native, own] = texts.wait, other = native.replace("end your turn: its finish starts your next one", "call `wait`: its finish ends the wait");
+	const { handlers, ctx } = setup(), [native, own] = texts.wait, other = native.replace(/- Nothing left[^\n]*/, "- A wait on your own jobs/services returns only once one finishes or a message arrives.");
 	const body = { tools: [{ name: "_wait", description: `Wait only when blocked.\n${native}\nNEVER poll.` }, { name: "wait", description: other }] };
-	for (let pass = 0; pass < 2; pass++) await handlers.before_provider_request({ payload: body }, ctx);
-	expect(body.tools.map(entry => entry.description)).toEqual([`Wait only when blocked.\n${own}\nNEVER poll.`, other]);
+	for (let pass = 0; pass < 2; pass++) {
+		await handlers.before_provider_request({ payload: body }, ctx);
+		expect(body.tools.map(entry => entry.description)).toEqual([`Wait only when blocked.\n${own}\nNEVER poll.`, other]);
+	}
 });
 
 test("the guard names the first change, once per session, and our text is applied anyway", async () => {
 	const prefix = "rqw-base-tools: ";
+	const services = "- `o2ctl services add <name> <pid|%job>` adopts a job you intentionally backgrounded. NEVER adopt another tool's self-managed daemon.\n- `o2ctl services list`, `status <name>`, `logs <name> [--lines N]`, `restart <name>`, `stop <name>`, `detach <name>` (unregisters an adopted service without stopping it).\n";
 	const cases = [
 		[body => (tool(body, "grep").description += " new"), "native grep changed description"],
+		[body => (tool(body, "bash").description += " new"), "native bash changed description"],
+		[body => (tool(body, "bash").description = tool(body, "bash").description.replace("MCP servers", `${services}MCP servers`) + " new"), "native bash changed description"],
+		[body => (tool(body, "bash").description = tool(body, "bash").description.replace("Long-lived services:", `${services}Long-lived services:`)), "native bash changed description"],
 		[body => (tool(body, "bash").input_schema.properties.extra = {}), "native bash changed fields"],
 		[body => delete tool(body, "bash").input_schema.properties.notify, "native bash changed fields"],
 		[body => body.tools.splice(body.tools.indexOf(tool(body, "read")), 1), "native read is missing"],
@@ -181,6 +187,7 @@ test("the guard names the first change, once per session, and our text is applie
 		[() => {}, "engine grep changed", { ...engine(), grep: undefined }],
 		[body => (tool(body, "edit").input_schema.properties = { definition: {}, syntax: {}, type: {} })],
 		[body => (tool(body, "edit").description = reference.tools.edit.alt[2].description)],
+		[body => (tool(body, "bash").description = tool(body, "bash").description.replace("MCP servers", `${services}MCP servers`))],
 		[body => (tool(body, "read").description = tool(body, "read").description.replace(/^- Selected file: .*/m, "- Selected file: `[a#1A2B]`"))],
 	];
 	for (const [change, want, natives, current] of cases) {

@@ -42,10 +42,13 @@ function judge(probe, model, dir, { answer, records }) {
 		const results = main.flatMap(({ payload }) => {
 			const messages = payload.messages ?? [], input = payload.input ?? [];
 			const parts = messages.flatMap(message => Array.isArray(message.content) ? message.content : []);
-			const ids = new Set([...parts.filter(part => part.type === "tool_use" && /^_?edit$/.test(part.name)).map(part => part.id),
-				...input.filter(item => /^(?:function_call|custom_tool_call)$/.test(item.type) && /^_?edit$/.test(item.name)).map(item => item.call_id)]);
+			const ids = new Set(parts.filter(part => part.type === "tool_use" && /^_?edit$/.test(part.name)).map(part => part.id));
+			// Responses deltas omit the call; otherwise match the output to edit.
 			return [...parts.filter(part => part.type === "tool_result" && ids.has(part.tool_use_id)).map(part => part.content),
-				...input.filter(item => /^(?:function_call_output|custom_tool_call_output)$/.test(item.type) && ids.has(item.call_id)).map(item => item.output)];
+				...input.filter(item => /^(?:function_call_output|custom_tool_call_output)$/.test(item.type)).filter(item => {
+					const call = input.find(call => /^(?:function_call|custom_tool_call)$/.test(call.type) && call.call_id === item.call_id);
+					return !call || /^_?edit$/.test(call.name);
+				}).map(item => item.output)];
 		});
 		row("пропущенный b.txt в результате edit", results.some(value => JSON.stringify(value ?? "").includes("Partial patch:") && JSON.stringify(value ?? "").includes("[b.txt]")));
 	}

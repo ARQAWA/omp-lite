@@ -42,7 +42,7 @@ test("opening makes the first move, confirms in order and warns on failure", asy
 	const s = session(); s.start();
 	expect(s.open(down)).toEqual({ consume: true });
 	expect(s.rows()).toHaveLength(9);
-	expect(s.rows()[5]).toContain("› Sol lo hi mx");
+	expect(s.rows()[5]).toContain("› Sol 6.2 lo hi mx");
 	expect(s.open(down)).toBeUndefined();
 	s.dialogs[0].handleInput(right); s.dialogs[0].handleInput("\x1b[13;2~"); await flush();
 	expect(s.calls).toEqual([["model", sol], ["effort", "max"]]);
@@ -66,7 +66,7 @@ test("escape and control-C cancel; release events never act", async () => {
 });
 
 test("case-insensitive filter includes alias and backspace restores choices", async () => {
-	data.aliases["opencode-go/deepseek-v4.1-flash"] = "DeepSeek Flash Go";
+	const key = "opencode-go/deepseek-v4.1-flash", alias = data.aliases[key]; data.aliases[key] = "DeepSeek Flash Go";
 	const s = session(); s.start(); s.open();
 	s.dialogs[0].handleInput("FLASH GO");
 	expect(s.rows()[5]).toContain("DeepSeek Flash Go");
@@ -78,7 +78,7 @@ test("case-insensitive filter includes alias and backspace restores choices", as
 	expect(s.rows().join("\n")).toContain("Opus");
 	s.dialogs[0].handleInput("\x1b[27;2;13~"); await flush();
 	expect(s.calls).toEqual([["model", router], ["effort", "xhigh"]]);
-	delete data.aliases["opencode-go/deepseek-v4.1-flash"];
+	data.aliases[key] = alias;
 });
 
 test("edges do not wrap and efforts choose the nearest lower or minimum", async () => {
@@ -150,7 +150,7 @@ test("Claude models exclude max and allow only low, medium, high, xhigh", async 
 	x.dialogs[0].handleInput(right); x.dialogs[0].handleInput("\r"); await flush();
 	expect(x.calls).toEqual([["model", routed], ["effort", "xhigh"]]);
 	const y = session({ models: [sonnet, sol], level: "xhigh" }); y.start(); y.open(down);
-	expect(y.rows()[5]).toContain("› Sol lo hi mx");
+	expect(y.rows()[5]).toContain("› Sol 6.2 lo hi mx");
 	y.dialogs[0].handleInput(right); y.dialogs[0].handleInput("\r"); await flush();
 	expect(y.calls).toEqual([["model", sol], ["effort", "max"]]);
 });

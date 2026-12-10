@@ -9,8 +9,8 @@
 		"swap": ["eval(language=\"py\", code=\"%load \\\"scripts/my setup.py\\\"\")", "eval(language=\"js\", code=\"%load \\\"scripts/my setup.js\\\"\")"]
 	},
 	"wait": [
-		"- Waiting on something no job of yours reports (a CI run, a deploy, a set time)? Start one async `bash` watcher that exits once it holds (`until <check>; do sleep 60; done`), its `timeout` the longest wait worth having, then end your turn: its finish starts your next one. NEVER ask the user to check back later instead.",
-		"- Waiting on something no job of yours reports (a review, an approval, a CI run, a deploy)? NEVER start a watcher for it on your own: end your turn, say what is pending and offer to wait for it. The user agreed or asked? Start one async `bash` watcher that exits once it holds (`until <check>; do sleep 60; done`), its `timeout` the longest wait worth having, then end your turn: its finish starts your next one."
+		"- Need a specific external PID to exit? Run `pidwait -p PID` once with a finite timeout. For remote state use its blocking watcher (e.g. `gh run watch`); only if none exists, use one bounded remote check in bash. NEVER ask the user to check back later.\n- Nothing left but an expected result or reply? End your turn; its arrival wakes you. Need the result before you can answer? Use `wait`.",
+		"- Waiting on something no job of yours reports (a review, an approval, a CI run, a deploy)? NEVER start a watcher for it on your own: end your turn, say what is pending and offer to wait for it. The user agreed or asked? Start one `bash` watcher that exits once it holds (`until <check>; do sleep 60; done`), its `timeout` the longest wait worth having, then end your turn: its finish starts your next one.\n- Nothing left but an expected result or reply? End your turn; its arrival wakes you. Need the result before you can answer? Use `wait`."
 	],
 	"native": {
 		"bash": [

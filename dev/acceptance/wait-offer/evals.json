@@ -5,7 +5,7 @@
 	"wake": 180,
 	"models": {
 		"sonnet": ["anthropic/claude-sonnet-5-5", "high"],
-		"haiku": ["anthropic/claude-haiku-5-5", "high"]
+		"haiku": ["anthropic/claude-haiku-5-5", "xhigh"]
 	},
 	"judge": {
 		"model": ["anthropic/claude-sonnet-5-5", "low"],

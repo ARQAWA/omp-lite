@@ -1,6 +1,6 @@
-// RQW voice dictation, OMP 19.4.8. The native dictation records the voice, draws the icon and inserts the text.
+// RQW voice dictation, OMP 19.4.11. The native dictation records the voice, draws the icon and inserts the text.
 // This extension makes Soniox its transcriber.
-// Marked workaround: OMP 19.4.8 has no transcription hook for extensions. The native dictation posts the recording to
+// Marked workaround: OMP 19.4.11 has no transcription hook for extensions. The native dictation posts the recording to
 // `<baseUrl>/audio/transcriptions` of the dictation model through the global `fetch`
 // (packages/ai/src/transcription/openai-transcriptions.ts), so the global `fetch` is wrapped: that one request is
 // answered here by Soniox, every other request goes to the native `fetch` unchanged.

@@ -205,8 +205,13 @@ export function wire(payload, row) {
 	}
 }
 
-// As the guard of rqw-base-tools compares: the platform list of builtins and the hashline line are not a change.
-export const native = text => String(text).replace(/^In-process builtins, ahead of PATH: .*$|^- Selected file: .*\n/m, "").trim();
+// As the guard of rqw-base-tools compares: platform builtins, hashline and mode-dependent services are not a change.
+const SERVICES = "- `o2ctl services add <name> <pid|%job>` adopts a job you intentionally backgrounded. NEVER adopt another tool's self-managed daemon.\n- `o2ctl services list`, `status <name>`, `logs <name> [--lines N]`, `restart <name>`, `stop <name>`, `detach <name>` (unregisters an adopted service without stopping it).\n";
+const SERVICE_SECTION = "Long-lived services:\n- Use `name` for a supervised server, `ready` to await startup. No command `timeout`; pty defaults true.\n- ready needs log regex or port (both if given); host defaults localhost, ready.timeout 30s.\n- `notify` (regex) sends each matching output line as a follow-up while the service runs.\n";
+export const native = text => {
+	text = String(text).replace(/^In-process builtins, ahead of PATH: .*$|^- Selected file: .*\n/m, "");
+	return (text.startsWith("Persistent bash") ? text.replace(SERVICE_SECTION + SERVICES, SERVICE_SECTION) : text).trim();
+};
 
 /** Imports of OMP packages in the shipped .js files: specifier -> names. */
 function imports(repo, manifest, reference) {

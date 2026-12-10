@@ -27,5 +27,23 @@
     "xhigh": "#b97cff",
     "max": "#ff4757"
   },
-  "aliases": {}
+  "aliases": {
+    "anthropic/claude-sonnet-5-5": "Sonnet 5.5",
+    "anthropic/claude-haiku-5-5": "Haiku 5.5",
+    "anthropic/claude-fable-5-2": "Fable 5.2",
+    "anthropic/claude-opus-5-5": "Opus 5.5",
+    "openai-codex/gpt-6-luna": "Luna 6",
+    "openai-codex/gpt-6.1-sol": "Sol 6.1",
+    "openai-codex/gpt-6.1-terra": "Terra 6.1",
+    "openai-codex/gpt-6.2-astra": "Astra 6.2",
+    "openai-codex/gpt-6.2-sol": "Sol 6.2",
+    "google-ai-ultra/gemini-4-neon": "Neon 4",
+    "google-ai-ultra/gemini-4-hydrogen": "Hydrogen 4",
+    "google-ai-ultra/gemini-4-carbon": "Carbon 4",
+    "google-ai-ultra/gemini-3.5-flash-lite": "Flash-Lite 3.5",
+    "opencode-go/deepseek-v4.1-flash": "DeepSeek Flash 4.1",
+    "opencode-go/hy4-flash": "Hy4 Flash",
+    "opencode-go/muse-ember-1.1-free": "Ember 1.1",
+    "opencode-go/subq-savant-1.4-free": "Savant 1.4"
+  }
 }

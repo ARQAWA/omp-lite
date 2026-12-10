@@ -98,7 +98,7 @@ export default function modelPicker(pi) {
 			open = true;
 			void (async () => {
 				try {
-					// OMP 19.4.8 model-api.ts lists models without enabledModels; session/model-controls.ts filters by cfgEnabledModels.
+					// OMP 19.4.11 model-api.ts lists models without enabledModels; session/model-controls.ts filters by cfgEnabledModels.
 					const models = enabled(ctx.models.list(), cfgEnabledModels.get(settings));
 					if (!models.length) return ctx.ui.notify(data.noModelsAvailable, "warning");
 					const current = ctx.models.current() ?? ctx.model;

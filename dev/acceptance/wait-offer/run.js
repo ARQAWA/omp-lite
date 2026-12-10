@@ -84,8 +84,11 @@ function read(meta) {
 	const where = match => entries.flatMap((entry, index) => (match(entry) ? [index] : []));
 	const asks = where(entry => entry.type === "message" && entry.message.role === "user"), finals = where(final);
 	const calls = entries.flatMap((entry, index) => (entry.type === "message" && entry.message.role === "assistant" ? entry.message.content.filter(block => block.type === "toolCall").map(block => ({ index, id: block.id, tool: block.name.replace(/^_/, ""), args: block.arguments })) : []));
-	// A background job is known by the result of its call: `details.async` names the job.
-	const jobs = where(entry => entry.type === "message" && entry.message.role === "toolResult" && entry.message.details?.async).map(index => ({ index, job: entries[index].message.details.async.jobId, call: calls.find(call => call.id === entries[index].message.toolCallId) }));
+	// A background job is known by the result of its call: `details.async` or `details.backgroundJobs` names it.
+	const jobs = where(entry => entry.type === "message" && entry.message.role === "toolResult").flatMap(index => {
+		const { details, toolCallId } = entries[index].message;
+		return [...(details?.async ? [details.async.jobId] : []), ...(details?.backgroundJobs ?? []).map(job => job.id)].map(job => ({ index, job, call: calls.find(call => call.id === toolCallId) }));
+	});
 	// The part of the session where the agent decides by itself: up to the second message of the owner.
 	const cut = asks[1] ?? entries.length, answer = entries[finals.findLast(index => index < cut)];
 	return { session, entries, asks, finals, calls, jobs, cut, answer: answer ? flat(answer.message.content) : "" };
