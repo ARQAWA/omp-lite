@@ -32,7 +32,7 @@ curl -fsS -X POST 'https://marketplace.visualstudio.com/_apis/public/gallery/ext
 
 Ждём `"flags":"validated"`. Запрос делай `curl`: Python на этом Mac падает на сертификате. Запись выпуска: отдельная запись D по форме прошлой записи о выпуске, коммит прямо в `main`. Пока идёт выпуск, главный `main` не трогает.
 
-Второй Mac (`git pull`, `omp update`, `INSTALL.md`) и проверка на VDI за владельцем.
+Второй Mac: «обнови OMP Lite» в его клоне, это синхронизация по `INSTALL.md`. Проверка на VDI за владельцем.
 
 ## 4. всё вокруг (правило 38)
 
