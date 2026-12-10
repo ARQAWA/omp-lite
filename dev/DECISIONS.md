@@ -3624,3 +3624,17 @@ Blind и high больше не различаются ни моделью, ни
 7. Окно Windows VDI это не меняет: нужен новый VSIX, он не выпускался.
 
 **Носители:** `src/modules/rqw-base-tools/{index.js,rqw-base-tools.texts.json,README.md}`, `src/modules/rqw-system-core/{SYSTEM.md,README.md}`, `dev/tests/harness/rqw-base-tools/rqw-base-tools.test.js`, `dev/agents/omp-upgrade/contract.json`, `dev/acceptance/wait-offer/`, `dev/acceptance/README.md`.
+
+## D-226 — выпуск ARQAWA OMPCLI 0.0.29
+
+**Решение:** `arqawa.ompcli` 0.0.29 опубликован для `win32-x64` по заказу владельца. Пин OMP 19.4.8 не менялся. VSIX несёт харнес с D-225: агент предлагает подождать, а не ставит вотчер сам. Закрывает границу 7 D-225 для OMP 19.4.8. После публикации владелец остановил работу: её продолжение идёт поверх апгрейда на OMP 19.4.11, следующий VSIX выходит с ним.
+
+**Основание:** владелец, 2026-12-10: «выпусти новый VSIX для VDI с этими изменениями»; «да, сначала блайнд-ревью, потом выпускай VSIX»; после публикации: «Так, работу останавливай. Надо будет ее сделать поверх апгрейда, который сейчас делается на девятнадцать четыре одиннадцать.»
+
+**Проверка:** слепое ревью готовой работы D-225 перед выпуском: два чистых круга подряд. Ревизия payload `2b71030151b8b8f6b13c2745a73704fae1946ece` равна `HEAD` на момент сборки. VSIX: 179628242 байт, SHA-256 `ee639562168049b76c85b5511e4275f8d53d43518a28d03978329c7a88460f98`. `vsce publish` начат `2026-12-10T20:08:40Z`, ответил `Published arqawa.ompcli (win32-x64) v0.0.29`. Marketplace: `{"version":"0.0.29","targetPlatform":"win32-x64","flags":"validated","lastUpdated":"2026-12-10T20:21:50.53Z"}`. Перед публикацией сверено: `index.js` и `runtime.json` в VSIX равны файлам репозитория, `omp.exe` и `llama-server.exe` равны пинам, других `.exe` нет; в payload стоят новая строка `SYSTEM.md` и новая строка `wait`. `bun test dev/tests`: 124 pass, 0 fail.
+
+**Границы:**
+1. Запуск на Windows VDI не проверен.
+2. Выпуск вела сессия `01a26068-bd03-70fd-85d2-c7ad8699810b`; запись сделана позже по её следам и по ответу Marketplace. Время конца `vsce publish` в следах не записано.
+
+**Носители:** `src/modules/rqw-windows-pack/vscode/`; `dist/ompcli-0.0.29-win32-x64.vsix`; Marketplace `arqawa.ompcli`.
