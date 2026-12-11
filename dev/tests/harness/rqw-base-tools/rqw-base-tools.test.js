@@ -135,21 +135,19 @@ test("the Google, Bedrock and string-schema forms are rewritten; empty descripti
 test("eval guidance keeps the adapter's tools-array scope and wire forms", async () => {
 	const { handlers, ctx } = setup();
 	const guidance = "Use JavaScript (Bun) by default.\nFor project file reading and searching, use the read, grep and glob tools. Use eval for computation, not as a substitute for those tools.";
-	const py = 'eval(language="py", code="%load \\"scripts/my setup.py\\"")';
-	const js = 'eval(language="js", code="%load \\"scripts/my setup.js\\"")';
-	const description = `One cell per call. Subagents have separate kernels.\n${py}`;
+	const description = "One cell per call. Subagents have separate kernels.\nCells share one kernel.";
 	const make = name => ({ name, description, parameters: { type: "object" } });
 	const flat = make("eval"), nested = make("_eval"), deep = make("eval"), other = make("read");
 	const declaration = make("eval"), spec = make("eval"), outside = make("eval"), empty = { name: "eval", description: "" };
-	const filtered = { name: "eval", description: `One cell per call.\n${py}` };
+	const filtered = { name: "eval", description: "One cell per call.\nCells share one kernel." };
 	const body = { tools: [flat, { function: nested }, other, { functionDeclarations: [declaration] }, { toolSpec: spec }, empty, filtered], request: { extra: { tools: [deep] } }, functions: [outside] };
 	await handlers.before_provider_request({ payload: body }, ctx);
 	for (const tool of [flat, nested, deep]) {
-		expect(tool.description).toBe(`One cell per call. Subagents have separate kernels.\n${guidance}\n${js}`);
+		expect(tool.description).toBe(`One cell per call. Subagents have separate kernels.\n${guidance}\nCells share one kernel.`);
 		expect(tool.parameters).toEqual({ type: "object" });
 	}
 	for (const tool of [other, declaration, spec, outside]) expect(tool.description).toBe(description);
-	expect(filtered.description).toBe(`One cell per call.\n${guidance}\n${js}`);
+	expect(filtered.description).toBe(`One cell per call.\n${guidance}\nCells share one kernel.`);
 	expect(empty.description).toBe(`\n${guidance}`);
 	const once = JSON.stringify(body);
 	await handlers.before_provider_request({ payload: body }, ctx);

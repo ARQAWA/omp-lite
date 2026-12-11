@@ -5,8 +5,7 @@
 	"readRangeTarget": "Omit offset and limit for targets other than local text files.",
 	"readPastEnd": "No line {line}: the file has {total} lines.",
 	"eval": {
-		"add": "Use JavaScript (Bun) by default.\nFor project file reading and searching, use the read, grep and glob tools. Use eval for computation, not as a substitute for those tools.",
-		"swap": ["eval(language=\"py\", code=\"%load \\\"scripts/my setup.py\\\"\")", "eval(language=\"js\", code=\"%load \\\"scripts/my setup.js\\\"\")"]
+		"add": "Use JavaScript (Bun) by default.\nFor project file reading and searching, use the read, grep and glob tools. Use eval for computation, not as a substitute for those tools."
 	},
 	"wait": [
 		"- Need a specific external PID to exit? Run `pidwait -p PID` once with a finite timeout. For remote state use its blocking watcher (e.g. `gh run watch`); only if none exists, use one bounded remote check in bash. NEVER ask the user to check back later.\n- Nothing left but an expected result or reply? End your turn; its arrival wakes you. Need the result before you can answer? Use `wait`.",

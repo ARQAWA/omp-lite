@@ -15,7 +15,7 @@ test("main TUI refreshes shared windows, chooses active account and clears absen
 	const active = { email: "a", orgId: "one" }, accounts = () => [{ ...active, active: true }], identity = provider => provider === "anthropic" ? active : undefined;
 	const ctx = { modelRegistry: { authStorage: { oauth: { accounts, identity } } }, sessionManager: { getSessionId: () => "s" } };
 	let reports = [report("anthropic", [["7d", .414]], active), report("anthropic", [["7d", .82]], { email: "a", orgId: "two" }), report("openai-codex", [["7d", .62]]), report("opencode-go", [["7d", .73], ["monthly", .84]])];
-	const m = mount(async () => JSON.stringify({ reports }), ctx); await flush();
+	const m = mount(async () => reports, ctx); await flush();
 	expect(m.interval).toBe(300000);
 	expect(m.painted).toEqual([["10-cc", "CC 41%"], ["20-cx", "CX 62%"], ["30-go", "Go 73%/84%"]]);
 	reports = [report("anthropic", [["7d", 1, { shared: true, tier: "model" }]]), report("opencode-go", [["monthly", .5]])];
@@ -30,7 +30,7 @@ test("OAuth identity and sticky API-key row select only matching reports", async
 	const oauth = { identity: (provider, id) => provider === "anthropic" && id === "s" ? identity : undefined, accounts: () => [{ ...identity, active: true, credentialId: 42 }] };
 	const ctx = { modelRegistry: { authStorage: { oauth, sessions: { sticky: provider => provider === "openai-codex" && sticky !== undefined ? { credentialId: sticky } : undefined } } }, sessionManager: { getSessionId: () => "s" } };
 	let reports = [report("anthropic", [["7d", .41]], identity), report("anthropic", [["7d", .82]], { email: "b", orgId: "one" }), report("openai-codex", [["7d", .3]], { credentialIds: [0, 2] }), report("openai-codex", [["7d", .9]], { credentialId: 1 })];
-	const m = mount(async () => JSON.stringify({ reports }), ctx); await flush();
+	const m = mount(async () => reports, ctx); await flush();
 	expect(m.painted.slice(0, 2)).toEqual([["10-cc", "CC 41%"], ["20-cx", "CX 30%"]]);
 	reports = reports.filter((_, i) => i === 1 || i === 3); m.tick(); await flush();
 	expect(m.painted.slice(3, 5)).toEqual([["10-cc", undefined], ["20-cx", undefined]]);
@@ -39,10 +39,10 @@ test("OAuth identity and sticky API-key row select only matching reports", async
 });
 
 test("failed and overlapping reads leave marks intact; other sessions do not read", async () => {
-	let resolve, reads = 0;
-	const m = mount(() => { reads++; return new Promise(r => resolve = r); });
-	m.tick(); expect(reads).toBe(1); resolve(JSON.stringify({ reports: [] })); await flush();
-	m.tick(); resolve("invalid"); await flush(); expect(m.painted).toHaveLength(3);
+	let resolve, reject, reads = 0;
+	const m = mount(() => { reads++; return new Promise((ok, fail) => { resolve = ok; reject = fail; }); });
+	m.tick(); expect(reads).toBe(1); resolve([]); await flush();
+	m.tick(); reject(new Error("offline")); await flush(); expect(m.painted).toHaveLength(3);
 	for (const override of [{ mode: "print" }, { hasUI: false }, { agent: { kind: "sub" } }]) {
 		const read = mock(() => ""); mount(read, override); expect(read).not.toHaveBeenCalled();
 	}
@@ -52,4 +52,16 @@ test("a failed usage read goes to the OMP log", async () => {
 	const m = mount(async () => { throw new Error("no usage"); }); await flush();
 	expect(m.painted).toEqual([]);
 	expect(m.logs[0]).toEqual(["rqw-harness-interface: subscriptions", { error: expect.stringContaining("no usage") }]);
+});
+
+test("the default read asks OMP in-process for usage reports with the provider base URL; null or no usage API clears the marks", async () => {
+	const calls = [], cleared = [["10-cc", undefined], ["20-cx", undefined], ["30-go", undefined]];
+	const modelRegistry = { authStorage: { usage: { reports: async options => { calls.push(options); return null; } } }, getProviderBaseUrl: provider => `https://${provider}.example` };
+	const m = mount(undefined, { modelRegistry }); await flush();
+	expect(calls).toHaveLength(1);
+	expect(calls[0].baseUrlResolver("anthropic")).toBe("https://anthropic.example");
+	expect(calls[0].signal).toBeInstanceOf(AbortSignal);
+	expect(m.painted).toEqual(cleared);
+	const bare = mount(undefined, { modelRegistry: { authStorage: {} } }); await flush();
+	expect(bare.painted).toEqual(cleared);
 });

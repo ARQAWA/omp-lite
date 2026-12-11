@@ -18,7 +18,6 @@ const EDITS = {
 	task: {
 		cut: [
 			"most specific, ",
-			"MUST be used for exploratory codebase research, rapid code analysis, and broad pattern searches. ",
 		],
 		add: "Do not spawn sub-agents unless the user or applicable AGENTS.md/skill instructions explicitly ask for sub-agents, delegation, or parallel agent work.",
 		swap: [
@@ -35,8 +34,6 @@ const EDITS = {
 	eval: {
 		cut: [
 			" Subagents have separate kernels.",
-			"If blocked, leave `eval` and call `wait`.\n",
-			"For 2+ independent items, use a named `workpool()`; results auto-deliver.\n",
 			"- `agent`, `workpool`: background subagents, DAG waves \u2192 help://eval/agents\n",
 		],
 	},

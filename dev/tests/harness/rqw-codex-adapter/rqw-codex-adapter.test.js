@@ -42,7 +42,7 @@ const request = (tools, model = {}) => load().hooks.before_provider_request({ pa
 const RULE = "Do not spawn sub-agents unless the user or applicable AGENTS.md/skill instructions explicitly ask for sub-agents, delegation, or parallel agent work.";
 
 test("task: the rule goes under the first line once, scout pushes go, both names and shapes work", () => {
-	const description = "Spawn `tasks[]` concurrently.\n\n# Inputs\n- `agent`: most specific, inside each `tasks[]` item.\n  - Read-only research MUST use `scout` only when files unknown.\n  - Prefer one agent.\n- `scout`: MUST be used for exploratory codebase research, rapid code analysis, and broad pattern searches. Read-only scout.";
+	const description = "Spawn `tasks[]` concurrently.\n\n# Inputs\n- `agent`: most specific, inside each `tasks[]` item.\n  - Read-only research MUST use `scout` only when files unknown.\n  - Prefer one agent.\n- `scout`: Read-only scout.";
 	const flat = { name: "_task", description };
 	const nested = { type: "function", function: { name: "_task", description } };
 	const other = { name: "read", description: "Read-only research MUST use `scout` only when files unknown." };
@@ -66,7 +66,6 @@ test("eval: no agent and workpool hints, direct calls blocked", () => {
 		name: "eval",
 		description: [
 			"One cell per call. Subagents have separate kernels.",
-			"For 2+ independent items, use a named `workpool()`; results auto-deliver.\nIf blocked, leave `eval` and call `wait`.",
 			"- `agent`, `workpool`: background subagents, DAG waves \u2192 help://eval/agents",
 			docs,
 			'eval(language="py", code="%load \\"scripts/my setup.py\\"")',
@@ -181,6 +180,7 @@ test("profiles: task and sonic have an empty role at medium; scout lists only en
 	const scout = await profile("scout");
 	expect(scout.tools).toEqual(["read", "grep", "glob", "web_search"]);
 	expect(scout.readSummarize).toBe(false);
+	expect(scout.description).not.toContain("MUST be used");
 	expect(scout.body).toContain("Your report is the complete deliverable at the requested depth");
 });
 

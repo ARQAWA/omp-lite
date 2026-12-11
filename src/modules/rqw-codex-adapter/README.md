@@ -7,7 +7,7 @@ RQW Codex Adapter: одно расширение OMP 19.4.11. Оно делае�
 3. **Поиск.** `web_search` ищет в живом интернете через бэкенд ChatGPT Codex: планировщик `gpt-6-luna`, усилие `xhigh`.
 4. **Транспорт Codex.** Запросы `openai-codex-responses` с тулами получают `parallel_tool_calls: true`, `reasoning.context: all_turns`. `text.verbosity: low` шлёт сам OMP: настройка `textVerbosity`, по умолчанию `low`. Модель с `luna` в id получает `service_tier: priority`. Усилие не трогается.
 
-Из описания `eval` убрана ссылка `help://eval/agents`, остальные справки сохранены.
+Из описания `eval` убраны фраза про отдельные ядра сабагентов и строка со ссылкой `help://eval/agents`, остальные справки сохранены. Строки про `workpool()` и `wait` OMP 19.4.11 кладёт в описание только при `eagerDelegation`, а ни одно правило каталога его не включает: эти строки не режутся.
 
 ## Файлы
 

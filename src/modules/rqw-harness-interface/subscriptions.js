@@ -1,7 +1,9 @@
-import { execFile } from "node:child_process";
 import { reportMatchesActiveAccount } from "@oh-my-pi/pi-coding-agent/slash-commands/helpers/active-oauth-account";
 
-const readUsage = () => new Promise((resolve, reject) => execFile("omp", ["usage", "--json"], { timeout: 20000, maxBuffer: 1 << 20 }, (error, stdout) => error ? reject(error) : resolve(stdout)));
+const readUsage = ctx => ctx.modelRegistry?.authStorage?.usage?.reports?.({
+	baseUrlResolver: provider => ctx.modelRegistry.getProviderBaseUrl?.(provider),
+	signal: AbortSignal.timeout(20000),
+});
 const groups = [["anthropic", "10-cc", "CC", ["7d"]], ["openai-codex", "20-cx", "CX", ["7d"]], ["opencode-go", "30-go", "Go", ["7d", "monthly"]]];
 
 export default function subscriptions(pi, read = readUsage) {
@@ -12,7 +14,7 @@ export default function subscriptions(pi, read = readUsage) {
 			if (busy) return;
 			busy = true;
 			try {
-				const reports = JSON.parse(await read()).reports ?? [];
+				const reports = (await read(ctx)) ?? [];
 				const selected = new Map(reports.map(report => [report.provider, report]));
 				for (const provider of selected.keys()) {
 					const auth = ctx.modelRegistry?.authStorage, id = ctx.sessionManager?.getSessionId();

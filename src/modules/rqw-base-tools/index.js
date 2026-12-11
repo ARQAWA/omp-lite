@@ -368,9 +368,7 @@ function rewriteEval(node) {
 	if (Array.isArray(node.tools)) for (const item of node.tools) if (item && typeof item === "object") {
 		const tool = item.function && typeof item.function === "object" ? item.function : item;
 		if (typeof tool.name !== "string" || canon(tool.name) !== "eval" || typeof tool.description !== "string") continue;
-		let text = tool.description;
-		if (!text.includes(texts.eval.add)) text = text.replace(/\n|$/, `\n${texts.eval.add}$&`);
-		tool.description = text.replaceAll(...texts.eval.swap);
+		if (!tool.description.includes(texts.eval.add)) tool.description = tool.description.replace(/\n|$/, `\n${texts.eval.add}$&`);
 	}
 	for (const value of Object.values(node)) rewriteEval(value);
 }
