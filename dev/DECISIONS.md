@@ -3705,3 +3705,15 @@ Blind и high больше не различаются ни моделью, ни
 3. Скрипты и `contract.json` не менялись. Кода нет.
 
 **Носители:** `dev/agents/omp-upgrade/SKILL.md`, `references/risk.md`, `references/reviews.md`, `evals/evals.json`.
+
+## D-230 — модели провайдера видны в пикере сразу после входа
+
+**Решение:** `rqw-runtime-config` собирает `enabledModels`, `perCall` и пороги из всего каталога четырёх открытых провайдеров (`getAll`), а не только из провайдеров со входом (`getAvailableForProviders`). До входа и после него сужает сам OMP: выбор и пикер берут `getAvailable`. Вход через `/login` не требует перезапуска.
+
+**Основание:** владелец, 2026-12-11: «я подключил Гугл Ай, но у меня в Пикере нету модели Гугл». Причина: список строился в начале сессии из провайдеров со входом; `/login` в той же сессии (`refreshAfterLogin`) не будил расширение, потому что каталог `google-ai-ultra` статичный и зеркало не менялось.
+
+**Механика OMP 19.4.11:** `session/agent-session.ts` (`refreshAfterLogin`), `config/model-resolver.ts` (`resolveModelScope` берёт `getAvailable`), `task/model-approval.ts` (`getAvailable`), `extensibility/extensions/model-api.ts` (`list` = `getAvailable`).
+
+**Проверка:** `bun test dev/tests` 124 pass, 0 fail; `verify.js` 205 из 205; `omp models google-ai-ultra`: четыре модели.
+
+**Носители:** `src/modules/rqw-runtime-config/index.js`, его README и тест.

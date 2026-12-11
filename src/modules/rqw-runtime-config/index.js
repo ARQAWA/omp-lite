@@ -21,7 +21,9 @@ export default async function runtimeConfig(pi, modules) {
 			const { global, project, configOverlay, overrides } = scope.mirrorState();
 			const goModels = configOverlay.enabledModels ?? global.enabledModels ?? [];
 			const entries = new Set(), thresholds = {};
-			for (const model of registry.getAvailableForProviders(providers)) {
+			for (const model of registry.getAll()) {
+				if (!providers.has(model.provider)) continue;
+				// The whole catalog, not only logged-in providers: OMP narrows the scope to available models live, so a /login needs no restart.
 				const id = `${model.provider}/${model.id}`;
 				if (/[,\s*?]/.test(id)) continue;
 				// Models outside the picker can still be chosen by name, so they get the threshold too.

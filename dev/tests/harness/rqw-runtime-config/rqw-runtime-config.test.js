@@ -50,7 +50,7 @@ async function session(models, operator = [], live = [], configOverlay = {}) {
 	];
 	let listener;
 	const registry = {
-		getAvailableForProviders: providers => models.filter(model => providers.has(model.provider)),
+		getAll: () => models,
 		subscribeMirror: fn => { listener = fn; return { unsubscribe: () => { listener = undefined; } }; },
 	};
 	await runtimeConfig({ on: (name, fn) => { hooks[name] = fn; }, pi: { settings: scope } }, modules);
