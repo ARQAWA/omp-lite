@@ -5,7 +5,7 @@ function mount() {
 	const handlers = {}, sent = [], timers = []; let render;
 	turnDuration({ on: (name, fn) => handlers[name] = fn, registerMessageRenderer: (_type, fn) => render = fn, sendMessage: (...args) => sent.push(args) });
 	const ctx = { mode: "tui", agent: { kind: "main" }, setTimeout: (fn, ms) => { expect(ms).toBe(0); timers.push(fn); } };
-	return { handlers, sent, timers, ctx, render: message => render(message), end: (willContinue = false, reason = "stop", context = ctx) => handlers.agent_end({ messages: [{ role: "assistant", stopReason: reason }], willContinue }, context) };
+	return { handlers, sent, timers, ctx, render: (message, theme) => render(message, { expanded: false }, theme), end: (willContinue = false, reason = "stop", context = ctx) => handlers.agent_end({ messages: [{ role: "assistant", stopReason: reason }], willContinue }, context) };
 }
 
 test("timing includes tools and continuations, not queued input; sends after a tick even on failure", () => {
@@ -42,5 +42,6 @@ test("renderer and context keep the mark visible but out of model input", () => 
 	const m = mount(), user = { role: "user" }, mark = { customType: "omp-lite.turn-duration", content: [{ type: "text", text: "⏱ 2m 4s" }] };
 	expect(m.handlers.context({ messages: [user, mark] })).toEqual({ messages: [user] });
 	expect(m.handlers.context({ messages: [user] })).toBeUndefined();
-	const renderer = m.render(mark); expect(renderer.isTranscriptBlockCompact()).toBe(true); expect(renderer.render(3)).toEqual(["\x1b[2m⏱ 2\x1b[0m"]);
+	const theme = { style: (token, text) => `<${token}>${text}</${token}>` }, renderer = m.render(mark, theme);
+	expect(renderer.isTranscriptBlockCompact()).toBe(true); expect("invalidate" in renderer).toBe(false); expect(renderer.render(3)).toEqual(["<faint>⏱ 2m 4s</faint>"]);
 });

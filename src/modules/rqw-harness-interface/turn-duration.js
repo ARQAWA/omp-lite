@@ -7,10 +7,9 @@ const label = ms => {
 
 export default function turnDuration(pi) {
 	let started, running = false;
-	pi.registerMessageRenderer(TYPE, message => ({
-		invalidate() {},
+	pi.registerMessageRenderer(TYPE, (message, _options, theme) => ({
 		isTranscriptBlockCompact: () => true,
-		render: width => [`\x1b[2m${String(message.content?.[0]?.text ?? "").slice(0, Math.max(0, width))}\x1b[0m`],
+		render: () => [theme.style("faint", String(message.content?.[0]?.text ?? ""))],
 	}));
 	pi.on("context", event => {
 		const messages = event.messages.filter(message => message.customType !== TYPE);

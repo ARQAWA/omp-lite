@@ -1,5 +1,6 @@
 import { cfgEnabledModels } from "@oh-my-pi/pi-coding-agent/config/model-settings";
 import { settings } from "@oh-my-pi/pi-coding-agent/config/settings";
+import { jsx, signal } from "@oh-my-pi/pi-tui";
 import data from "./model-picker.json";
 
 const id = model => `${model.provider}/${model.id}`;
@@ -11,78 +12,84 @@ const nearest = (model, effort) => {
 	const list = levels(model), index = data.effortOrder.indexOf(effort);
 	return list.filter(level => data.effortOrder.indexOf(level) <= (index < 0 ? 2 : index)).at(-1) ?? list[0];
 };
+const EFFORT_STYLE = { low: "thinkingLow", medium: "thinkingMedium", high: "thinkingHigh", xhigh: "thinkingXhigh", max: "thinkingMax" };
+const DIRECTION = { A: "up", B: "down", C: "right", D: "left" };
 const size = text => [...text].length;
-const cut = (text, width) => [...text].slice(0, Math.max(0, width)).join("");
-const short = (text, width) => size(text) <= width ? text : width > 0 ? cut(text, width - 1) + "…" : "";
 const label = model => (data.aliases[id(model)] ?? String(model.name || model.id))
 	.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim().replace(/^Claude /, "");
-const color = (name, text) => {
-	const hex = data.colors[name];
-	return `\x1b[38;2;${parseInt(hex.slice(1, 3), 16)};${parseInt(hex.slice(3, 5), 16)};${parseInt(hex.slice(5, 7), 16)}m${text}\x1b[39m`;
-};
 const arrow = input => /^\x1b\[(?:1)?(?:;(\d+))?(?::(\d+))?([ABCD])$/.exec(input);
 const enabled = (models, patterns) => {
 	if (!Array.isArray(patterns) || !patterns.length) return models;
 	const tests = patterns.map(pattern => new RegExp(`^${String(pattern).replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`));
 	return models.filter(model => tests.some(test => test.test(id(model))));
 };
+const line = (t, s) => jsx("text", { wrap: "none", spans: [{ t, s }] });
+const blank = () => jsx("spacer", { size: "sm" });
 
-function picker(models, initial, effort, theme, done) {
-	let visible = models, selected = initial, filter = "", closed = false;
-	effort = nearest(selected, effort) ?? (data.effortOrder.includes(effort) ? effort : "high");
+function picker(models, initial, initialEffort, initialMove, ui, done) {
+	const filter = signal(""), selected = signal(initial), visible = signal(models);
+	const effort = signal(nearest(initial, initialEffort) ?? (data.effortOrder.includes(initialEffort) ? initialEffort : "high"));
+	let closed = false;
 	const finish = value => { if (!closed) { closed = true; done(value); } };
 	const refilter = () => {
-		visible = models.filter(model => `${id(model)} ${model.name ?? ""} ${data.aliases[id(model)] ?? ""}`.toLowerCase().includes(filter.toLowerCase()));
-		selected = visible.find(model => same(model, selected)) ?? visible[0];
-		if (selected && levels(selected).length) effort = nearest(selected, effort);
+		const list = models.filter(model => `${id(model)} ${model.name ?? ""} ${data.aliases[id(model)] ?? ""}`.toLowerCase().includes(filter().toLowerCase()));
+		const next = list.find(model => same(model, selected())) ?? list[0];
+		visible.set(list); selected.set(next);
+		if (next && levels(next).length) effort.set(nearest(next, effort()));
 	};
-	const handleInput = input => {
-		if (closed) return;
-		if (input === "\r" || input === "\n" || /^\x1b\[(?:13(?:;2)?|27;2;13)(?::[12])?[u~]$/.test(input)) {
-			if (selected) finish({ model: selected, effort: levels(selected).length ? effort : undefined });
-			return;
-		}
-		if (input === "\x1b" || input === "\x03" || /^\x1b\[27(?::[12])?u$/.test(input)) return finish();
-		const key = arrow(input);
-		if (key) {
-			if (key[2] === "3" || !selected) return;
-			if (key[3] === "A" || key[3] === "B") {
-				const next = visible[visible.indexOf(selected) + (key[3] === "A" ? -1 : 1)];
-				if (next) { selected = next; if (levels(next).length) effort = nearest(next, effort); }
-			} else {
-				const list = levels(selected), next = list[list.indexOf(effort) + (key[3] === "D" ? -1 : 1)];
-				if (next) effort = next;
-			}
-		} else if (input === "\x7f" || input === "\x08" || /^\x1b\[(?:127|8)(?::[12])?u$/.test(input)) {
-			filter = [...filter].slice(0, -1).join(""); refilter();
-		} else if (input && !/[\u0000-\u001f\u007f-\u009f]/.test(input)) {
-			filter += input; refilter();
-		}
+	const moveModel = step => {
+		const next = visible()[visible().indexOf(selected()) + step];
+		if (next) { selected.set(next); if (levels(next).length) effort.set(nearest(next, effort())); }
 	};
-	const render = width => {
-		if (width <= 0) return [];
-		const list = levels(selected).map(tag), needed = 3 + data.minName + size(list.join(" "));
-		if (selected && needed > width) {
-			const text = data.effortNeeds.replace("{n}", String(needed)), rows = [];
-			for (let i = 0; i < size(text); i += width) rows.push(color("error", cut([...text].slice(i).join(""), width)));
-			return rows;
-		}
-		const index = visible.indexOf(selected);
-		const body = !visible.length ? [color("muted", cut(data.noModels, width)), "", "", "", ""] : [-2, -1, 0, 1, 2].map(offset => visible[index + offset]).map(model => {
-			if (!model) return "";
-			if (model !== selected) return cut("  ", width) + color("muted", short(label(model), width - 2));
-			const names = levels(model), name = short(label(model), width - 3 - size(names.map(tag).join(" ")));
-			const ladder = names.map(level => level === effort ? color(level, theme.bold(tag(level))) : color("dim", tag(level))).join(" ");
-			return color("accent", cut("› ", width)) + theme.bold(name) + " " + ladder;
-		});
-		const actions = data.hintEnter + data.hintOk + data.hintEsc + data.hintCancel;
-		const hint = width >= size(data.hintWide + actions) ? data.hintWide : width >= size(data.hintMedium + actions) ? data.hintMedium : "";
-		return [
-			color("accent", theme.bold(cut(data.title, width))), "", color("dim", cut(data.filterLabel + filter, width)), ...body,
-			hint ? color("dim", hint) + theme.bold(data.hintEnter) + color("dim", data.hintOk) + theme.bold(data.hintEsc) + color("dim", data.hintCancel) : color("dim", cut(data.hintShort, width)),
-		];
+	const moveEffort = step => {
+		const list = levels(selected()), next = list[list.indexOf(effort()) + step];
+		if (next) effort.set(next);
 	};
-	return { handleInput, render, invalidate() {} };
+	const move = { up: () => moveModel(-1), down: () => moveModel(1), left: () => moveEffort(-1), right: () => moveEffort(1) };
+	move[initialMove]();
+	const onKey = key => {
+		if (closed || key.kind === "release") return false;
+		const direction = /^(?:shift\+)?(up|down|left|right)$/.exec(key.id)?.[1];
+		if (direction) move[direction]();
+		else if (key.id === "enter" || key.id === "shift+enter") {
+			if (selected()) finish({ model: selected(), effort: levels(selected()).length ? effort() : undefined });
+		} else if (key.id === "escape" || key.id === "ctrl+c") finish();
+		else if (key.id === "backspace" || key.id === "ctrl+backspace") { filter.set([...filter()].slice(0, -1).join("")); refilter(); }
+		else if (key.text && !/[\u0000-\u001f\u007f-\u009f]/.test(key.text)) { filter.set(filter() + key.text); refilter(); }
+		return true;
+	};
+	return jsx("col", {
+		onKey,
+		children: () => {
+			const width = ui.size().columns;
+			if (width <= 0) return [];
+			const cur = selected(), eff = effort(), list = visible(), names = levels(cur);
+			const needed = 3 + data.minName + size(names.map(tag).join(" "));
+			if (cur && needed > width) return [jsx("text", { spans: [{ t: data.effortNeeds.replace("{n}", String(needed)), s: "error" }] })];
+			const index = list.indexOf(cur);
+			const rows = !list.length ? [line(data.noModels, "muted"), ...Array.from({ length: 4 }, blank)] : [-2, -1, 0, 1, 2].map(offset => list[index + offset]).map(model => {
+				if (!model) return blank();
+				if (model !== cur) return line(`  ${label(model)}`, "muted");
+				return jsx("row", {
+					children: [
+						jsx("text", { wrap: "none", spans: [{ t: "› ", s: "accent" }, { t: label(model), s: "strong" }] }),
+						names.length > 0 && jsx("text", { shrink: 0, spans: names.flatMap(level => [{ t: " " }, { t: tag(level), s: level === eff ? `${EFFORT_STYLE[level]} strong` : "dim" }]) }),
+					],
+				});
+			});
+			const actions = data.hintEnter + data.hintOk + data.hintEsc + data.hintCancel;
+			const hint = width >= size(data.hintWide + actions) ? data.hintWide : width >= size(data.hintMedium + actions) ? data.hintMedium : "";
+			return [
+				line(data.title, "accent strong"), blank(), line(data.filterLabel + filter(), "dim"), ...rows,
+				jsx("text", {
+					wrap: "none",
+					spans: hint
+						? [{ t: hint, s: "dim" }, { t: data.hintEnter, s: "strong" }, { t: data.hintOk, s: "dim" }, { t: data.hintEsc, s: "strong" }, { t: data.hintCancel, s: "dim" }]
+						: [{ t: data.hintShort, s: "dim" }],
+				}),
+			];
+		},
+	});
 }
 
 export default function modelPicker(pi) {
@@ -103,11 +110,7 @@ export default function modelPicker(pi) {
 					if (!models.length) return ctx.ui.notify(data.noModelsAvailable, "warning");
 					const current = ctx.models.current() ?? ctx.model;
 					const selected = models.find(model => same(model, current)) ?? models[0];
-					const draft = await ctx.ui.custom((_tui, theme, _keys, done) => {
-						const component = picker(models, selected, pi.getThinkingLevel(), theme, done);
-						component.handleInput(input);
-						return component;
-					});
+					const draft = await ctx.ui.custom((ui, _theme, _keys, done) => picker(models, selected, pi.getThinkingLevel(), DIRECTION[key[3]], ui, done));
 					if (!draft || owner !== generation) return;
 					const name = id(draft.model);
 					try {

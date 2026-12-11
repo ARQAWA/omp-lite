@@ -3900,3 +3900,40 @@ Blind и high больше не различаются ни моделью, ни
 1. Запуск на Windows VDI не проверен.
 
 **Носители:** `src/modules/rqw-windows-pack/vscode/`; `dist/ompcli-0.0.31-win32-x64.vsix` (после выпуска `dist/` удалён); Marketplace `arqawa.ompcli`; `dev/VDI.md` (версия в Marketplace).
+
+## D-240 — TUI `rqw-harness-interface` на родном TUI OMP 19.4.11: пикер на JSX `@oh-my-pi/pi-tui`, метка хода через `theme.style("faint", ...)`
+
+**Решение:**
+1. `model-picker.js`: пикер собран родным JSX-интерфейсом `@oh-my-pi/pi-tui` (`jsx`, `signal`) внутри `ctx.ui.custom`: ширину даёт `ui.size().columns`, клавиши принимает `onKey` (`key.id`, `key.text`), первая Shift+стрелка применяется как стартовое движение выбора. Цвета — токены активной темы OMP: `accent`, `muted`, `dim`, `error`, `strong`, усилия `thinkingLow` … `thinkingMax`; блок `colors` с девятью ручными hex-цветами убран из `model-picker.json`. Поведение пикера прежнее: Shift+стрелка, фильтр, усилия, Enter и Esc, алиасы, `enabledModels`.
+2. `onTerminalInput` оставлен только для первой Shift+стрелки, которая открывает пикер. Shift+Up занят штатным `app.message.dequeue`: `#onComposerKey` проверяет его раньше `#customKeyHandler`, где расширенные shortcuts (`registerShortcut`) стоят последними, поэтому такой shortcut нажатие не получит. Перехватчик ввода (`interceptInput`) стоит перед фокусным путём и обработчиками клавиш композера, и только он успевает взять Shift+стрелку. Дальше клавиши идут в `onKey` пикера.
+3. `turn-duration.js`: рендерер метки возвращает `ExtensionRows` с одной строкой `theme.style("faint", текст)`. Убраны мёртвый `invalidate() {}`, сырые `\x1b[2m...\x1b[0m` и ручная обрезка `.slice(0, width)`: у `ExtensionRows` нет `invalidate`, а строки по ширине режет хост (`paintRows`). Закрытие `faint` теперь `\x1b[22m`, не полный сброс `\x1b[0m`. `isTranscriptBlockCompact: () => true` оставлен.
+4. Метка осталась на `ExtensionRows` при `display.showTokenUsage: false` по двум причинам.
+   - Родное время хода (`display.showTurnTime`, по умолчанию `false`) выводится только полем `Δ` строки расхода токенов: строка рисуется при `display.showTokenUsage` и биллинговом ответе ассистента, то есть под каждым таким ответом (шагом). Включить родное время значит вернуть эту строку на каждый шаг. `display.showTokenUsage: false` стоит в `rqw-runtime-config/config.yml`, причина записана в D-022; `display.showTurnTime` из конфига убран в D-191.
+   - Рендерер сообщения может вернуть JSX-узел или `ExtensionRows`, но подсказку `isTranscriptBlockCompact` хост читает только у объекта `ExtensionRows` (`isCompactOutput`). У JSX-узла метка не прижималась бы к соседним компактным блокам.
+5. `compactions.js`, `subscriptions.js` не менялись: они зовут только `ctx.ui.setStatus(ключ, простой текст)` (`cmp N`, остатки подписок) в родной сегмент `status` статуслайна. Своего рендера, ANSI, ввода и `registerMessageRenderer` в них нет. `setStatus(key, text | undefined)` в 19.4.11 прежний. `compaction-context.js` в TUI ничего не рисует. `status-line.yml` и `config.yml` не менялись.
+6. `contract.json`: три новые опоры в `source` (теперь 42). `render-types.ts`: `isTranscriptBlockCompact?(): boolean` и `ExtensionUiHost.size()`. `theme/theme.ts`: токен `faint` и фолбэк `thinkingMax ??= thinkingXhigh`. `term/painters/layout.ts`: `span.s ? theme.style(span.s, span.t)`.
+7. README модуля: описаны родной JSX-пикер, `onKey`, цвета активной темы, `theme.style("faint", ...)` у метки, причина `onTerminalInput`.
+
+**Основание:** поручение главного агента сессии: перенести TUI-компоненты `rqw-harness-interface` на родной TUI OMP 19.4.11 без потери функций (worktree `../omp-lite-worktrees/tui-native-19411`, ветка `tui-native-19411` от `main`, HEAD `570a86e`). Слова владельца в поручении не приведены.
+
+**Уточняет:** D-013: пикер по-прежнему открывается Shift+стрелкой через `ctx.ui.onTerminalInput`, вид и клавиши внутри пикера теперь родные (JSX, `onKey`).
+
+**Заменяет:** D-114 в части «Цвета пикера фиксированы по MyP»: ручные ANSI-цвета (`colors` в `model-picker.json`, `38;2;r;g;b` в `model-picker.js`) заменены цветами активной темы. Поручение называет носителем ручных цветов D-136, но в D-136 о цветах пикера ничего нет: та запись меняла в `model-picker.js` одну строку комментария (версия 18.22.1). Поэтому заменяется запись, где цвета заданы, D-114.
+
+**Механика OMP 19.4.11**, каталог `packages`, если не сказано иное:
+1. `tui/src/element.ts` (`jsx`, `Fragment`) и `tui/src/reactive.ts` (`signal`, `computed`, `effect`): JSX и реактивные значения, из которых собран пикер; `@oh-my-pi/pi-tui` отдаёт их через `index.ts`.
+2. `tui/src/theme/theme.ts`: `style(tokens, text)` (строка 305); токен `faint` с закрытием `\x1b[22m` (строки 77, 92); темы без `thinkingMax` получают `thinkingXhigh` (строка 194; `tui/src/theme/schema.ts`: `thinkingLow` … `thinkingMax`, `thinkingMax` в `OPTIONAL_KEYS`). `tui/src/term/painters/layout.ts`: `styledText` (строка 34) рисует span с токеном `s` как `theme.style(span.s, span.t)`; узел `text` берёт `spans` через `styledText` (строки 191-200).
+3. `coding-agent/src/extensibility/extensions/render-types.ts`: `ExtensionRows` (`render`, `isTranscriptBlockCompact`, `handleInput`, `dispose`; `invalidate` нет), `ExtensionRender = JSXNode | ExtensionRows`, `ExtensionTheme extends Theme`, `ExtensionUiHost.size()`, `MessageRenderer` с темой третьим аргументом (строки 18-81).
+4. `coding-agent/src/ui/extensions/render-output.tsx`: `paintRows` режет каждую строку `truncate(row, width, "")` (строки 103-106); `isCompactOutput` читает `isTranscriptBlockCompact` только у объекта `ExtensionRows` (строки 90-97).
+5. `coding-agent/src/modes/controllers/extension-ui-controller.ts`: `showHookCustom` (`ctx.ui.custom`, фабрика получает `ui`, `theme`, `keybindings`, `done`), `addExtensionTerminalInputListener` (строка 1727) ставит перехватчик через `ctx.interceptInput`. `coding-agent/src/ui/shell/shell.ts`: перехватчики идут до фокусного пути (`interceptInput` 329, `#intercept` 348).
+6. `coding-agent/src/modes/controllers/input-controller.ts`: `#onComposerKey` (строка 749) проверяет `app.message.dequeue` (строка 832) раньше `#customKeyHandler` (строки 854-873), у которого расширенные shortcuts (`#extensionShortcuts`, строка 340: «the composer consults them after the app bindings») идут последними. `coding-agent/src/config/keybindings/keybindings.ts` (строка 34): по умолчанию `app.message.dequeue` — `shift+up`.
+7. `coding-agent/src/modes/settings.ts`: `display.showTokenUsage` (строка 973) и `display.showTurnTime` (строка 985), оба `default: false`. `coding-agent/src/modes/controllers/event-controller.ts` (строки 2610-2613) и `coding-agent/src/modes/utils/ui-helpers.ts` (строки 727-735): `turnElapsed` считается и рисуется только при `cfgDisplayShowTokenUsage` и `assistantUsageIsBilled`, поле `Δ` идёт в `usageRowBlock`.
+8. `coding-agent/src/extensibility/extensions/types.ts` (строка 505): `setStatus(key: string, text: string | undefined)`.
+
+**Проверка:** три новые опоры `contract.json` сверены регулярными выражениями из файла (`new RegExp(entry.has).test(...)`) с `~/ai-project/omp-src` (чистое дерево на теге `v19.4.11`, `466650e`) и с `git show v19.4.11:<путь>`: 3 из 3 совпали, `contract.json` разбирается как JSON. `bun test dev/tests`, `verify.js` и живая проверка TUI в этом шаге не запускались.
+
+**Границы:**
+1. Не менялись: `subscriptions.js`, `compactions.js`, `compaction-context.js`, `status-line.yml`, `config.yml`, `install.manifest.json`, `~/.omp/agent`. В рантайм не установлено.
+2. Родное время хода OMP не используется: харнес держит `display.showTokenUsage: false` и свою метку.
+
+**Носители:** `src/modules/rqw-harness-interface/{model-picker.js,model-picker.json,turn-duration.js,README.md}`, `dev/tests/harness/rqw-harness-interface/{model-picker.test.js,turn-duration.test.js}`, `dev/agents/omp-upgrade/contract.json`, `dev/DECISIONS.md`.
