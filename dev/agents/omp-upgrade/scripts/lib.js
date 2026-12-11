@@ -23,7 +23,17 @@ export function source(version) {
 	if (git("rev-parse", "-q", "--verify", `refs/tags/v${version}`).code) git("fetch", "-q", "--depth", "1", "origin", "tag", `v${version}`);
 	if (git("rev-parse", "-q", "--verify", `refs/tags/v${version}`).code) throw new Error(`no tag v${version} in ${SRC}`);
 }
-export const show = (version, path) => git("show", `v${version}:${path}`).out;
+// SRC normally stands on the tag of the installed version: a clean checkout is that tag, so its files are read without a git process.
+const showCache = new Map(), cleanTag = new Map();
+const isCleanCheckout = version => {
+	if (!cleanTag.has(version)) cleanTag.set(version, git("rev-parse", "HEAD").out.trim() === git("rev-parse", `v${version}^{commit}`).out.trim() && !git("status", "--porcelain").out.trim());
+	return cleanTag.get(version);
+};
+export function show(version, path) {
+	const key = `${version}:${path}`;
+	if (!showCache.has(key)) showCache.set(key, isCleanCheckout(version) && existsSync(`${SRC}/${path}`) ? read(`${SRC}/${path}`) : git("show", `v${version}:${path}`).out);
+	return showCache.get(key);
+}
 export const changed = (old, neu, paths) => git("diff", "--stat", `v${old}`, `v${neu}`, "--", ...paths).out.trim();
 
 // ---- OMP binaries: from the release, checked by its digest ----
@@ -195,6 +205,8 @@ export function wire(payload, row) {
 	const tools = toolsOf(payload), body = JSON.stringify(payload.messages ?? payload.input ?? payload.contents ?? "");
 	for (const name of contract.wire.tools) row(`запрос: тул ${name}`, name in tools);
 	for (const part of contract.wire.messages) row(`запрос: памятка «${part}»`, body.includes(part));
+	const sys = JSON.stringify(payload.system ?? "");
+	for (const part of contract.wire.systemNever ?? []) row(`запрос: system без «${part}»`, !sys.includes(part));
 	for (const [name, want] of Object.entries(contract.wire)) {
 		const text = tools[name]?.description;
 		if (Array.isArray(want)) continue;
@@ -225,7 +237,7 @@ function imports(repo, manifest, reference) {
 }
 const events = (repo, manifest) => [...new Set(manifest.files.filter(file => file.from.endsWith(".js")).flatMap(({ from }) => {
 	const text = read(`${repo}/${from}`);
-	return [...text.matchAll(/pi\.on\("(\w+)"/g), ...text.matchAll(/for \(const event of \[([^\]]+)\]\) pi\.on\(event/g)].flatMap(found => found[1].match(/\w+/g));
+	return [...text.matchAll(/pi\.on\("([\w.]+)"/g), ...text.matchAll(/for \(const event of \[([^\]]+)\]\) pi\.on\(event/g)].flatMap(found => found[1].match(/[\w.]+/g));
 }))];
 const leaves = (value, path = []) => (value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value).flatMap(([key, inner]) => leaves(inner, [...path, key])) : [[path, value]]);
 export const settingsOf = (bin, agent) => JSON.parse(run([bin, "config", "list", "--json"], { env: { PI_CODING_AGENT_DIR: agent } }).out);
@@ -272,7 +284,8 @@ export function check(version, repo) {
 		if (typeof names === "string") row(`импорт ${spec}`, false, names);
 		else for (const [name, kind] of Object.entries(names)) row(`импорт ${spec}: ${name}`, kind !== "undefined" && (!(name in kinds) || kind === kinds[name]), kind);
 	}
-	for (const name of events(repo, manifest)) row(`событие расширений ${name}`, show(version, "packages/coding-agent/src/extensibility/extensions/types.ts").includes(`"${name}"`));
+	const types = show(version, "packages/coding-agent/src/extensibility/extensions/types.ts");
+	for (const name of events(repo, manifest)) row(`событие расширений ${name}`, types.includes(`"${name}"`));
 
 	// guard reference and markers of our texts against the native texts
 	const nativeTools = toolsOf(plain.payload), texts = json(`${repo}/${contract.guard.texts}`);

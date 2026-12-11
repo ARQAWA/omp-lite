@@ -26,9 +26,10 @@
 	"wire": {
 		"tools": ["web_search"],
 		"messages": ["## Communication", "## Workflow"],
+		"systemNever": ["<critical>"],
 		"task": {
-			"once": ["Omit `agent` by default: a general worker equal to you.", "Do not spawn sub-agents unless"],
-			"never": ["Read-only research MUST", "most specific"]
+			"once": ["Omit `agent` by default: a general worker equal to you.", "Do not spawn sub-agents unless", "Every task MUST skip build/lint/tests/formatters mid-flight."],
+			"never": ["Read-only research MUST", "most specific", "Tasks NEVER run full builds"]
 		},
 		"eval": {
 			"once": ["Use JavaScript (Bun) by default", "help://eval/helpers"],
@@ -47,12 +48,18 @@
 		{ "use": "rqw-codex-adapter index.js TIP: совет после task", "path": "packages/coding-agent/src/prompts/tools/task-specialization-advisory.md", "has": "Tip: this call spawned" },
 		{ "use": "rqw-codex-adapter EDITS.task: строка про scout", "path": "packages/coding-agent/src/prompts/tools/task.md", "has": "scoutAvailable" },
 		{ "use": "rqw-codex-adapter: поля Codex", "path": "packages/ai/src/providers/openai-codex/request-transformer.ts", "has": "all_turns" },
+		{ "use": "rqw-codex-adapter agentsmd.js: пул сабагентов через Worker", "path": "packages/coding-agent/src/thread/subagent-worker.ts", "has": "new Worker\\(" },
+		{ "use": "rqw-codex-adapter: api и service_tier Codex", "path": "packages/ai/src/providers/openai-codex-responses.ts", "has": "body\\.service_tier[\\s\\S]*api: \"openai-codex-responses\"" },
+		{ "use": "rqw-system-core: блок <critical> в project-prompt.md", "path": "packages/coding-agent/src/prompts/system/project-prompt.md", "has": "<critical>\\n- Each response MUST advance the task;[\\s\\S]*</critical>" },
 		{ "use": "rqw-system-core: threads выключены", "path": "packages/ai/src/providers/anthropic-threads.ts", "has": "PI_ANTHROPIC_MESSAGE_THREADS" },
 		{ "use": "rqw-system-core: памятка без пометки per-call", "path": "packages/coding-agent/src/extensibility/extensions/runner.ts", "has": "#isRepeatedProjection" },
 		{ "use": "rqw-system-core: user-сообщения из TUI проецируются из richText", "path": "packages/coding-agent/src/session/messages.ts", "has": "richTextToLlmText\\(richText" },
 		{ "use": "rqw-runtime-config: обновление списка моделей", "path": "packages/coding-agent/src/config/model-registry.ts", "has": "subscribeMirror" },
 		{ "use": "rqw-runtime-config: модели провайдеров со входом", "path": "packages/coding-agent/src/config/model-registry.ts", "has": "getAvailableForProviders\\(providers" },
 		{ "use": "rqw-runtime-config: обновление списка после /login и /logout", "path": "packages/coding-agent/src/config/model-registry.ts", "has": "authStorage\\.credentials\\.onGeneration" },
+		{ "use": "rqw-runtime-config: mirrorState и onLayersChange", "path": "packages/coding-agent/src/config/settings.ts", "has": "mirrorState\\(\\): SettingsMirrorState[\\s\\S]*onLayersChange\\(listener" },
+		{ "use": "rqw-runtime-config: overrideModelRoles", "path": "packages/coding-agent/src/config/settings.ts", "has": "overrideModelRoles\\(roles:" },
+		{ "use": "rqw-runtime-config: task.perCallModelAllow", "path": "packages/coding-agent/src/task/settings.ts", "has": "id: \"task\\.perCallModelAllow\"" },
 		{ "use": "rqw-harness-interface model-picker.js: список без enabledModels", "path": "packages/coding-agent/src/extensibility/extensions/model-api.ts", "has": "getAvailable" },
 		{ "use": "rqw-harness-interface model-picker.js: фильтр enabledModels", "path": "packages/coding-agent/src/config/model-settings.ts", "has": "cfgEnabledModels" },
 		{ "use": "rqw-harness-interface model-picker.js: глобальные настройки", "path": "packages/coding-agent/src/config/settings.ts", "has": "export const settings" },
@@ -68,10 +75,12 @@
 		{ "use": "rqw-base-tools: проброс toolCall в toolContext расширения", "path": "packages/coding-agent/src/extensibility/extensions/runner.ts", "has": "toolCall: delegation\\.context\\.toolCall" },
 		{ "use": "rqw-base-tools: режим меток по модели и доступности edit", "path": "packages/coding-agent/src/utils/file-display-mode.ts", "has": "resolveFileDisplayMode" },
 		{ "use": "rqw-base-tools: режимы edit", "path": "packages/coding-agent/src/edit/settings.ts", "has": "hashline" },
+		{ "use": "rqw-base-tools: EditStore и EditSession.apply в natives", "path": "packages/natives/native/index.d.ts", "has": "apply\\(request: EditApplyRequest[\\s\\S]*export declare class EditStore" },
+		{ "use": "rqw-base-tools: коды errorKind частичного edit", "path": "crates/edit/src/error.rs", "has": "\"parse\"[\\s\\S]*\"stale_tag\"[\\s\\S]*\"unknown_tag\"[\\s\\S]*\"other_file_tag\"[\\s\\S]*\"missing_tag\"[\\s\\S]*\"unseen_lines\"[\\s\\S]*\"no_change\"" },
 		{ "use": "rqw-base-tools: условные строки services в bash", "path": "packages/coding-agent/src/prompts/tools/bash.md", "has": "Long-lived services:\n- Use `name` for a supervised server, `ready` to await startup\\. No command `timeout`; pty defaults true\\.\n- ready needs log regex or port \\(both if given\\); host defaults localhost, ready\\.timeout 30s\\.\n- `notify` \\(regex\\) sends each matching output line as a follow-up while the service runs\\.\n\\{% if canManageServices %\\}\n- `o2ctl services add <name> <pid\\|%job>` adopts a job you intentionally backgrounded\\. NEVER adopt another tool's self-managed daemon\\.\n- `o2ctl services list`, `status <name>`, `logs <name> \\[--lines N\\]`, `restart <name>`, `stop <name>`, `detach <name>` \\(unregisters an adopted service without stopping it\\)\\.\n\\{% endif %\\}" },
 		{ "use": "rqw-base-tools texts.wait: строка про вотчер в описании wait", "path": "packages/coding-agent/src/prompts/tools/wait.md", "has": "\n- Need a specific external PID to exit\\? Run `pidwait -p PID` once with a finite timeout\\. For remote state use its blocking watcher \\(e\\.g\\. `gh run watch`\\); only if none exists, use one bounded remote check in bash\\. NEVER ask the user to check back later\\.\n\\{% if endTurn %\\}\n- Nothing left but an expected result or reply\\? End your turn; its arrival wakes you\\. Need the result before you can answer\\? Use `wait`\\.\n" },
 		{ "use": "rqw-windows-pack: слои конфига на VDI", "path": "packages/coding-agent/src/config/config-overlays.ts", "has": "PI_CONFIG_FILES" },
-		{ "use": "rqw-windows-pack voice: расшифровка берёт глобальный fetch", "path": "packages/ai/src/transcription/openai-transcriptions.ts", "has": "options\\.fetch \\?\\? fetch[\\s\\S]*/audio/transcriptions" },
+		{ "use": "rqw-windows-pack voice: расшифровка берёт глобальный fetch", "path": "packages/ai/src/transcription/openai-transcriptions.ts", "has": "form\\.append\\(\"file\",[\\s\\S]*options\\.fetch \\?\\? fetch[\\s\\S]*/audio/transcriptions" },
 		{ "use": "rqw-windows-pack voice: api openai-transcriptions даёт модели вид stt", "path": "packages/catalog/src/types.ts", "has": "\"openai-transcriptions\": \"stt\"" }
 	],
 	"stamps": ["src", "INSTALL.md", "AGENTS.md", "README.md", "dev/tests", "dev/agents", ":!dev/agents/omp-upgrade/evals"],
