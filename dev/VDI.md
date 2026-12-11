@@ -95,7 +95,7 @@ Extension host сам запускает только две вещи: `curl.exe
 |что|PCLI `arqawa.pcli`|CCLI `arqawa.ccli`|ompcli `arqawa.ompcli`|
 |---|---|---|---|
 |исходники|`~/ai-project/my-pi/pcli-vscode`, ветка `origin/pcli`|`~/Documents/ChatGPT/my-codex-harness/codex-cli-vscode`|`src/modules/rqw-windows-pack/vscode`|
-|версия в Marketplace|0.0.10|0.0.1|0.0.30|
+|версия в Marketplace|0.0.10|0.0.1|0.0.31|
 |программа|`pi.exe` в VSIX|`codex.exe` ставит npm в каталог расширения|`omp.exe` в VSIX|
 |запуск программы|цепочка|цепочка|цепочка с 0.0.5|
 |прямой запуск из extension host|нет|VS Code как Node для npm|`curl.exe` из `System32`|

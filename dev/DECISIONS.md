@@ -3887,3 +3887,16 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** `bun test dev/tests` 131 pass, 0 fail, 192-203 ms; `bun dev/agents/omp-upgrade/scripts/verify.js` 222 из 222, 3.9 s. Поиск `dev/history|history/|REVIEW-LOG|BACKLOG|dev/config|config/README` вне `dev/DECISIONS.md` оставляет только три строки `dev/PROCESS.md` (правила 18, 33, 37).
 
 **Носители:** `INDEX.md`, `README.md`, `dev/README.md`, `dev/agents/omp-upgrade/{references/delivery.md,scripts/bump.js}`, `dev/DECISIONS.md`.
+
+## D-239 — выпуск ARQAWA OMPCLI 0.0.31
+
+**Решение:** `arqawa.ompcli` 0.0.31 опубликован для `win32-x64`. Пин `omp.exe` тот же, что в 0.0.30 (OMP 19.4.11). VSIX несёт харнес из `main` с D-229 по D-238 и новый `vscode/runtime.json` без пинов `llama` (D-234): `Update` на VDI с 0.0.30 отказывает на нём (`OMP CLI bootstrap changed. Update OMP CLI in Marketplace.`), поэтому код и пин доходят до VDI только этим выпуском. Из `vscode/index.js` и `messages.json` убраны `ensureModel` и три его сообщения, а `prepare` сверяет `omp.exe` по SHA-256 (D-234).
+
+**Основание:** поручение главного агента сессии: выпустить 0.0.31 из `main` по скиллу `release-ompcli-vsix`. Слова владельца в поручении не приведены. D-234 прямо оставил выпуск на 0.0.31: «Новый код и пин доходят до VDI только выпуском VSIX 0.0.31».
+
+**Проверка:** перед версией `bun dev/agents/omp-upgrade/scripts/probe.js` на OMP 19.4.11: 14 из 14 PASS, 103 с. Коммит версии `c6d4386e8248652d8a60fb0e91c59580666fa77b` доставлен fast-forward из ветки `release-0.0.31` (worktree), `git push` код выхода 0. В worktree до слияния: `bun test dev/tests` 131 pass, 0 fail; `verify.js` 222 из 222. Ревизия payload `c6d4386e8248652d8a60fb0e91c59580666fa77b` равна `HEAD` на момент сборки. VSIX: 159788119 байт (152,39 МиБ, 159,79 МБ), SHA-256 `7aa507b31f63966062ca03ffcaaba56e8ccf21bdab62454d482e77a4b4a6ea96`; Marketplace отдаёт то же значение в `Microsoft.VisualStudio.Services.VsixSha256`. Перед публикацией сверено: `package.json` в VSIX несёт 0.0.31; `index.js` (`011c25d2997d6c4a755891fdb9acbd263fbdbaf292614c893610f0ae2cc706ea`) и `runtime.json` (`a3aeaae27e569213062b5169feef76345c6b7d13ef3934220b19de8600bbcbbe`) в VSIX равны файлам репозитория; `omp.exe` равен пину (327466240 байт, SHA-256 `04b28ce6f7dc97d632b3bd88fff588d56250c4a6b37df0d926ce934ef809c016`), других `.exe` нет, `llama/` нет, в `extension/runtime/` один файл. `vsce publish` начат `2026-12-11T21:29:26Z`, закончен `21:30:07Z`, ответил `Published arqawa.ompcli (win32-x64) v0.0.31.` Опрос `curl` каждые 30 с: до `21:40:26Z` наверху стояла 0.0.30, первый ответ с 0.0.31 в `21:41:58Z`. Marketplace: `{"version":"0.0.31","targetPlatform":"win32-x64","flags":"validated","lastUpdated":"2026-12-11T21:41:40.457Z"}`. Валидация заняла 12 мин 14 с от начала публикации до `lastUpdated` (11 мин 33 с от конца `vsce publish`; первый ответ с 0.0.31 пришёл через 11 мин 51 с). Повторный запрос через 10 с (`21:42:08Z`) дал то же. На `main` перед записью: `bun test dev/tests` 131 pass, 0 fail; `bun dev/agents/omp-upgrade/scripts/verify.js --runtime` 226 из 226.
+
+**Границы:**
+1. Запуск на Windows VDI не проверен.
+
+**Носители:** `src/modules/rqw-windows-pack/vscode/`; `dist/ompcli-0.0.31-win32-x64.vsix` (после выпуска `dist/` удалён); Marketplace `arqawa.ompcli`; `dev/VDI.md` (версия в Marketplace).
