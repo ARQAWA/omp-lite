@@ -39,7 +39,7 @@ curl -fsS -X POST 'https://marketplace.visualstudio.com/_apis/public/gallery/ext
 `bump.js` и ворота «версия одна во всех местах» закрывают версию в `src`, `INSTALL.md`, `AGENTS.md`, `README.md`, `dev/tests`, `dev/agents`. Остаётся то, что вне репозитория, и старая механика:
 
 1. навыки и правила агента: `grep` по `<old>` и по именам удалённых в этом апдейте механик, пути `~/.omp/agent/managed-skills;~/.omp/agent/skills;~/.omp/agent/rules`.
-2. документы `dev/`: `grep` по `<old>` в `dev/*.md`, кроме `dev/DECISIONS.md` и `dev/history/`. Прошлые записи `DECISIONS.md`, `dev/history/` и факты `dev/VDI.md` это история: не правь.
+2. документы `dev/`: `grep` по `<old>` в `dev/*.md`, кроме `dev/DECISIONS.md`. Прошлые записи `DECISIONS.md` и факты `dev/VDI.md` это история: не правь.
 3. навык в `managed-skills` правит главный через `manage_skill`.
 4. этот скилл: харнес получил новую опору на OMP или потерял старую: поправь `contract.json`. Новая повторяемая ловушка: строка в раздел ошибок `SKILL.md`, без версий и дат.
 

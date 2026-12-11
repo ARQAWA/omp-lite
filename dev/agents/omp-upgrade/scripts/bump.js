@@ -1,5 +1,5 @@
 // The mechanical edits of every update: the version stamps, the omp.exe pin, the extension version (+1 patch).
-// bun bump.js <old> <new> [--repo <checkout>]. History (dev/DECISIONS.md, dev/history) is outside contract.stamps and stays.
+// bun bump.js <old> <new> [--repo <checkout>]. History (dev/DECISIONS.md) is outside contract.stamps and stays.
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { arg, contract, json, read, release, run } from "./lib.js";

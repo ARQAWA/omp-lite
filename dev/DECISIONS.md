@@ -3868,3 +3868,22 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** `bun test dev/tests` 131 pass, 0 fail, 185 ms; `bun dev/agents/omp-upgrade/scripts/verify.js` 222 из 222 (было 210), 3.9-4.2 s (было 4.2-4.7 s); `verify.js --runtime` 226 из 226 (было 214), 3.9 s (было 4.4-4.5 s). Новых строк 12: восемь опор, `system без «<critical>»`, две строки `task`, `session.compacting`. Все опоры проходят на `v19.4.11` реальным прогоном `verify.js`.
 
 **Носители:** `dev/agents/omp-upgrade/{contract.json,scripts/lib.js,scripts/verify.js}`, `dev/DECISIONS.md`.
+
+## D-238 — зона 4: мёртвый ноябрьский архив `dev/` удалён (`history/`, `REVIEW-LOG.md`, `BACKLOG.md`, `config/`), ссылки и счётчик модулей поправлены
+
+**Решение:**
+1. Удалены `dev/history/` (17 файлов, 2433 строки), `dev/REVIEW-LOG.md` (129 строк), `dev/BACKLOG.md` (5 строк) и `dev/config/README.md` с каталогом `dev/config/` (7 строк). Это ноябрьский архив: `history/` и `REVIEW-LOG.md` описывают модули, которых в `src/modules/` уже нет (имена до `rqw-`), `config/README.md` говорит «активных конфигураций нет». Вся история осталась в git.
+2. Оставлены `dev/PROCESS.md`, `dev/DECISIONS.md`, `dev/WORKFLOW-MANIFEST.md`, `dev/ENGINEERING.md`, `dev/VDI.md`, `dev/TOOLING-MANIFEST.md`.
+3. Ссылки и счётчики: `INDEX.md` и `dev/README.md`: убраны строки про `BACKLOG.md`, `history/`, `REVIEW-LOG.md`, `config/`. `README.md`: «7 модулей» заменено на «8 модулей» (в `src/modules/` восемь каталогов, `src/modules/README.md` перечисляет восемь). `dev/agents/omp-upgrade/references/delivery.md` (шаг 2): `dev/history/` убран из исключений `grep` и из «истории». `dev/agents/omp-upgrade/scripts/bump.js`, комментарий в строке 2: `dev/history` убран; код не менялся.
+
+**Основание:** задание зоны 4 (worktree `../omp-lite-worktrees/zone4-dev-clean`, ветка `zone4-dev-clean` от `main`, HEAD `6acadb4`).
+
+**Границы:**
+1. Не менялись `dev/PROCESS.md` (правила 18, 33, 37 всё ещё называют `BACKLOG` / `BACKLOG.md`), `dev/WORKFLOW-MANIFEST.md`, `dev/ENGINEERING.md`, `dev/VDI.md`, `dev/TOOLING-MANIFEST.md`, `dev/tests/`, `dev/acceptance/`, `src/`, `install.manifest.json`, `~/.omp/agent`.
+2. Прошлые записи `DECISIONS.md` по-прежнему называют `dev/history/...`, `REVIEW-LOG.md`: это история решений, не правятся.
+3. В `BACKLOG.md` была одна строка: проверка ARQAWA OMPCLI 0.0.22 на Windows VDI, за владельцем (D-174). Строка осталась в git и в D-174.
+4. `dist/` (в `.gitignore`, 4 ГБ) не тронут: его очистка отложена до финала.
+
+**Проверка:** `bun test dev/tests` 131 pass, 0 fail, 192-203 ms; `bun dev/agents/omp-upgrade/scripts/verify.js` 222 из 222, 3.9 s. Поиск `dev/history|history/|REVIEW-LOG|BACKLOG|dev/config|config/README` вне `dev/DECISIONS.md` оставляет только три строки `dev/PROCESS.md` (правила 18, 33, 37).
+
+**Носители:** `INDEX.md`, `README.md`, `dev/README.md`, `dev/agents/omp-upgrade/{references/delivery.md,scripts/bump.js}`, `dev/DECISIONS.md`.
