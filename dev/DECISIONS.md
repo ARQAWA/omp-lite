@@ -3782,3 +3782,26 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** `bun test dev/tests` 128 pass, 0 fail, 159 ms; `bun dev/agents/omp-upgrade/scripts/verify.js` 209 из 209, 4.2 s. Новые тесты на моках: `omp.exe` нужного размера с чужим хешем не запускает программу; первая команда окна удаляет `model/`; `sweep` удаляет `model/` из `storageDir`.
 
 **Носители:** `src/modules/rqw-windows-pack/{README.md,vscode/index.js,vscode/runtime.json,vscode/messages.json}`, `dev/scripts/rqw-windows-pack/build/index.js`, `dev/scripts/README.md`, `dev/VDI.md`, `dev/tests/harness/rqw-windows-pack/{helpers.js,runtime.test.js,update.test.js,tabs.test.js}`, `dev/tests/repository/rqw-windows-pack.test.js`.
+
+## D-235 — rqw-reviewer: два скилла вместо пяти, `highreview` слит в `blindreview`, приёмка за один чистый круг
+
+**Решение:**
+1. Удалены скиллы `highreview`, `rqw-contract` и `rqw-qa` (`src/modules/rqw-reviewer/skills/`). Их три записи убраны из `files` в `install.manifest.json`, три пути `skills/highreview/SKILL.md`, `skills/rqw-contract/SKILL.md`, `skills/rqw-qa/SKILL.md` добавлены в `remove`: установленные копии чистятся при установке.
+2. `blindreview/SKILL.md`: в `description` слиты триггеры обоих входов (`blind review`, `blindreview`, `spotty`, `high review`, `highreview`, `bossy`, `блайнд ревью`, `слепое ревью`, `хай ревью`, `высокое ревью`, `проверь работу вслепую`, `прими работу`, `проверь на забытое и лишнее`). Фраза «not for high review / bossy requests» убрана, исключение обычного code-quality, style и architecture review осталось. Длина `description` 413 знаков (предел 1024), начало `Use this skill when`. Тело скилла не менялось.
+3. `rqw-gate/SKILL.md` (80 строк, было 82): в `description` убраны `highreview` и `rqw-contract`; убраны мёртвые места про договор (`contract work: its base`, строка `Frozen-contract work`, `(including a contract under review)`, «The work is a contract: give the owner every note»). Принято теперь после одного чистого круга: «One clean round: accepted», пункт про сброс счёта убран, в `Gotchas` повтор `settled` «triggers another wasted round». Остальное (`lost.md`, `extra.md`, `sonnet-5-5:high` с запасной `gpt-6.1-terra:high`, форма сдачи, `Findings`, `settled`) не менялось.
+4. `rqw-skill-design/SKILL.md`: в карте ленивой загрузки поправлены три конца диапазонов до числа строк файлов `references/`: `specification.md:207-270` (было 271), `evaluating-skills.md:125-296` (было 297), `using-scripts.md:123-300` (было 301). Файлы `references/*.md` не тронуты.
+5. README `rqw-reviewer` и `src/modules/README.md` приведены к двум скиллам, четырём записям манифеста и одному чистому кругу.
+6. Тесты: `rqw-reviewer.test.js` проверяет список скиллов `["blindreview", "rqw-gate"]` и отсутствие каталогов `highreview`, `rqw-contract`, `rqw-qa`, триггеры `highreview`, `high review`, `bossy`, `хай ревью`, `высокое ревью` в `description` `blindreview` (до 1024 знаков), `One clean round` и отсутствие `Two clean rounds` в `rqw-gate`. `dev/tests/install/manifest.test.js`: три снятых скилла не в `files` и в `remove`. `evals.json`: три сценария под слитый вход (`trigger-high-review-one-clean-round`, `trigger-near-miss-code-review`, `gate-model-fallback`); сценарий `lost-missing-settled-and-extra-repo-rules` убран: он про `lost.md` и `extra.md`, которые не менялись.
+
+**Основание:** задание зоны 1 (worktree `../omp-lite-worktrees/zone1-reviewer`, ветка `zone1-reviewer` от `main`, HEAD `027e5c1`).
+
+**Заменяет:** правило двух чистых кругов подряд (D-064; в `rqw-gate` с D-197); скиллы `rqw-contract` и `rqw-qa` и отдельный вход `highreview` (D-197, п. 3; D-204).
+
+**Границы:**
+1. `~/.omp/agent` не менялся. Установленные `skills/highreview`, `skills/rqw-contract`, `skills/rqw-qa` исчезнут только при следующей установке по манифесту.
+2. Эвалы `evals.json` (шаг 3 `rqw-skill-design`) в этой работе не запускались. Слепое ревью работы не проводилось.
+3. `dist/` (в `.gitignore`) хранит прежнюю сборку с тремя снятыми скиллами и не пересобирался.
+
+**Проверка:** `bun test dev/tests/harness/rqw-reviewer dev/tests/harness/rqw-skills dev/tests/install` 22 pass, 0 fail, 47 ms; `bun test dev/tests` 130 pass, 0 fail, 213 ms; `bun dev/agents/omp-upgrade/scripts/verify.js` 209 из 209, 4.9 s.
+
+**Носители:** `src/modules/rqw-reviewer/{README.md,skills/blindreview/SKILL.md,skills/rqw-gate/SKILL.md}`, `src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md`, `src/modules/README.md`, `install.manifest.json`, `dev/tests/harness/rqw-reviewer/{rqw-reviewer.test.js,evals.json}`, `dev/tests/install/manifest.test.js`.

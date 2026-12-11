@@ -31,13 +31,13 @@ skill://rqw-skill-design/
 | `skill://rqw-skill-design/references/best-practices.md:90-158` | Calibrating control | Choosing strict commands vs guidelines, defaults, procedures over declarations |
 | `skill://rqw-skill-design/references/best-practices.md:159-267` | Patterns for effective instructions | Writing `Gotchas`, `assets/` templates, checklists, validation loops, plan-validate-execute |
 | `skill://rqw-skill-design/references/specification.md:5-206` | Directory structure and `SKILL.md` format | Checking frontmatter fields (`compatibility`, `license`, `metadata`, `allowed-tools`) or strict naming rules |
-| `skill://rqw-skill-design/references/specification.md:207-271` | Optional dirs, progressive disclosure, validation | Adding `scripts/`, `references/`, `assets/` or checking validation rules |
+| `skill://rqw-skill-design/references/specification.md:207-270` | Optional dirs, progressive disclosure, validation | Adding `scripts/`, `references/`, `assets/` or checking validation rules |
 | `skill://rqw-skill-design/references/evaluating-skills.md:7-124` | Designing test cases and running evals | Structuring `evals/evals.json` or multi-case eval runs |
-| `skill://rqw-skill-design/references/evaluating-skills.md:125-297` | Assertions, grading, iterating | Writing grading rubrics or analyzing failure patterns across trials |
+| `skill://rqw-skill-design/references/evaluating-skills.md:125-296` | Assertions, grading, iterating | Writing grading rubrics or analyzing failure patterns across trials |
 | `skill://rqw-skill-design/references/optimizing-descriptions.md:9-72` | Triggering, writing descriptions, trigger queries | Tuning `description` or writing should-trigger / near-miss queries |
 | `skill://rqw-skill-design/references/optimizing-descriptions.md:73-189` | Testing triggers, splits, optimization loop | Running quantitative trigger-rate optimization |
 | `skill://rqw-skill-design/references/using-scripts.md:7-122` | One-off commands and referencing scripts | Calling CLI tools or wiring `scripts/` from `SKILL.md` |
-| `skill://rqw-skill-design/references/using-scripts.md:123-301` | Self-contained scripts and agentic CLI design | Writing new bundled scripts in `scripts/` |
+| `skill://rqw-skill-design/references/using-scripts.md:123-300` | Self-contained scripts and agentic CLI design | Writing new bundled scripts in `scripts/` |
 
 ## 1. Mode and Evidence Gather (1 Parallel Turn)
 

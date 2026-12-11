@@ -103,10 +103,6 @@
 			"to": "skills/blindreview/SKILL.md"
 		},
 		{
-			"from": "src/modules/rqw-reviewer/skills/highreview/SKILL.md",
-			"to": "skills/highreview/SKILL.md"
-		},
-		{
 			"from": "src/modules/rqw-reviewer/skills/rqw-gate/SKILL.md",
 			"to": "skills/rqw-gate/SKILL.md"
 		},
@@ -117,14 +113,6 @@
 		{
 			"from": "src/modules/rqw-reviewer/skills/rqw-gate/extra.md",
 			"to": "skills/rqw-gate/extra.md"
-		},
-		{
-			"from": "src/modules/rqw-reviewer/skills/rqw-contract/SKILL.md",
-			"to": "skills/rqw-contract/SKILL.md"
-		},
-		{
-			"from": "src/modules/rqw-reviewer/skills/rqw-qa/SKILL.md",
-			"to": "skills/rqw-qa/SKILL.md"
 		},
 		{
 			"from": "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md",
@@ -297,7 +285,10 @@
 		"skills/rqw-skills/references/specification.md",
 		"skills/rqw-skills/references/evaluating-skills.md",
 		"skills/rqw-skills/references/optimizing-descriptions.md",
-		"skills/rqw-skills/references/using-scripts.md"
+		"skills/rqw-skills/references/using-scripts.md",
+		"skills/highreview/SKILL.md",
+		"skills/rqw-contract/SKILL.md",
+		"skills/rqw-qa/SKILL.md"
 	],
 	"config": [
 		{
