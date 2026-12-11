@@ -103,25 +103,6 @@ function transport({ proxy, insecure, request = fetch, run = curl }) {
 	};
 }
 
-// The model is data: the one thing that is downloaded. It is checked by size and SHA-256 on every tab.
-// Nothing reads it yet: the tab opens without it and only names the reason.
-async function ensureModel(file, asset, web, write) {
-	const good = async target => (await stat(target))?.size === asset.size && (await sha256File(target)) === asset.sha256;
-	if (await good(file)) return;
-	write(text("preparing", { name: asset.file, size: Math.round(asset.size / 1048576) }));
-	const temp = file + "." + randomUUID() + ".tmp";
-	try {
-		await fsp.mkdir(path.dirname(file), { recursive: true });
-		await web.download(asset.url, temp);
-		if (!(await good(temp))) throw fail("checksum", { file: asset.file });
-		await fsp.rename(temp, file);
-	} catch (error) {
-		throw fail("asset", { name: asset.file, reason: error.message });
-	} finally {
-		await drop(temp);
-	}
-}
-
 function isAlive(pid) {
 	try {
 		process.kill(pid, 0);
@@ -131,16 +112,15 @@ function isAlive(pid) {
 	}
 }
 
-// The extension storage keeps a short list of its own; everything else is deleted. A file that
-// Windows still holds is left for the next window.
-async function sweep(storageDir, version, modelFile, alive = isAlive) {
+// The extension storage keeps a short list of its own; everything else is deleted, the `model/` folder
+// of older versions included. A file that Windows still holds is left for the next window.
+async function sweep(storageDir, version, alive = isAlive) {
 	const live = name => alive(Number(/\d+/.exec(name)[0]));
-	const keep = name => ["model", "payload", "memory.yml", "stt.json", STT_KEY_FILE].includes(name) || (/^shell-\d+\.sh$/.test(name) && live(name));
+	const keep = name => ["payload", "memory.yml", "stt.json", STT_KEY_FILE].includes(name) || (/^shell-\d+\.sh$/.test(name) && live(name));
 	const clean = async (dir, own) => {
 		for (const name of await list(dir)) if (!own(name)) await drop(path.join(dir, name)).catch(() => {});
 	};
 	await clean(storageDir, keep);
-	await clean(path.join(storageDir, "model"), name => name === modelFile);
 	await clean(path.join(storageDir, "payload"), name => name === version);
 }
 
@@ -433,7 +413,6 @@ function createCli(host) {
 	const assets = (host.pins ?? pins).assets;
 	const runtimeDir = path.join(extensionPath, "runtime");
 	const omp = path.join(runtimeDir, assets.omp.file);
-	const model = path.join(storageDir, "model", assets.model.file);
 	const terminals = new Set();
 	const processes = new Set();
 	const counts = { chat: 0, shell: 0 };
@@ -446,7 +425,7 @@ function createCli(host) {
 
 	// One window installs and updates in turn; the cleanup runs once, before the first of them.
 	function queued(action) {
-		const next = queue.then(() => (swept ??= sweep(storageDir, host.version, assets.model.file))).then(action);
+		const next = queue.then(() => (swept ??= sweep(storageDir, host.version))).then(action);
 		queue = next.catch(() => {});
 		return next;
 	}
@@ -469,18 +448,15 @@ function createCli(host) {
 		};
 	}
 
-	async function prepare(env, write) {
+	async function prepare(env) {
+		// The bundled program is whole: openTab has only seen its size, the hash is the proof.
+		if ((await stat(omp))?.size !== assets.omp.size || (await sha256File(omp)) !== assets.omp.sha256) throw fail("bundle", { file: assets.omp.file });
 		// An interrupted install is undone first: its journal may hold the pointer.
 		await rollback(env.agentDir);
 		const payload = await selectPayload(host);
 		const { layers } = await installHarness({ sourceDir: payload.dir, agentDir: env.agentDir, log }).catch(error => {
 			trace(error);
 			throw fail("installFailed", { reason: error.message });
-		});
-		await ensureModel(model, assets.model, env.web, write).catch(error => {
-			trace(error);
-			write(error.message);
-			void vscode.window.showWarningMessage(error.message);
 		});
 		// Memory is off on the VDI: the layer of the extension goes last, and the last file wins.
 		const overlay = path.join(storageDir, "memory.yml");
@@ -497,7 +473,7 @@ function createCli(host) {
 		let proc = null;
 		let closed = false;
 		async function start(size) {
-			const prepared = await queued(() => prepare(env, line => emitter.fire(line + "\r\n")));
+			const prepared = await queued(() => prepare(env));
 			// A tab closed while it was loading leaves nothing behind.
 			if (closed) return;
 			const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? host.homedir;

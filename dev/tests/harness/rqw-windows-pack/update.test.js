@@ -43,7 +43,7 @@ function github(options) {
 	state.request = async (url, init) => {
 		calls.push([url, init?.headers]);
 		if (url === "https://api.github.com/repos/ARQAWA/omp-lite/commits/main") return Response.json({ sha });
-		return new Response(url === "https://codeload.github.com/ARQAWA/omp-lite/tar.gz/" + sha ? state.body() : "model-bytes");
+		return new Response(state.body());
 	};
 	return state;
 }
@@ -62,7 +62,7 @@ test("Update installs the head of main, points to it and drops other revisions",
 	expect(JSON.parse(readFileSync(join(base(w), "current.json"), "utf8"))).toBe(sha);
 	// Only the files the manifest names are unpacked; the archive itself is gone.
 	expect(readdirSync(join(base(w), sha), { recursive: true }).filter(name => name.includes(".")).sort()).toEqual(["install.manifest.json", "src/a.js", "src/config.yml"]);
-	expect(readdirSync(w.storage).sort()).toEqual(["model", "payload"]);
+	expect(readdirSync(w.storage)).toEqual(["payload"]);
 	// The same revision again: nothing is downloaded, a lost harness file comes back.
 	rmSync(join(w.agent, "extensions/a.js"));
 	await w.run("ompcli.update");
@@ -103,7 +103,7 @@ test("a broken download, archive or install leaves nothing behind and does not b
 		hub.body = body;
 		await w.run("ompcli.update");
 		expect(w.state.messages.at(-1)).toStartWith(failed + reason);
-		expect(readdirSync(w.storage).filter(name => name !== "payload")).toEqual(["model"]);
+		expect(readdirSync(w.storage).filter(name => name !== "payload")).toEqual([]);
 		expect([existsSync(join(base(w), "current.json")), existsSync(join(base(w), sha)), existsSync(join(w.root, "outside.js"))]).toEqual([false, false, false]);
 	}
 	hub.body = () => archive();

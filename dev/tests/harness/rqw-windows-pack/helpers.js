@@ -24,9 +24,8 @@ export function payload(dir, manifest, files) {
 export function world({ settings = {}, env = {}, platform = "win32", request, folder, files = {} } = {}) {
 	const root = temp();
 	const [ext, storage, home] = ["ext", "storage", "home"].map(name => join(root, name));
-	const model = "model-bytes";
-	write(join(ext, "runtime/omp.exe"), "omp");
-	write(join(storage, "model/model.gguf"), model);
+	const omp = "omp";
+	write(join(ext, "runtime/omp.exe"), omp);
 	write(join(ext, "payload/.revision"), "a".repeat(40) + "\n");
 	payload(join(ext, "payload"), { files: [{ from: "src/stt.windows.json", to: "extensions/pi-voice-stt/stt.windows.json" }], config: [{ from: "src/config.yml" }] }, {
 		"src/stt.windows.json": JSON.stringify({ provider: { type: "soniox" } }),
@@ -51,7 +50,7 @@ export function world({ settings = {}, env = {}, platform = "win32", request, fo
 		withProgress: (options, action) => action(),
 		createOutputChannel: () => ({ appendLine: line => state.log.push(line), dispose() {} }),
 	};
-	for (const name of ["showErrorMessage", "showInformationMessage", "showWarningMessage"]) window[name] = message => state.messages.push(message);
+	for (const name of ["showErrorMessage", "showInformationMessage"]) window[name] = message => state.messages.push(message);
 	const vscode = {
 		window,
 		workspace: { workspaceFolders: folder && [{ uri: { fsPath: folder } }], getConfiguration: () => ({ get: name => settings[name] }) },
@@ -81,7 +80,7 @@ export function world({ settings = {}, env = {}, platform = "win32", request, fo
 		vscode, platform, request, env, arch: "x64", version: "1.0.0", extensionPath: ext, storageDir: storage, homedir: home,
 		gitBash: write(join(root, "bash.exe"), ""),
 		loadPty: () => pty,
-		pins: { assets: { omp: { file: "omp.exe", size: 3 }, model: { file: "model.gguf", size: model.length, sha256: sha(model), url: "https://model" } } },
+		pins: { assets: { omp: { file: "omp.exe", size: omp.length, sha256: sha(omp) } } },
 	};
 	createCli(host).activate();
 	const tab = async (command = "ompcli.newTab") => {

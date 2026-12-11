@@ -38,8 +38,9 @@ test("a pinned file is downloaded once and only with the pinned size and hash", 
 	expect(readdirSync(dirname(file))).toEqual(["omp.exe"]);
 });
 
-test("the pins name every bundled program of OMP 19.4.11", () => {
+test("the pins name the one bundled program: omp.exe of OMP 19.4.11", () => {
 	const pin = pins();
-	expect([pin.version, pin.assets.omp.file, pin.assets.model.file]).toEqual(["19.4.11", "omp.exe", "embeddinggemma-2-Q8_0.gguf"]);
-	for (const name of ["llama-server.exe", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"]) expect({ ...pin.llama.files, ...pin.vc.files }[name]).toMatch(/^[a-f0-9]{64}$/);
+	expect([pin.version, Object.keys(pin), Object.keys(pin.assets), pin.assets.omp.file]).toEqual(["19.4.11", ["version", "assets"], ["omp"], "omp.exe"]);
+	expect(pin.assets.omp.sha256).toMatch(/^[a-f0-9]{64}$/);
+	expect(pin.assets.omp.size).toBeGreaterThan(0);
 });

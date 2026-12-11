@@ -3759,3 +3759,26 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** `bun test dev/tests/harness/rqw-system-core` 8 pass, 0 fail, 126 ms; `bun test dev/tests` 127 pass, 0 fail, 224 ms; `bun dev/agents/omp-upgrade/scripts/verify.js` 209 из 209, 5.9 s. Тест на моках: `richText` получает памятку, `content` получает текстовый блок, сообщение без `richText` поля не получает, сабагент не получает, повтор даёт байтово одинаковый JSON. Якорь в `contract.json` (`source`) проходит на `v19.4.11`. В `has` скобка экранирована (`richTextToLlmText\(richText`): `dev/agents/omp-upgrade/scripts/lib.js` читает `has` как регулярное выражение.
 
 **Носители:** `src/modules/rqw-system-core/{index.js,README.md}`, `dev/tests/harness/rqw-system-core/rqw-system-core.test.js`, `dev/agents/omp-upgrade/contract.json`.
+
+## D-234 — RQW Windows Pack: мёртвые `llama`, `vc`, `assets.model` и `cabextract` убраны, `omp.exe` сверяется по SHA-256
+
+**Решение:**
+1. `vscode/runtime.json` хранит только `version` и `assets.omp`. Убраны `assets.model`, `llama` (архив и 30 файлов с хешами) и `vc` (VC Redist и три DLL).
+2. `vscode/index.js`: убраны `ensureModel`, константа `model` и загрузка модели в `prepare()`. Из `messages.json` убраны ключи `preparing`, `checksum` и `asset`. `prepare()` до установки харнеса сверяет `omp.exe` с пином по размеру и `sha256File`; расхождение даёт `bundle` (`OMP CLI is damaged: omp.exe. Reinstall the extension.`), программа не запускается. Быстрая проверка размера в `openTab()` осталась. `sweep(storageDir, version, alive)` потеряла параметр `modelFile`, `model` убран из белого списка: каталог `globalStorage/model/` прежних версий удаляется первой командой окна вместе с прочим лишним.
+3. `dev/scripts/rqw-windows-pack/build`: `programs` берёт и копирует только `omp.exe` (`fetchPinned` проверяет размер и SHA-256). `llama.zip`, `vc_redist.x64.exe`, `tar`, `cabextract` из сборки убраны, `cabextract` для сборки больше не нужен.
+4. Тесты на моках, README модуля, `dev/scripts/README.md` и `dev/VDI.md` приведены к этому.
+
+**Основание:** ТЗ задачи `vsix-clean`: worktree `../omp-lite-worktrees/vsix-clean` от `main` (HEAD `f7c2d5b`).
+
+**Причина:** сервер llama.cpp, CRT и модель эмбеддингов оставались в поставке без дела (D-117, п. 4; D-120, границы): память на VDI выключена слоем `memory.backend: off`, сервер расширение не запускает, модель никто не читает. Модель весит 309855456 байт и скачивалась в `globalStorage`. Хеш самого `omp.exe` при этом не сверялся, только размер, хотя хешем проверялась ненужная модель.
+
+**Уточняет:** D-117 (п. 4: сервер и модель эмбеддингов остаются в поставке без дела: теперь их нет) и D-120 (границы: модель эмбеддингов в `rqw-windows-pack` не тронута: теперь убрана).
+
+**Границы:**
+1. `runtime.json` изменён, поэтому `Update` на VDI с 0.0.30 откажет: `OMP CLI bootstrap changed. Update OMP CLI in Marketplace.` (`unpack`, ветка `runtime.json`). Новый код и пин доходят до VDI только выпуском VSIX 0.0.31. Версия в `vscode/package.json` остаётся 0.0.30, выпуск не делался.
+2. SHA-256 `omp.exe` (327466240 байт) считается при каждой вкладке, как считалась модель. Время на VDI не замерялось.
+3. Windows VDI не проверено.
+
+**Проверка:** `bun test dev/tests` 128 pass, 0 fail, 159 ms; `bun dev/agents/omp-upgrade/scripts/verify.js` 209 из 209, 4.2 s. Новые тесты на моках: `omp.exe` нужного размера с чужим хешем не запускает программу; первая команда окна удаляет `model/`; `sweep` удаляет `model/` из `storageDir`.
+
+**Носители:** `src/modules/rqw-windows-pack/{README.md,vscode/index.js,vscode/runtime.json,vscode/messages.json}`, `dev/scripts/rqw-windows-pack/build/index.js`, `dev/scripts/README.md`, `dev/VDI.md`, `dev/tests/harness/rqw-windows-pack/{helpers.js,runtime.test.js,update.test.js,tabs.test.js}`, `dev/tests/repository/rqw-windows-pack.test.js`.

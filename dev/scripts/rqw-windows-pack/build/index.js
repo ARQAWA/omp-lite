@@ -1,11 +1,9 @@
 "use strict";
 
 // Builds the extension folder `dist/ompcli` of RQW Windows Pack for packaging: the manifest files,
-// the bundled programs and the harness copy. Run with Bun: bun dev/scripts/rqw-windows-pack/build/index.js
-// The VC runtime is taken out of its installer by `cabextract`; the installer never runs.
+// the bundled program and the harness copy. Run with Bun: bun dev/scripts/rqw-windows-pack/build/index.js
 
 const { spawnSync } = require("node:child_process");
-const { createHash } = require("node:crypto");
 const fsp = require("node:fs/promises");
 const path = require("node:path");
 const { fetchPinned, pins, root } = require("../runtime/index.js");
@@ -29,31 +27,13 @@ async function stage(source, dist, manifest, revision) {
 	await fsp.writeFile(path.join(dist, "payload/.revision"), revision + "\n");
 }
 
-// Programs run from the extension folder, so they ship inside the VSIX. Every file is checked by SHA-256.
+// The program runs from the extension folder, so it ships inside the VSIX. It is checked by size and SHA-256.
 async function programs(dist) {
-	const pin = pins();
-	const cache = path.join(root, "dist/.cache");
-	const temporary = path.join(cache, "extract");
-	const out = path.join(dist, "runtime");
-	await fsp.rm(temporary, { recursive: true, force: true });
-	await fsp.mkdir(path.join(temporary, "vc"), { recursive: true });
-	await fsp.mkdir(path.join(out, "llama"), { recursive: true });
-	const cached = async (name, asset) => (await fetchPinned(path.join(cache, name), asset), path.join(cache, name));
-	const place = async (from, to, sha256) => {
-		const data = await fsp.readFile(from);
-		if (createHash("sha256").update(data).digest("hex") !== sha256) throw new Error("Checksum mismatch: " + path.basename(to));
-		await fsp.writeFile(to, data);
-	};
-	await fsp.copyFile(await cached("omp.exe", pin.assets.omp), path.join(out, pin.assets.omp.file));
-	run("tar", ["-xf", await cached("llama.zip", pin.llama), "-C", temporary, ...Object.keys(pin.llama.files)]);
-	for (const [name, sha256] of Object.entries(pin.llama.files)) await place(path.join(temporary, name), path.join(out, "llama", name), sha256);
-	// The redistributable is a WiX bundle: its attached container holds the cabinet with the x64 runtime.
-	run("cabextract", ["-q", "-d", path.join(temporary, "vc"), await cached("vc_redist.x64.exe", pin.vc)]);
-	const cabinet = (await fsp.readdir(path.join(temporary, "vc"))).map(name => path.join(temporary, "vc", name)).find(file => spawnSync("cabextract", ["-l", file], { encoding: "utf8" }).stdout.includes("msvcp140.dll_amd64"));
-	if (!cabinet) throw new Error("No x64 runtime cabinet in the VC redistributable");
-	run("cabextract", ["-q", "-d", path.join(temporary, "crt"), cabinet]);
-	for (const [name, sha256] of Object.entries(pin.vc.files)) await place(path.join(temporary, "crt", name + "_amd64"), path.join(out, "llama", name), sha256);
-	await fsp.rm(temporary, { recursive: true, force: true });
+	const asset = pins().assets.omp;
+	const cached = path.join(root, "dist/.cache", asset.file);
+	await fetchPinned(cached, asset);
+	await fsp.mkdir(path.join(dist, "runtime"), { recursive: true });
+	await fsp.copyFile(cached, path.join(dist, "runtime", asset.file));
 }
 
 async function main() {

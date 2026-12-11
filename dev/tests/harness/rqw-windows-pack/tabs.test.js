@@ -9,7 +9,7 @@ test("the OMP tab runs omp.exe through PowerShell and Git Bash with the managed 
 	const w = world({ settings: { proxy: " http://user:secret@proxy:8080 ", proxyStrictSSL: false }, env: { Path: "C:\\Windows", PI_CONFIG_FILES: "C:\\mine.yml", https_proxy: "http://old" } });
 	const terminal = await w.tab();
 	expect(terminal.name).toBe("OMP 1");
-	// One program is started: the server that lies in the extension is not.
+	// One program is started.
 	const [proc] = w.state.spawned;
 	expect([w.state.spawned.length, proc.file, proc.args.slice(0, 3)]).toEqual([1, "powershell.exe", ["-NoLogo", "-NoProfile", "-Command"]]);
 	const command = proc.args[3];
