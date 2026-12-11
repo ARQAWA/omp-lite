@@ -49,6 +49,7 @@
 		{ "use": "rqw-codex-adapter: поля Codex", "path": "packages/ai/src/providers/openai-codex/request-transformer.ts", "has": "all_turns" },
 		{ "use": "rqw-system-core: threads выключены", "path": "packages/ai/src/providers/anthropic-threads.ts", "has": "PI_ANTHROPIC_MESSAGE_THREADS" },
 		{ "use": "rqw-system-core: памятка без пометки per-call", "path": "packages/coding-agent/src/extensibility/extensions/runner.ts", "has": "#isRepeatedProjection" },
+		{ "use": "rqw-system-core: user-сообщения из TUI проецируются из richText", "path": "packages/coding-agent/src/session/messages.ts", "has": "richTextToLlmText\\(richText" },
 		{ "use": "rqw-runtime-config: обновление списка моделей", "path": "packages/coding-agent/src/config/model-registry.ts", "has": "subscribeMirror" },
 		{ "use": "rqw-runtime-config: модели провайдеров со входом", "path": "packages/coding-agent/src/config/model-registry.ts", "has": "getAvailableForProviders\\(providers" },
 		{ "use": "rqw-runtime-config: обновление списка после /login и /logout", "path": "packages/coding-agent/src/config/model-registry.ts", "has": "authStorage\\.credentials\\.onGeneration" },

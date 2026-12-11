@@ -36,7 +36,11 @@ export default function rqwSystemCore(pi) {
 	pi.on("before_provider_request", event => withoutCritical(event.payload));
 	pi.on("context", (event, ctx) => {
 		if (ctx.agent.kind !== "main") return;
-		const patch = message => ({ ...message, content: withReminder(message.content) });
+		const patch = message => ({
+			...message,
+			content: withReminder(message.content),
+			...(Array.isArray(message.richText) ? { richText: [...message.richText, `\n\n${REMINDER}`] } : {}),
+		});
 		return { messages: event.messages.map(message => (message.role === "user" ? patch(message) : message)) };
 	});
 }

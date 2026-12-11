@@ -47,6 +47,18 @@ test("main: the reminder ends every user message, other messages stay", () => {
 	expect(messages[2].content).toEqual([image, { type: "text", text: REMINDER }]);
 });
 
+test("richText: the reminder also goes to the TUI projection, sub and plain stay", () => {
+	const image = { type: "image", data: "x" };
+	const user = { role: "user", content: [{ type: "text", text: "hi" }, image], richText: ["hi"] };
+	const { messages } = run([user], "main");
+	expect(messages[0].richText).toEqual(["hi", `\n\n${REMINDER}`]);
+	expect(messages[0].content).toEqual([{ type: "text", text: "hi" }, image, { type: "text", text: REMINDER }]);
+	expect("richText" in run([{ role: "user", content: "hi" }], "main").messages[0]).toBe(false);
+	expect(run([user], "sub")).toBeUndefined();
+	const once = JSON.stringify(run([user], "main").messages[0]);
+	expect(JSON.stringify(run([user], "main").messages[0])).toBe(once);
+});
+
 test("subagents get nothing", () => {
 	expect(run([{ role: "user", content: "hi" }], "sub")).toBeUndefined();
 });

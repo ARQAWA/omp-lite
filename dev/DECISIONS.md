@@ -3743,3 +3743,19 @@ Blind и high больше не различаются ни моделью, ни
 **Заменяет:** D-230 в части «`getAll` вместо `getAvailableForProviders`»; его цель (вход без перезапуска) сохранена.
 
 **Носители:** `src/modules/rqw-runtime-config/{index.js,README.md}`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `dev/agents/omp-upgrade/contract.json`.
+
+## D-233 — памятка дописывается в richText сообщения TUI
+
+**Решение:** `rqw-system-core` на событии `context` дописывает `\n\n${REMINDER}` и в `richText` пользовательского сообщения, если у него массив `richText` (`Array.isArray(message.richText)`). Блок ставится в конец массива. `content` дописывается как раньше. Сабагенты памятку не получают. Сообщение без `richText` поля не получает.
+
+**Основание:** ТЗ шага 1 задачи `system-core-richtext`: worktree `../omp-lite-worktrees/system-core-richtext` от `main` (HEAD `39e7449`). Дефект найден при сверке механики OMP 19.4.11 по исходникам `~/ai-project/omp-src`.
+
+**Причина:** в OMP 19.4.11 сообщения TUI имеют `richText`. `convertOne` (`packages/coding-agent/src/session/messages.ts`, строка 1205), ветка `case "user"` (строка 1337), при наличии `richText` пересобирает текст через `richTextToLlmText` (`packages/coding-agent/src/atoms/format.ts`, строка 243; вызов в `messages.ts`, строка 1343) и подменяет им `content`. Текстовые блоки `content` отбрасываются, поэтому памятка, дописанная только в `content`, до модели не доходила. `flattenRichText` (`packages/wire/src/rich-text.ts`, строки 68–83) склеивает строковые части без разделителя, поэтому добавляемая часть начинается с `\n\n`.
+
+**Механика OMP 19.4.11:** `#isRepeatedProjection` (`packages/coding-agent/src/extensibility/extensions/runner.ts`, строка 3035) хеширует `JSON.stringify(message)` целиком, включая `richText`. Если проекция повторилась с теми же байтами, сообщение не помечается per-call (строки 3017–3018). Поэтому дописка детерминирована: тест проверяет, что два вызова дают байтово одинаковый `JSON.stringify`.
+
+**Уточняет:** D-111: памятка дописывается и в `richText` сообщения TUI, а не только в `content`. Остальное в D-111 в силе.
+
+**Проверка:** `bun test dev/tests/harness/rqw-system-core` 8 pass, 0 fail, 126 ms; `bun test dev/tests` 127 pass, 0 fail, 224 ms; `bun dev/agents/omp-upgrade/scripts/verify.js` 209 из 209, 5.9 s. Тест на моках: `richText` получает памятку, `content` получает текстовый блок, сообщение без `richText` поля не получает, сабагент не получает, повтор даёт байтово одинаковый JSON. Якорь в `contract.json` (`source`) проходит на `v19.4.11`. В `has` скобка экранирована (`richTextToLlmText\(richText`): `dev/agents/omp-upgrade/scripts/lib.js` читает `has` как регулярное выражение.
+
+**Носители:** `src/modules/rqw-system-core/{index.js,README.md}`, `dev/tests/harness/rqw-system-core/rqw-system-core.test.js`, `dev/agents/omp-upgrade/contract.json`.
