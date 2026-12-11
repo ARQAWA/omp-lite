@@ -3729,3 +3729,17 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** `bun test dev/tests`, `bun dev/agents/omp-upgrade/scripts/verify.js` и `verify.js --runtime` после установки в `~/.omp/agent`.
 
 **Носители:** `src/modules/rqw-codex-adapter/{rqw-codex-adapter.yml,agents/sonic.md,README.md}`, `dev/tests/harness/rqw-codex-adapter/rqw-codex-adapter.test.js`.
+
+## D-232 — список моделей обновляется на `/login` и `/logout` без `getAll`
+
+**Решение:** `rqw-runtime-config` снова собирает `enabledModels`, `perCall` и пороги из `registry.getAvailableForProviders(providers)`: только модели провайдеров со входом. Чтобы `/login` и `/logout` не требовали перезапуска, расширение на `session_start` подписывается на `registry.authStorage.credentials.onGeneration(update)`; `session_shutdown` снимает три подписки: `subscribeMirror`, `onLayersChange`, `onGeneration`. Вызов `getAll` убран.
+
+**Основание:** регрессия D-230. Он заменил `getAvailableForProviders` на `getAll`, и в `enabledModels`, `task.perCallModelAllow`, `modelRoles.perCall` и `compaction.modelThresholds` попали модели провайдеров без входа. Тул `task` рекламирует их в описании (`getPerCallModelAdvertisement`), хотя выбрать их нельзя. Причина D-230 верная: `/login` не будил расширение, потому что зеркало каталога молчит, а меняются учётные данные. Исправление: слушать учётные данные, а не отказываться от фильтра по входу.
+
+**Механика OMP 19.4.11**, исходники `~/ai-project/omp-src`: `packages/coding-agent/src/config/model-registry.ts` (`ModelRegistry.authStorage`, `getAvailableForProviders`: доступность читается из учётных данных при каждом вызове, без кэша), `packages/ai/src/auth-storage.ts` (`get credentials`), `packages/ai/src/auth/pool.ts` (`CredentialPool.onGeneration` возвращает функцию отписки; `bump` вызывается синхронно после записи в `#data`), `packages/ai/src/auth/types.ts` (`CredentialsApi.onGeneration`). `/login` идёт через `pool.upsertOAuth`, `/logout` через `pool.removeById`: оба приходят в `replace` и `bump`. Слушатель вызывается раньше, чем `refreshAfterLogin` пересоберёт выбор моделей, и видит уже новый список провайдеров со входом.
+
+**Проверка:** `bun test dev/tests/harness/rqw-runtime-config` 10 pass, 0 fail; `bun test dev/tests` 126 pass, 0 fail; `bun dev/agents/omp-upgrade/scripts/verify.js` 208 из 208. Тест: вход добавляет модель в `enabledModels`, `perCall` и порог `f400000`, выход убирает; после `session_shutdown` вход список не меняет. Два якоря в `contract.json` (`source`): `getAvailableForProviders` и `authStorage.credentials.onGeneration` в `model-registry.ts`.
+
+**Заменяет:** D-230 в части «`getAll` вместо `getAvailableForProviders`»; его цель (вход без перезапуска) сохранена.
+
+**Носители:** `src/modules/rqw-runtime-config/{index.js,README.md}`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `dev/agents/omp-upgrade/contract.json`.

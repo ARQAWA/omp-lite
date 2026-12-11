@@ -21,9 +21,7 @@ export default async function runtimeConfig(pi, modules) {
 			const { global, project, configOverlay, overrides } = scope.mirrorState();
 			const goModels = configOverlay.enabledModels ?? global.enabledModels ?? [];
 			const entries = new Set(), thresholds = {};
-			for (const model of registry.getAll()) {
-				if (!providers.has(model.provider)) continue;
-				// The whole catalog, not only logged-in providers: OMP narrows the scope to available models live, so a /login needs no restart.
+			for (const model of registry.getAvailableForProviders(providers)) {
 				const id = `${model.provider}/${model.id}`;
 				if (/[,\s*?]/.test(id)) continue;
 				// Models outside the picker can still be chosen by name, so they get the threshold too.
@@ -49,7 +47,9 @@ export default async function runtimeConfig(pi, modules) {
 		unsubscribe?.();
 		const catalog = registry.subscribeMirror(update);
 		const stopSettings = scope.onLayersChange(() => queueMicrotask(update));
-		unsubscribe = () => { catalog.unsubscribe(); stopSettings(); };
+		// /login and /logout change credentials, not the catalog, so the mirror stays silent.
+		const stopAuth = registry.authStorage.credentials.onGeneration(update);
+		unsubscribe = () => { catalog.unsubscribe(); stopSettings(); stopAuth(); };
 		update();
 	});
 	pi.on("session_shutdown", () => unsubscribe?.());

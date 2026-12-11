@@ -4,7 +4,7 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Назначение:**
 1. общие настройки харнеса: провайдеры, модели, роли, тулы, интерфейс, служебное.
-2. единый список выбора и порог сжатия по окну модели: `f400000` от 500 000 токенов, меньше 500 000 порога от харнеса нет. Порог получают все доступные модели четырёх провайдеров, и вне списка выбора.
+2. единый список выбора и порог сжатия по окну модели: `f400000` от 500 000 токенов, меньше 500 000 порога от харнеса нет. Порог получают модели четырёх провайдеров со входом, и вне списка выбора.
 
 **Правило:** один ключ лежит в одном месте. Здесь только настройки, которые не принадлежат ни одному плагину. Свои настройки несут `rqw-base-tools`, `rqw-harness-interface`, `rqw-codex-adapter`. Итоговый конфиг это сумма их файлов.
 
@@ -26,7 +26,7 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Модели:** `anthropic`, `google-ai-ultra`, `openai-codex`, `opencode-go`. Остальные провайдеры закрыты в `disabledProviders`. Фильтр каталога задаёт `enabledModels` и `modelRoles.perCall` в сессии. Для OpenCode Go пропускается только точное имя из `enabledModels` установочного фрагмента: `opencode-go/deepseek-v4.1-flash`, `opencode-go/hy4-flash`, `opencode-go/muse-ember-1.1-free`, `opencode-go/subq-savant-1.4-free`. Для остальных действует `blocked-models.json`: старые Opus в нём, Opus 5.5 доступен в пикере и `perCall`.
 
-**Хуки:** `session_start` отслеживает каталог и ограничения `perCall`. `session_shutdown` снимает обе подписки.
+**Хуки:** `session_start` собирает списки из `registry.getAvailableForProviders` (только провайдеры со входом) и подписывается на три источника: `registry.subscribeMirror` (каталог), `scope.onLayersChange` (ограничения `perCall`), `registry.authStorage.credentials.onGeneration` (`/login` и `/logout`: каталог тогда не меняется, зеркало молчит). Слушатель `onGeneration` OMP вызывает синхронно сразу после записи учётных данных, поэтому список пересобирается до того, как OMP обновит выбор модели. `session_shutdown` снимает все три подписки.
 
 **Старт:** `modelRoles.default: anthropic/claude-sonnet-5-5:xhigh`: новая сессия идёт на Sonnet 5.5 с усилием `xhigh`. Sonnet 5.5 стоит первой и в `enabledModels`. До загрузки фильтра используются стартовые шаблоны, но Go уже ограничен четырьмя именами. Расширение не меняет `modelRoles.default` и `web`.
 
@@ -44,4 +44,4 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Механика OMP 19.4.11**, каталог `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `session/context-settings.ts` (`compaction.methodOrder`, `compaction.modelThresholds`), `config/model-registry.ts` (`compactionPointReaches`: точка сжатия не ниже стандартного окна открывает расширенное), `config/model-settings.ts` (`modelRoles`, `enabledModels`, `disabledProviders`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveModelRoleValue`: роль это список через запятую, берётся первая доступная модель), `task/model-approval.ts` (список моделей в описании тула `task` строится из `perCall`), `session/settings.ts` (подогрев, `retry.fallbackChains`), `session/cache-warmer.ts` (подогрев и стратегия), `tools/settings.ts` (`tools.approvalMode`, `dev.autoqaConsent`), `secrets/settings.ts` (`secrets.enabled`), `modes/controllers/event-controller.ts` (плавное появление текста и аргументов).
 
-Обновление каталога: `config/model-registry.ts` (`getAll`, `subscribeMirror`); сужение до провайдеров со входом делает сам OMP: `config/model-resolver.ts` (`resolveModelScope`), `task/model-approval.ts` (`getAvailable`). Слои настроек: `config/settings.ts` (`mirrorState`: глобальный конфиг на Mac, `PI_CONFIG_FILES` на VDI). Выбор в сессии: `session/model-controls.ts` (`getAvailableModels`). Отдельный каталог: `cli/models-cli.ts`.
+Обновление каталога и входа: `config/model-registry.ts` (`getAvailableForProviders`, `subscribeMirror`, поле `authStorage`); в `packages/ai/src`: `auth-storage.ts` (`credentials`), `auth/pool.ts` (`onGeneration`, `bump` после записи учётных данных), `auth/types.ts` (`CredentialsApi.onGeneration`). Слои настроек: `config/settings.ts` (`mirrorState`: глобальный конфиг на Mac, `PI_CONFIG_FILES` на VDI). Выбор в сессии: `session/model-controls.ts` (`getAvailableModels`). Отдельный каталог: `cli/models-cli.ts`.

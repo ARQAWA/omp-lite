@@ -32,7 +32,7 @@ test("Sonnet 5.5 xhigh is the default model and unrelated roles and providers st
 
 const model = (provider, id, contextWindow = 200000) => ({ provider, id, contextWindow });
 
-async function session(models, operator = [], live = [], configOverlay = {}) {
+async function session(models, operator = [], live = [], configOverlay = {}, loggedIn = models.map(m => m.provider)) {
 	const hooks = {};
 	const layer = perCallModelAllow => ({ task: { perCallModelAllow } });
 	let settingsChanged, runtime;
@@ -49,13 +49,18 @@ async function session(models, operator = [], live = [], configOverlay = {}) {
 		{ cfgTaskPerCallModelAllow: { override: (scope, value) => { scope.allow = runtime = value; } } },
 	];
 	let listener;
+	const providers = new Set(loggedIn), accounts = new Set();
 	const registry = {
-		getAll: () => models,
+		getAvailableForProviders: allowed => models.filter(m => providers.has(m.provider) && allowed.has(m.provider)),
 		subscribeMirror: fn => { listener = fn; return { unsubscribe: () => { listener = undefined; } }; },
+		authStorage: { credentials: { onGeneration: fn => { accounts.add(fn); return () => { accounts.delete(fn); }; } } },
 	};
+	const credentialsChanged = () => { for (const fn of accounts) fn(1); };
 	await runtimeConfig({ on: (name, fn) => { hooks[name] = fn; }, pi: { settings: scope } }, modules);
 	hooks.session_start({}, { agent: { kind: "main" }, modelRegistry: registry });
 	return { scope, discover: () => listener(), shutdown: () => { hooks.session_shutdown(); return listener; },
+		login: provider => { providers.add(provider); credentialsChanged(); },
+		logout: provider => { providers.delete(provider); credentialsChanged(); },
 		restrict: async (ids, overridden = false) => {
 			if (overridden) scope.allow = runtime = ids;
 			else live = ids;
@@ -79,6 +84,31 @@ test("the live catalog updates both model lists and compaction thresholds", asyn
 	expect(scope.thresholds).toEqual({ "anthropic/claude-sonnet-4-6": "f400000", "anthropic/claude-opus-5-5": "f400000", [google]: "f400000", "openai-codex/gpt-6.1-sol": "f400000", "openai-codex/gpt-6.1-terra": "f400000", "openai-codex/gpt-6.2-sol": "f400000" });
 	expect(scope.roles.web).toBe(config.modelRoles.web);
 	expect(shutdown()).toBeUndefined();
+});
+
+test("a login and a logout update both model lists and thresholds without a restart", async () => {
+	const sonnet = "anthropic/claude-sonnet-5-5", google = "google-ai-ultra/gemini-4-neon";
+	const models = [model("anthropic", "claude-sonnet-5-5"), model("google-ai-ultra", "gemini-4-neon", 1048576)];
+	const { scope, login, logout } = await session(models, [], [], {}, ["anthropic"]);
+	const expectLists = (enabled, thresholds) => {
+		expect(scope.enabled).toEqual(enabled);
+		expect(scope.roles.perCall.split(", ")).toEqual(enabled);
+		expect(scope.allow).toEqual(enabled);
+		expect(scope.thresholds).toEqual(thresholds);
+	};
+	expectLists([sonnet], {});
+	login("google-ai-ultra");
+	expectLists([sonnet, google], { [google]: "f400000" });
+	logout("google-ai-ultra");
+	expectLists([sonnet], {});
+});
+
+test("session shutdown stops the login and logout updates", async () => {
+	const models = [model("anthropic", "claude-sonnet-5-5"), model("google-ai-ultra", "gemini-4-neon")];
+	const { scope, login, shutdown } = await session(models, [], [], {}, ["anthropic"]);
+	shutdown();
+	login("google-ai-ultra");
+	expect(scope.enabled).toEqual(["anthropic/claude-sonnet-5-5"]);
 });
 
 test("OpenCode Go keeps only its configured models as the catalog updates", async () => {
