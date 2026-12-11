@@ -1,6 +1,7 @@
 task:
   showResolvedModelBadge: true
   maxConcurrency: 100
+  maxRecursionDepth: 2
   perCallModel: "on"
   enableEffort: false
   agentIdleTtlMs: 60000

@@ -3717,3 +3717,15 @@ Blind и high больше не различаются ни моделью, ни
 **Проверка:** `bun test dev/tests` 124 pass, 0 fail; `verify.js` 205 из 205; `omp models google-ai-ultra`: четыре модели.
 
 **Носители:** `src/modules/rqw-runtime-config/index.js`, его README и тест.
+
+## D-231 — вложенный спавн субагентов до глубины 2
+
+**Решение:** в `rqw-codex-adapter.yml` задано `task.maxRecursionDepth: 2` (вместо дефолта OMP `1`): главный агент (`0`) может вызывать прораба (`1`), который имеет тул `task` (включая `perCallModel`, `wait` и `write agent://`) и спавнит исполнителей (`2`), у которых `task` уже вырезан. В `agents/sonic.md` явно указано `spawns: false` (парсер приводит к `undefined`, что передаёт `spawns: ""` и запрещает спавн через `spawn-policy.ts`; у `scout.md` уже задан закрытый список `tools` без `task`).
+
+**Основание:** владелец, 2026-12-11: нужно дать прорабу (`gemini-4-hydrogen:medium`) возможность спавнить вложенных субагентов-исполнителей в OMP 19.4.11 штатным способом (Вариант A).
+
+**Механика OMP 19.4.11**, каталог `packages/coding-agent/src`: `task/settings.ts` (`cfgTaskMaxRecursionDepth`, `default: 1`), `task/types.ts` (`canSpawnAtDepth`), `tools/registry.ts` (`canUseTaskTool`), `task/executor.ts` (`atMaxDepth`, `spawnsEnv`, проброс `asyncJobManager` и `createSubagentSettings` через `overlay`), `discovery/helpers.ts` (`parseAgentFields`, `parseArrayOrCSV`), `task/spawn-policy.ts` (`resolveSpawnPolicy`, `spawnDenial`).
+
+**Проверка:** `bun test dev/tests`, `bun dev/agents/omp-upgrade/scripts/verify.js` и `verify.js --runtime` после установки в `~/.omp/agent`.
+
+**Носители:** `src/modules/rqw-codex-adapter/{rqw-codex-adapter.yml,agents/sonic.md,README.md}`, `dev/tests/harness/rqw-codex-adapter/rqw-codex-adapter.test.js`.

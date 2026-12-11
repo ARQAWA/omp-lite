@@ -177,7 +177,7 @@ test("profiles: task and sonic have an empty role at medium; scout lists only en
 		return { ...Bun.YAML.parse(head), body };
 	};
 	expect(await profile("task")).toEqual({ name: "task", description: "General-purpose subagent with full capabilities for delegated multi-step tasks", spawns: "*", model: ["@task"], thinkingLevel: "medium", body: "" });
-	expect(await profile("sonic")).toEqual({ name: "sonic", description: "Low-reasoning agent for strictly mechanical updates or data collection only", model: ["@smol"], thinkingLevel: "medium", body: "" });
+	expect(await profile("sonic")).toEqual({ name: "sonic", description: "Low-reasoning agent for strictly mechanical updates or data collection only", spawns: false, model: ["@smol"], thinkingLevel: "medium", body: "" });
 	const scout = await profile("scout");
 	expect(scout.tools).toEqual(["read", "grep", "glob", "web_search"]);
 	expect(scout.readSummarize).toBe(false);
@@ -189,6 +189,7 @@ test("settings: any model per spawn, scout and sonic on Terra, the native review
 	expect(task).toEqual({
 		showResolvedModelBadge: true,
 		maxConcurrency: 100,
+		maxRecursionDepth: 2,
 		perCallModel: "on",
 		enableEffort: false,
 		agentIdleTtlMs: 60000,
