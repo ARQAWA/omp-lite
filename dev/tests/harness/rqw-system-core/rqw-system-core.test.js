@@ -88,7 +88,8 @@ test("rules: always applied, main rule only for main, subagent note for every su
 	expect(main.meta).toEqual({ alwaysApply: true, agents: "main" });
 	expect(sub.meta).toEqual({ alwaysApply: true, agents: "!main" });
 	expect(main.body).toStartWith("<special_user_requests>");
-	for (const part of ["<communication>", "dyslexia", "simple Russian", "address them as \"ты\"", "8 words", "4 sentences", "Bold key points", "lowercase", "short numbered steps", "Keep replies brief", "<workflow>", "exact order", "everything requested", "existing solutions", "smallest change", "minimal new code and tests", "Never guess or offer extras", "Ask before critical additions"]) expect(main.body).toContain(part);
+	for (const part of ["<communication>", "dyslexia", "simple Russian", "address them as \"ты\"", "8 words", "4 sentences", "Bold key points", "lowercase", "short numbered steps", "Keep replies brief", "<workflow>", "exact order", "everything requested", "existing solutions", "smallest change", "minimal new code and tests", "Never guess or offer extras", "Ask before critical additions", "Never infer consent from it"]) expect(main.body).toContain(part);
+	expect(main.body).not.toContain("make reasonable assumptions");
 	expect(sub.body).not.toContain("<communication>");
 	expect(sub.body).not.toContain("<workflow>");
 	expect(sub.body).toStartWith("You are an agent in a team of agents.");

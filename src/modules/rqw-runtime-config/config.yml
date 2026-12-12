@@ -15,6 +15,9 @@ providers:
   cacheWarmingStrategy: keepalive
   openaiLiveSteering: true
 compaction:
+  idleEnabled: false
+  reserveTokens: 32768
+  summaryMaxTokens: 32768
   methodOrder:
     - remote
     - soft

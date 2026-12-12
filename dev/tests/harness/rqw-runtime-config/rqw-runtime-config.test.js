@@ -16,6 +16,7 @@ test("the removed scrollback setting stays absent", () => {
 });
 
 test("compaction tries remote then soft and opens Haiku's 1M window", () => {
+	expect(config.compaction).toMatchObject({ idleEnabled: false, reserveTokens: 32768, summaryMaxTokens: 32768 });
 	expect(config.compaction.methodOrder).toEqual(["remote", "soft", "shake", "handoff", "snapcompact"]);
 	expect(config.compaction.modelThresholds["anthropic/claude-haiku-5-5"]).toBe("f400000");
 });

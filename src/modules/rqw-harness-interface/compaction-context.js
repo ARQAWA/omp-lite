@@ -4,10 +4,10 @@ const TYPE = "omp-lite.compaction-context";
 const text = message => typeof message.content === "string" ? message.content : message.content.filter(block => block.type === "text").map(block => block.text).join("\n");
 
 export default function compactionContext(pi) {
-	pi.on("session.compacting", () => ({ prompt: data.prompt }));
+	pi.on("session.compacting", () => ({ prompt: data.prompt, context: data.fidelity }));
 	pi.on("session_compact", async (_event, ctx) => {
 		if (ctx.agent.kind !== "main") return;
-		const messages = ctx.sessionManager.getBranch().filter(entry => entry.type === "message").map(entry => entry.message);
+		const branch = ctx.sessionManager.getBranch(), messages = branch.slice(branch.findLastIndex(entry => entry.type === "reset_boundary") + 1).filter(entry => entry.type === "message").map(entry => entry.message);
 		// A run still calling tools takes the record at its next step; any other state keeps it in the session file for the next prompt.
 		const working = !ctx.isIdle() && messages.findLast(message => message.role === "assistant")?.content.some(block => block.type === "toolCall");
 		const prompts = [];
@@ -28,7 +28,7 @@ export default function compactionContext(pi) {
 	// The kept record goes out once, with the first prompt after its compaction: in this process or after any resume.
 	// A message sent from session_switch is lost: OMP replaces the agent's messages after that event.
 	pi.on("before_agent_start", (_event, ctx) => {
-		const branch = ctx.sessionManager.getBranch(), at = branch.findLastIndex(entry => entry.type === "compaction"), tail = at < 0 ? [] : branch.slice(at);
+		const branch = ctx.sessionManager.getBranch(), at = branch.findLastIndex(entry => entry.type === "compaction" || entry.type === "reset_boundary"), tail = branch[at]?.type === "compaction" ? branch.slice(at) : [];
 		const kept = tail.findLast(entry => entry.type === "custom" && entry.customType === TYPE);
 		if (kept && !tail.some(entry => entry.type === "custom_message" && entry.customType === TYPE)) return { message: { customType: TYPE, content: kept.data, display: false, attribution: "agent" } };
 	});
