@@ -16,6 +16,17 @@
   "minName": 4,
   "effortOrder": ["low", "medium", "high", "xhigh", "max"],
   "effortLabels": { "low": "lo", "medium": "md", "high": "hi", "xhigh": "xh", "max": "mx" },
+  "colors": {
+    "accent": "#c9a227",
+    "muted": "#b8b3aa",
+    "dim": "#96918a",
+    "error": "#ff4757",
+    "low": "#80ffc4",
+    "medium": "#00df77",
+    "high": "#c9a227",
+    "xhigh": "#b97cff",
+    "max": "#ff4757"
+  },
   "aliases": {
     "anthropic/claude-sonnet-5-5": "Sonnet 5.5",
     "anthropic/claude-haiku-5-5": "Haiku 5.5",

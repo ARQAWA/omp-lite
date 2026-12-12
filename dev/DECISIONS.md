@@ -3937,3 +3937,34 @@ Blind и high больше не различаются ни моделью, ни
 2. Родное время хода OMP не используется: харнес держит `display.showTokenUsage: false` и свою метку.
 
 **Носители:** `src/modules/rqw-harness-interface/{model-picker.js,model-picker.json,turn-duration.js,README.md}`, `dev/tests/harness/rqw-harness-interface/{model-picker.test.js,turn-duration.test.js}`, `dev/agents/omp-upgrade/contract.json`, `dev/DECISIONS.md`.
+
+## D-241 — rqw-harness-interface: возврат фиксированных цветов MyP в нативном canvas-пикере (OMP 19.4.11)
+
+**Решение:**
+1. `model-picker.js` переведён с `<col>/<row>/<text>` на нативный узел `jsx("canvas", { paint, onKey })` и реактивные `signal` (`filter`, `selected`, `effort`, `visible`). Токены темы `dark-copper` дали не палитру MyP, а свою, и склеили `xhigh` с `max` (см. «Причина»). `paint(width)` рисует ровно девять строк раскладки MyP из D-114: заголовок, пустая строка, фильтр, пять строк списка (выбранная посередине, со стрелкой `›`, именем и подписями усилий), подсказка. Цвета фиксированы по MyP: блок `colors` из `model-picker.json`, 24-bit ANSI `38;2;r;g;b`; жирное (заголовок, имя выбранной модели, активное усилие, `Enter` и `Esc` в подсказке) даёт `theme.bold(...)`. Нет ни `invalidate()`, ни `{ overlay: true }`. Сохранены нативный `onKey(key)` (`KeyEvent`) вместо сырого разбора ANSI, `initialMove` первой Shift+стрелки из `onTerminalInput` и перенос строки `effortNeeds` по ширине при `needed > width`.
+2. `model-picker.json`: восстановлен объект `colors` из `570a86e` (D-114): `accent #c9a227`, `muted #b8b3aa`, `dim #96918a`, `error #ff4757`, усилия `low #80ffc4`, `medium #00df77`, `high #c9a227`, `xhigh #b97cff`, `max #ff4757`.
+3. `contract.json`: три TUI-опоры `source`, добавленные в D-240, уточнены под контракты, которые код использует теперь (число опор прежнее, 42). `render-types.ts`: `isTranscriptBlockCompact?(): boolean` (его читает `turn-duration.js`); опора на `ExtensionUiHost.size()` ушла вместе с `ui.size()`. `theme/theme.ts`: `faint:` (`turn-duration.js`: `theme.style("faint", ...)`); опора на фолбэк `thinkingMax ??= thinkingXhigh` ушла: пикер не читает токены усилий. `term/painters/layout.ts`: `paintCanvas` с `props.paint(cx.width)` (`model-picker.js`); опора на `span.s ? theme.style(span.s, span.t)` ушла: пикер не рисует `spans` с токенами.
+4. Не менялись: `status-line.yml`, `subscriptions.js`, `compactions.js`, `turn-duration.js`, `config.yml`, `install.manifest.json`. Статуслайн снизу оставлен на родной теме по решению владельца.
+
+**Основание:** поручение главного агента сессии: вернуть точные цвета MyP (коммит `570a86e`, D-114) и точную геометрию пикера внутри нативной архитектуры OMP 19.4.11 `jsx("canvas", { paint, onKey })` + `signal` + `onKey` (worktree `../omp-lite-worktrees/tui-myp-colors`, ветка `tui-myp-colors` от `d412766`, D-240). Слова владельца в поручении не приведены.
+
+**Уточняет:** D-240: пункт 1 (цвета пикера — токены темы, ширина `ui.size().columns`), пункт 6 (три опоры `contract.json`) и пункт 7 (описание пикера в README). Остальное в D-240 действует: `onTerminalInput` ради первой Shift+стрелки (пункт 2), метка хода на `ExtensionRows` с `theme.style("faint", ...)` (пункты 3 и 4), `compactions.js` и `subscriptions.js` как были (пункт 5).
+
+**Восстанавливает:** D-114 в части «Цвета пикера фиксированы по MyP»: блок `colors` в `model-picker.json` и 24-bit ANSI-цвета `38;2;r;g;b` в рендере пикера, снятые в D-240.
+
+**Причина:** активная тема `dark-copper` (`rqw-runtime-config/config.yml`: `theme.dark`) красит усилия токенами `thinkingLow` `blue`, `thinkingMedium` `cyan`, `thinkingHigh` `accent`, `thinkingXhigh` `red` и не задаёт `thinkingMax`; `thinkingMax ??= thinkingXhigh` делает `xh` и `mx` одного цвета (`packages/tui/src/theme/data/defaults.json`, строки 1354-1357; `packages/tui/src/theme/theme.ts`, строка 194). Палитра MyP иная и различает все пять усилий.
+
+**Механика OMP 19.4.11**, каталог `packages`:
+1. `tui/src/term/painters/layout.ts`: `paintCanvas` (строки 215-220) вызывает `props.paint(cx.width)` (217) и отдаёт строки блоком; painter `canvas` зарегистрирован в строке 231. Ширину узла даёт хост, поэтому `ui.size()` пикеру не нужен.
+2. `tui/src/node.ts`: `CanvasProps` (строки 28-33) с `paint: (width: number) => readonly string[]` и пометкой «Rows at `width`; no row may exceed it» (29), поэтому сокращение имён и подсказок по ширине остаётся в `paint`; «Reactive reads inside `paint` repaint it» (26). `CANVAS_FN_PROPS` (304: `paint`, `onMouse`) оставляет функции этих свойств функциями, а не аксессорами (229, 234). `UiHandlers.onKey?: (key: KeyEvent) => boolean` (58) и `onKey` в `HANDLER_NAMES` (63-77, строка 75) годятся любому виду узла, включая `canvas`. `tui/src/dispatch.ts` (85-88, `bubbleKey`): ключ идёт в `onKey` от сфокусированного узла вверх, `true` останавливает.
+3. `coding-agent/src/ui/extensions/render-output.tsx`: `extensionTheme` (строки 58-75) добавляет к теме расширения `bold` (`THEME_HELPERS`, 43-48); тему получает фабрика `ctx.ui.custom` (`modes/controllers/extension-ui-controller.ts`, строка 1677). `extensionOutput` (158-161) пропускает `UiNode` напрямую (`isUiNode(output)`, 160), `singleNode` (188-190) одиночный узел не оборачивает. `showHookCustom` без `overlay` ставит вид диалогом на место композера (`extension-ui-controller.ts`, 1693-1694); `showEditorAreaDialog` фокусирует `view.node` (`modes/interactive-mode.ts`, строка 6902), то есть сам canvas с `onKey`.
+4. `tui/src/term/paint.ts`: `paintNode` (286-323) вызывает painter внутри `computed` (строки 309-317), поэтому сигналы, прочитанные в `paint(width)`, подписывают узел, а запись в сигнал перерисовывает его без `invalidate()`.
+
+**Проверка:** три новые опоры `contract.json` и остальные 39 сверены регулярными выражениями из файла (`new RegExp(entry.has).test(...)`) с `~/ai-project/omp-src` (тег `v19.4.11`), три новые ещё и с `git show v19.4.11:<путь>`: 42 из 42 совпали, `contract.json` разбирается как JSON. `bun test dev/tests`, `verify.js` и живая проверка TUI при записи этого решения не запускались: их результат в эту запись не внесён.
+
+**Границы:**
+1. Не менялись: `status-line.yml`, `subscriptions.js`, `compactions.js`, `turn-duration.js`, `config.yml`, `install.manifest.json`. В рантайм не установлено.
+2. Цвета MyP только у пикера: метка хода (`theme.style("faint", ...)`, D-240) и статуслайн остаются на родной теме OMP.
+3. `onTerminalInput` по-прежнему нужен только для первой Shift+стрелки (D-240, пункт 2).
+
+**Носители:** `src/modules/rqw-harness-interface/{model-picker.js,model-picker.json,README.md}`, `dev/tests/harness/rqw-harness-interface/model-picker.test.js`, `dev/agents/omp-upgrade/contract.json`, `dev/DECISIONS.md`.

@@ -16,11 +16,14 @@ const router = model("opencode-go", "deepseek-v4.1-flash", "DeepSeek Flash", ["x
 const plain = model("plain-provider", "plain", "A rather long plain model name", []);
 const up = "\x1b[1;2A", down = "\x1b[1;2B", left = "\x1b[1;2D", right = "\x1b[1;2C";
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
-const text = node => node.type === "row" ? node.props.children.filter(Boolean).map(text).join("") : (node.props.spans ?? []).map(span => span.t).join("");
+const theme = { bold: text => `**${text}**` };
+const rgb = { accent: "201;162;39", muted: "184;179;170", dim: "150;145;138", error: "255;71;87", low: "128;255;196", medium: "0;223;119", high: "201;162;39", xhigh: "185;124;255", max: "255;71;87" };
+const fg = (name, text) => `\x1b[38;2;${rgb[name]}m${text}\x1b[39m`;
+const strip = row => row.replace(/\x1b\[[\d;]*m|\*\*/g, "");
+const hint = head => fg("dim", head) + theme.bold(data.hintEnter) + fg("dim", data.hintOk) + theme.bold(data.hintEsc) + fg("dim", data.hintCancel);
 
 function session({ models = [opus, sol, router, plain], level = "high", setModel } = {}) {
-	const events = {}, inputs = [], dialogs = [], calls = [], notes = [], screen = { columns: 120 };
-	const host = { size: () => ({ columns: screen.columns, rows: 24 }) };
+	const events = {}, inputs = [], dialogs = [], calls = [], notes = [];
 	const pi = {
 		on: (event, fn) => events[event] = fn,
 		getThinkingLevel: () => level,
@@ -33,7 +36,7 @@ function session({ models = [opus, sol, router, plain], level = "high", setModel
 		ui: {
 			notify: (...args) => notes.push(args),
 			onTerminalInput: fn => { inputs.push(fn); return () => { const i = inputs.indexOf(fn); if (i >= 0) inputs.splice(i, 1); }; },
-			custom: (factory, options) => new Promise(resolve => { expect(options).toBeUndefined(); dialogs.push(factory(host, {}, {}, resolve)); }),
+			custom: (factory, options) => new Promise(resolve => { expect(options).toBeUndefined(); dialogs.push(factory({}, theme, {}, resolve)); }),
 		},
 	};
 	modelPicker(pi);
@@ -41,18 +44,18 @@ function session({ models = [opus, sol, router, plain], level = "high", setModel
 	const open = (input = up) => inputs[0](input);
 	const key = (id, extra, index = 0) => dialogs[index].props.onKey({ kind: "press", id, ...extra });
 	const type = value => { for (const char of value) key(char === " " ? "space" : char === char.toLowerCase() ? char : `shift+${char.toLowerCase()}`, { text: char }); };
-	const nodes = (columns = 120) => { screen.columns = columns; return dialogs.at(-1).props.children(); };
-	const rows = columns => nodes(columns).map(text);
-	const active = () => nodes()[5].props.children[1].props.spans.find(span => span.s?.includes("strong"));
-	return { events, inputs, dialogs, calls, notes, ctx, start, open, key, type, nodes, rows, active };
+	const paint = (columns = 120) => dialogs.at(-1).props.paint(columns);
+	const rows = columns => paint(columns).map(strip);
+	const active = () => /\x1b\[38;2;[\d;]+m\*\*(\w+)\*\*\x1b\[39m/.exec(paint()[5])?.[1];
+	return { events, inputs, dialogs, calls, notes, ctx, start, open, key, type, paint, rows, active };
 }
 
 test("opening makes the first move, confirms in order and warns on failure", async () => {
 	const s = session(); s.start();
 	expect(s.open(down)).toEqual({ consume: true });
-	expect(s.dialogs[0].type).toBe("col");
-	expect(s.dialogs[0].props.role).toBeUndefined();
-	expect(s.nodes()).toHaveLength(9);
+	expect(s.dialogs[0].type).toBe("canvas");
+	expect(s.dialogs[0].props).toEqual({ paint: expect.any(Function), onKey: expect.any(Function) });
+	expect(s.paint()).toHaveLength(9);
 	expect(s.rows()[5]).toBe("› Sol 6.2 lo hi mx");
 	expect(s.open(down)).toBeUndefined();
 	expect(s.key("right")).toBe(true); expect(s.key("shift+enter")).toBe(true); await flush();
@@ -87,12 +90,14 @@ test("case-insensitive filter includes alias, ignores control text and backspace
 	expect(s.rows()[2]).toBe("Filter: FLASH GO");
 	expect(s.rows()[5]).toBe("› DeepSeek Flash Go xh mx");
 	s.type("z");
-	expect(s.nodes().map(node => node.type)).toEqual(["text", "spacer", "text", "text", "spacer", "spacer", "spacer", "spacer", "text"]);
-	expect(s.rows()[3]).toBe("No models");
-	expect(s.nodes()[3].props.spans).toEqual([{ t: "No models", s: "muted" }]);
+	expect(s.paint()[1]).toBe("");
+	expect(s.paint()[3]).toBe(fg("muted", "No models"));
+	expect(s.paint().slice(4, 8)).toEqual(["", "", "", ""]);
+	expect(s.paint()).toHaveLength(9);
 	expect(s.key("enter")).toBe(true); await flush();
 	expect(s.calls).toEqual([]);
 	expect(s.key("tab", { text: "\t" })).toBe(true);
+	expect(s.key("tab")).toBe(true);
 	expect(s.rows()[2]).toBe("Filter: FLASH GOz");
 	s.key("backspace");
 	expect(s.rows()[5]).toContain("DeepSeek Flash Go");
@@ -106,24 +111,24 @@ test("case-insensitive filter includes alias, ignores control text and backspace
 
 test("edges do not wrap and efforts choose the nearest lower or minimum", async () => {
 	const s = session({ models: [opus, sol, router], level: "max" }); s.start(); s.open(up);
-	expect(s.rows()[5]).toBe("› Opus lo md hi"); expect(s.active().t).toBe("hi");
+	expect(s.rows()[5]).toBe("› Opus lo md hi"); expect(s.active()).toBe("hi");
 	s.key("up"); expect(s.rows()[5]).toStartWith("› Opus");
-	s.key("left"); s.key("shift+left"); s.key("left"); expect(s.active().t).toBe("lo");
+	s.key("left"); s.key("shift+left"); s.key("left"); expect(s.active()).toBe("lo");
 	s.key("down"); s.key("shift+down"); s.key("down", { kind: "repeat" });
-	expect(s.rows()[5]).toBe("› DeepSeek Flash 4.1 xh mx"); expect(s.active().t).toBe("xh");
-	s.key("right"); s.key("shift+right"); expect(s.active().t).toBe("mx");
+	expect(s.rows()[5]).toBe("› DeepSeek Flash 4.1 xh mx"); expect(s.active()).toBe("xh");
+	s.key("right"); s.key("shift+right"); expect(s.active()).toBe("mx");
 	s.key("shift+enter"); await flush();
 	expect(s.calls).toEqual([["model", router], ["effort", "max"]]);
 	const x = session({ models: [opus, sol], level: "max" }); x.start(); x.open(down);
 	x.key("shift+up"); x.key("enter"); await flush();
 	expect(x.calls).toEqual([["effort", "high"]]);
 	const y = session({ models: [opus, plain], level: "off" }); y.start(); y.open(down);
-	expect(y.nodes()[5].props.children.filter(Boolean)).toHaveLength(1);
+	expect(y.paint()[5]).toBe(fg("accent", "› ") + theme.bold("A rather long plain model name") + " ");
 	y.key("enter"); await flush(); expect(y.calls).toEqual([["model", plain]]);
 	const z = session({ models: [plain, opus], level: "low" }); z.start(); z.open(down);
 	z.key("enter"); await flush(); expect(z.calls).toEqual([["model", opus], ["effort", "low"]]);
 	for (const [input, tag] of [[left, "lo"], [right, "mx"]]) {
-		const w = session({ models: [sol], level: "high" }); w.start(); w.open(input); expect(w.active().t).toBe(tag);
+		const w = session({ models: [sol], level: "high" }); w.start(); w.open(input); expect(w.active()).toBe(tag);
 	}
 });
 
@@ -145,38 +150,40 @@ test("/new and branch re-subscribe and old picker cannot apply", async () => {
 	s.events.session_shutdown(); expect(s.inputs).toHaveLength(0);
 });
 
-test("narrow width leaves truncation to native text, shows hints by width and the required width", () => {
+test("narrow width truncates by cell with an ellipsis, shows hints by width and the required width", () => {
 	const s = session({ models: [{ ...opus, name: "Claude Opus long" }, plain] }); s.start(); s.open(up);
-	expect(s.rows(15)[5]).toBe("› Opus long lo md hi");
-	expect(s.rows(15)[6]).toBe("  A rather long plain model name");
-	expect(s.nodes(15)[5].props.children.map(node => node.props.shrink)).toEqual([undefined, 0]);
-	expect(s.nodes(15).filter(node => node.type === "text").map(node => node.props.wrap)).toEqual(["none", "none", "none", "none"]);
-	expect(s.rows(14)).toEqual(["Effort needs 15 columns"]);
-	expect(s.nodes(14)[0].props).toEqual({ spans: [{ t: "Effort needs 15 columns", s: "error" }] });
-	expect(s.rows(0)).toEqual([]);
-	expect(s.nodes(15)[8].props).toEqual({ wrap: "none", spans: [{ t: "Enter/Esc", s: "dim" }] });
+	expect(s.paint(15)[5]).toBe(fg("accent", "› ") + theme.bold("Opu…") + " " + [fg("dim", "lo"), fg("dim", "md"), fg("high", theme.bold("hi"))].join(" "));
+	expect(s.paint(15)[6]).toBe("  " + fg("muted", "A rather lon…"));
+	for (const width of [15, 20, 60, 120]) for (const row of s.rows(width)) expect([...row].length).toBeLessThanOrEqual(width);
+	expect(s.paint(14)).toEqual([fg("error", "Effort needs 1"), fg("error", "5 columns")]);
+	expect(s.rows(14).join("")).toBe("Effort needs 15 columns");
+	expect(s.paint(0)).toEqual([]);
+	expect(s.paint(15)[8]).toBe(fg("dim", data.hintShort));
 	const actions = data.hintEnter + data.hintOk + data.hintEsc + data.hintCancel, wide = data.hintWide + actions, medium = data.hintMedium + actions;
+	expect(s.paint([...wide].length)[8]).toBe(hint(data.hintWide));
 	expect(s.rows([...wide].length)[8]).toBe(wide);
-	expect(s.nodes([...wide].length)[8].props.spans.map(span => span.s)).toEqual(["dim", "strong", "dim", "strong", "dim"]);
+	expect(s.paint([...wide].length - 1)[8]).toBe(hint(data.hintMedium));
 	expect(s.rows([...wide].length - 1)[8]).toBe(medium);
+	expect(s.paint([...medium].length - 1)[8]).toBe(fg("dim", data.hintShort));
 	expect(s.rows([...medium].length - 1)[8]).toBe("Enter/Esc");
 });
 
-test("styles are theme tokens: no colors in JSON, no raw ANSI, no provider labels", () => {
-	expect(data.colors).toBeUndefined();
+test("MyP colors are exact 24-bit ANSI from JSON, bold comes from the theme, no provider labels", () => {
+	expect(data.colors).toEqual({ accent: "#c9a227", muted: "#b8b3aa", dim: "#96918a", error: "#ff4757", low: "#80ffc4", medium: "#00df77", high: "#c9a227", xhigh: "#b97cff", max: "#ff4757" });
 	const s = session(); s.start(); s.open(up);
-	const nodes = s.nodes(), all = s.rows().join("\n");
-	expect(JSON.stringify(nodes)).not.toContain("\\u001b");
+	expect(s.paint()).toEqual([
+		fg("accent", theme.bold("Model / effort")), "", fg("dim", "Filter: "), "", "",
+		fg("accent", "› ") + theme.bold("Opus") + " " + [fg("dim", "lo"), fg("dim", "md"), fg("high", theme.bold("hi"))].join(" "),
+		"  " + fg("muted", "Sol 6.2"), "  " + fg("muted", "DeepSeek Flash 4.1"),
+		hint(data.hintWide),
+	]);
+	const all = s.rows().join("\n");
 	expect(all).not.toContain("anthropic"); expect(all).not.toContain("openai-codex"); expect(all).not.toContain("opencode-go/");
-	expect(nodes.map(node => node.type)).toEqual(["text", "spacer", "text", "spacer", "spacer", "row", "text", "text", "text"]);
-	expect(nodes[0].props).toEqual({ wrap: "none", spans: [{ t: "Model / effort", s: "accent strong" }] });
-	expect(nodes[1].props).toEqual({ size: "sm" });
-	expect(nodes[2].props.spans).toEqual([{ t: "Filter: ", s: "dim" }]);
-	expect(nodes[6].props.spans).toEqual([{ t: "  Sol 6.2", s: "muted" }]);
-	expect(nodes[5].props.children[0].props).toEqual({ wrap: "none", spans: [{ t: "› ", s: "accent" }, { t: "Opus", s: "strong" }] });
-	expect(nodes[5].props.children[1].props).toEqual({ shrink: 0, spans: [{ t: " " }, { t: "lo", s: "dim" }, { t: " " }, { t: "md", s: "dim" }, { t: " " }, { t: "hi", s: "thinkingHigh strong" }] });
 	const x = session({ models: [model("x", "y", "all", data.effortOrder)], level: "low" }); x.start(); x.open(up);
-	for (const token of ["thinkingLow", "thinkingMedium", "thinkingHigh", "thinkingXhigh", "thinkingMax"]) { expect(x.active().s).toBe(`${token} strong`); x.key("right"); }
+	for (const level of data.effortOrder) {
+		expect(x.paint()[5]).toContain(fg(level, theme.bold(data.effortLabels[level])));
+		expect(x.active()).toBe(data.effortLabels[level]); x.key("right");
+	}
 });
 
 test("Claude models exclude max and allow only low, medium, high, xhigh", async () => {

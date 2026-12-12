@@ -12,21 +12,24 @@ const nearest = (model, effort) => {
 	const list = levels(model), index = data.effortOrder.indexOf(effort);
 	return list.filter(level => data.effortOrder.indexOf(level) <= (index < 0 ? 2 : index)).at(-1) ?? list[0];
 };
-const EFFORT_STYLE = { low: "thinkingLow", medium: "thinkingMedium", high: "thinkingHigh", xhigh: "thinkingXhigh", max: "thinkingMax" };
 const DIRECTION = { A: "up", B: "down", C: "right", D: "left" };
 const size = text => [...text].length;
+const cut = (text, width) => [...text].slice(0, Math.max(0, width)).join("");
+const short = (text, width) => size(text) <= width ? text : width > 0 ? cut(text, width - 1) + "…" : "";
 const label = model => (data.aliases[id(model)] ?? String(model.name || model.id))
 	.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim().replace(/^Claude /, "");
+const color = (name, text) => {
+	const hex = data.colors[name];
+	return `\x1b[38;2;${parseInt(hex.slice(1, 3), 16)};${parseInt(hex.slice(3, 5), 16)};${parseInt(hex.slice(5, 7), 16)}m${text}\x1b[39m`;
+};
 const arrow = input => /^\x1b\[(?:1)?(?:;(\d+))?(?::(\d+))?([ABCD])$/.exec(input);
 const enabled = (models, patterns) => {
 	if (!Array.isArray(patterns) || !patterns.length) return models;
 	const tests = patterns.map(pattern => new RegExp(`^${String(pattern).replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`));
 	return models.filter(model => tests.some(test => test.test(id(model))));
 };
-const line = (t, s) => jsx("text", { wrap: "none", spans: [{ t, s }] });
-const blank = () => jsx("spacer", { size: "sm" });
 
-function picker(models, initial, initialEffort, initialMove, ui, done) {
+function picker(models, initial, initialEffort, initialMove, theme, done) {
 	const filter = signal(""), selected = signal(initial), visible = signal(models);
 	const effort = signal(nearest(initial, initialEffort) ?? (data.effortOrder.includes(initialEffort) ? initialEffort : "high"));
 	let closed = false;
@@ -58,38 +61,31 @@ function picker(models, initial, initialEffort, initialMove, ui, done) {
 		else if (key.text && !/[\u0000-\u001f\u007f-\u009f]/.test(key.text)) { filter.set(filter() + key.text); refilter(); }
 		return true;
 	};
-	return jsx("col", {
-		onKey,
-		children: () => {
-			const width = ui.size().columns;
-			if (width <= 0) return [];
-			const cur = selected(), eff = effort(), list = visible(), names = levels(cur);
-			const needed = 3 + data.minName + size(names.map(tag).join(" "));
-			if (cur && needed > width) return [jsx("text", { spans: [{ t: data.effortNeeds.replace("{n}", String(needed)), s: "error" }] })];
-			const index = list.indexOf(cur);
-			const rows = !list.length ? [line(data.noModels, "muted"), ...Array.from({ length: 4 }, blank)] : [-2, -1, 0, 1, 2].map(offset => list[index + offset]).map(model => {
-				if (!model) return blank();
-				if (model !== cur) return line(`  ${label(model)}`, "muted");
-				return jsx("row", {
-					children: [
-						jsx("text", { wrap: "none", spans: [{ t: "› ", s: "accent" }, { t: label(model), s: "strong" }] }),
-						names.length > 0 && jsx("text", { shrink: 0, spans: names.flatMap(level => [{ t: " " }, { t: tag(level), s: level === eff ? `${EFFORT_STYLE[level]} strong` : "dim" }]) }),
-					],
-				});
-			});
-			const actions = data.hintEnter + data.hintOk + data.hintEsc + data.hintCancel;
-			const hint = width >= size(data.hintWide + actions) ? data.hintWide : width >= size(data.hintMedium + actions) ? data.hintMedium : "";
-			return [
-				line(data.title, "accent strong"), blank(), line(data.filterLabel + filter(), "dim"), ...rows,
-				jsx("text", {
-					wrap: "none",
-					spans: hint
-						? [{ t: hint, s: "dim" }, { t: data.hintEnter, s: "strong" }, { t: data.hintOk, s: "dim" }, { t: data.hintEsc, s: "strong" }, { t: data.hintCancel, s: "dim" }]
-						: [{ t: data.hintShort, s: "dim" }],
-				}),
-			];
-		},
-	});
+	const paint = width => {
+		if (width <= 0) return [];
+		const cur = selected(), eff = effort(), visibleList = visible(), filterText = filter();
+		const list = levels(cur).map(tag), needed = 3 + data.minName + size(list.join(" "));
+		if (cur && needed > width) {
+			const text = data.effortNeeds.replace("{n}", String(needed)), rows = [];
+			for (let i = 0; i < size(text); i += width) rows.push(color("error", cut([...text].slice(i).join(""), width)));
+			return rows;
+		}
+		const index = visibleList.indexOf(cur);
+		const body = !visibleList.length ? [color("muted", cut(data.noModels, width)), "", "", "", ""] : [-2, -1, 0, 1, 2].map(offset => visibleList[index + offset]).map(model => {
+			if (!model) return "";
+			if (model !== cur) return cut("  ", width) + color("muted", short(label(model), width - 2));
+			const names = levels(model), name = short(label(model), width - 3 - size(names.map(tag).join(" ")));
+			const ladder = names.map(level => level === eff ? color(level, theme.bold(tag(level))) : color("dim", tag(level))).join(" ");
+			return color("accent", cut("› ", width)) + theme.bold(name) + " " + ladder;
+		});
+		const actions = data.hintEnter + data.hintOk + data.hintEsc + data.hintCancel;
+		const hint = width >= size(data.hintWide + actions) ? data.hintWide : width >= size(data.hintMedium + actions) ? data.hintMedium : "";
+		return [
+			color("accent", theme.bold(cut(data.title, width))), "", color("dim", cut(data.filterLabel + filterText, width)), ...body,
+			hint ? color("dim", hint) + theme.bold(data.hintEnter) + color("dim", data.hintOk) + theme.bold(data.hintEsc) + color("dim", data.hintCancel) : color("dim", cut(data.hintShort, width)),
+		];
+	};
+	return jsx("canvas", { paint, onKey });
 }
 
 export default function modelPicker(pi) {
@@ -110,7 +106,7 @@ export default function modelPicker(pi) {
 					if (!models.length) return ctx.ui.notify(data.noModelsAvailable, "warning");
 					const current = ctx.models.current() ?? ctx.model;
 					const selected = models.find(model => same(model, current)) ?? models[0];
-					const draft = await ctx.ui.custom((ui, _theme, _keys, done) => picker(models, selected, pi.getThinkingLevel(), DIRECTION[key[3]], ui, done));
+					const draft = await ctx.ui.custom((_ui, theme, _keys, done) => picker(models, selected, pi.getThinkingLevel(), DIRECTION[key[3]], theme, done));
 					if (!draft || owner !== generation) return;
 					const name = id(draft.model);
 					try {
