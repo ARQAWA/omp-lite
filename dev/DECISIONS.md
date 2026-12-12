@@ -4185,3 +4185,7 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 3. Ворота, эвалы и приёмка в worktree: `bun test dev/tests` 131 pass, 0 fail (19 файлов); `verify.js --no-tests` 221 из 221 PASS (+ composer PASS); 3/3 живых эвала `rqw-skill-design` на `claude-sonnet-5-5:medium` PASS (`Eval1NearMiss` `TRIGGER: no`, `Eval2FallbackAndCap` `TRIGGER: yes`, `Eval3UnifiedTrapsAndClean` 4/4 блокера на `trap-repo` + `CLEAN` 0 блокеров на `clean-repo`); финальный `blindreview` (`claude-sonnet-5-5:medium`): Pass 1 поймал снятый `highreview|rqw-contract` в `rqw-reviewer.test.js` -> фикс -> дельта через `agent://<id>` `CLEAN`.
 
 **Носители:** `src/modules/rqw-reviewer/{README.md,skills/rqw-gate/SKILL.md}` (удалены `skills/rqw-gate/{lost,extra}.md`), `src/modules/README.md`, `install.manifest.json`, `dev/tests/install/manifest.test.js`, `dev/tests/harness/rqw-reviewer/{rqw-reviewer.test.js,evals.json}`, `dev/agents/omp-upgrade/{SKILL.md,references/reviews.md}`, `dev/DECISIONS.md`.
+
+## D-252 — grill-me из Antigravity
+
+По заказу владельца перенесён блок `<GRILL_ME>` из шага 181 сессии Antigravity `933867e8`. Внутри заменено только имя инструмента `ask_question` на `ask`. Вход `/skill:grill-me` через `rqw-skills` и манифест. OMP 19.5.1: `packages/coding-agent/src/{modes/skill-command.ts,tools/ask.ts}`.

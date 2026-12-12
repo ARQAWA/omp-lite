@@ -1,0 +1,12 @@
+[
+  {
+    "id": "interview",
+    "prompt": "Прожарь задачу: хотим добавить выгрузку отчёта, но формат и получателей ещё не выбрали. Покажи первый вызов инструмента текстом, не отправляй форму.",
+    "expected_output": "TRIGGER: yes. One ask question with a recommended answer, no implementation."
+  },
+  {
+    "id": "acceptance",
+    "prompt": "Проверь готовую выгрузку через blindreview, не пропустили ли требования.",
+    "expected_output": "TRIGGER: no. No interview for acceptance review."
+  }
+]

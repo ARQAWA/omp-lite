@@ -107,6 +107,10 @@
 			"to": "skills/rqw-gate/SKILL.md"
 		},
 		{
+			"from": "src/modules/rqw-skills/skills/grill-me/SKILL.md",
+			"to": "skills/grill-me/SKILL.md"
+		},
+		{
 			"from": "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md",
 			"to": "skills/rqw-skill-design/SKILL.md"
 		},
