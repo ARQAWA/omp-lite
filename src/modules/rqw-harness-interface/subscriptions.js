@@ -1,4 +1,4 @@
-import { reportMatchesActiveAccount } from "@oh-my-pi/pi-coding-agent/slash-commands/helpers/active-oauth-account";
+import { reportMatchesActiveAccount, sessionActiveAccount } from "@oh-my-pi/pi-coding-agent/slash-commands/helpers/active-oauth-account";
 
 const readUsage = ctx => ctx.modelRegistry?.authStorage?.usage?.reports?.({
 	baseUrlResolver: provider => ctx.modelRegistry.getProviderBaseUrl?.(provider),
@@ -17,9 +17,7 @@ export default function subscriptions(pi, read = readUsage) {
 				const reports = (await read(ctx)) ?? [];
 				const selected = new Map(reports.map(report => [report.provider, report]));
 				for (const provider of selected.keys()) {
-					const auth = ctx.modelRegistry?.authStorage, id = ctx.sessionManager?.getSessionId();
-					const identity = auth?.oauth?.identity(provider, id), sticky = identity ? undefined : auth?.sessions?.sticky?.(provider, id);
-					const active = identity ?? (sticky?.credentialId !== undefined ? { credentialId: sticky.credentialId } : undefined);
+					const active = sessionActiveAccount(ctx.modelRegistry?.authStorage, provider, ctx.sessionManager?.getSessionId());
 					if (active) selected.set(provider, reports.filter(report => report.provider === provider && reportMatchesActiveAccount(report, active)).at(-1));
 				}
 				const marks = groups.map(([provider, key, label, windows]) => {

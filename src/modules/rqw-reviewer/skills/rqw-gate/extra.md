@@ -12,7 +12,7 @@ The message is a handoff written by the agent that did the work:
 - `## Round <n>` blocks, if present: earlier findings, each `fixed` or `settled`. `settled`: do not raise it again at the same place. `fixed`: check the place; the same problem is still there: raise it again.
 
 ## Check the handoff
-`session` names a file: for up to three owner messages of the handoff, search the file for a few words of each. Words that are not in the file: answer one line, `BROKEN [<n>] is not in the session`, and stop. `session: none`: skip this check.
+`session` names a file: in `eval` run `await archive.messages(session, { kinds: ["user"], limit: 10000 })`, `session` being that path (never read the `.jsonl` itself). For up to three owner messages of the handoff, search the `text` of those records for a few words of each. Words that are not there: answer one line, `BROKEN [<n>] is not in the session`, and stop. `session: none`: skip this check.
 A section of the form is absent: answer one line, `BROKEN no <section>`, and stop.
 
 ## Check the work

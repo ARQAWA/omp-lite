@@ -39,7 +39,7 @@ test("prompts stop at the budget, git failures fall back, and only a working run
 	expect((await compact([user("a")], { git: async () => ({ code: 128, stdout: "" }) })).text).toContain("git status --short:\n(unavailable: not a git repository)");
 	expect((await compact([user("a")], { git: async () => { throw new Error("no git"); } })).text).toContain("(unavailable: not a git repository)");
 	expect((await compact([user("a")], { git: async () => ({ code: 0, stdout: "" }) })).text).toContain("git status --short:\n(clean)");
-	expect(await compact([user("a"), assistant("toolCall")], { idle: false })).toMatchObject({ sent: [[{ customType: TYPE, display: false }, { deliverAs: "aside" }]], kept: [] });
+	expect(await compact([user("a"), assistant("toolCall")], { idle: false })).toMatchObject({ sent: [[{ customType: TYPE }, { deliverAs: "aside" }]], kept: [] });
 	for (const options of [{ idle: false }, {}]) expect(await compact([user("a"), assistant(options.idle === false ? "text" : "toolCall")], options)).toMatchObject({ sent: [], kept: [[TYPE, expect.any(String)]] });
 	expect(await compact([user("a")], { kind: "sub" })).toMatchObject({ sent: [], kept: [] });
 });
@@ -47,6 +47,12 @@ test("prompts stop at the budget, git failures fall back, and only a working run
 test("the first prompt after a compaction takes the kept record once: only after the last compaction and with no record there", async () => {
 	const copy = { type: "custom", customType: TYPE, data: "kept" }, record = { type: "custom_message", customType: TYPE };
 	const start = async branch => (await compact([], { kind: "sub" })).handlers.before_agent_start({}, { sessionManager: { getBranch: () => branch } });
-	expect(await start([{ type: "compaction" }, copy])).toEqual({ message: { customType: TYPE, content: "kept", display: false, attribution: "agent" } });
+	expect(await start([{ type: "compaction" }, copy])).toEqual({ message: { customType: TYPE, content: "kept", attribution: "agent" } });
 	for (const branch of [[], [{ type: "message" }], [{ type: "compaction" }, copy, record], [copy, { type: "compaction" }]]) expect(await start(branch)).toBeUndefined();
+});
+
+test("without a compaction in the branch, the kept record is not picked up even as the last entry", async () => {
+	const copy = { type: "custom", customType: TYPE, data: "kept" };
+	const { handlers } = await compact([], { kind: "sub" });
+	expect(await handlers.before_agent_start({}, { sessionManager: { getBranch: () => [{ type: "message" }, copy] } })).toBeUndefined();
 });

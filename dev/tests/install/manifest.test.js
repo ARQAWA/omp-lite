@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 const root = join(import.meta.dir, "../../..");
 const manifest = JSON.parse(readFileSync(join(root, "install.manifest.json"), "utf8"));

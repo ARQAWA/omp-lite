@@ -17,7 +17,7 @@ A session without the `task` tool tells its parent and stops. In a subagent the 
 ## 2. Handoff
 The handoff is the `task` text for the reviewers. A reviewer sees nothing else of this conversation.
 Copy the owner's words, never retell them. A requirement you leave out is lost: the reviewer cannot find it.
-After a compaction your context holds a summary, not the owner's words. Read earlier owner messages from the session file first.
+After a compaction your context holds a summary, not the owner's words. Read earlier owner messages first with `eval`: `await archive.messages(session, { kinds: ["user"], limit: 10000 })`, where `session` is the path from `echo "$PI_SESSION_FILE"`. Never parse the `.jsonl` yourself.
 Fill this form: every section, in this order, nothing else.
 ```
 session: <`echo "$PI_SESSION_FILE"` in bash; no session file: `none`>
@@ -74,7 +74,7 @@ scope: <owner's words given with this call, verbatim>
 - No model but these two.
 
 ## Gotchas
-- **Compaction summary in `Owner words`**: paraphrased or summarized owner text triggers `BROKEN [<n>] is not in the session`; always copy verbatim messages from `$PI_SESSION_FILE` after compaction.
+- **Compaction summary in `Owner words`**: paraphrased or summarized owner text triggers `BROKEN [<n>] is not in the session`; always copy verbatim messages after compaction from `await archive.messages(session, { kinds: ["user"], limit: 10000 })` in `eval`, never from raw `.jsonl` (it also holds your `task` handoff text).
 - **Reading or inlining `lost.md` / `extra.md`**: opening or pasting reviewer prompt files wastes main context; pass only `skill://rqw-gate/lost.md` and `skill://rqw-gate/extra.md`.
 - **`note`-only `FINDINGS`**: if a reviewer writes `FINDINGS` on line 1 with zero `level: serious` items, do not run section 4; treat it as `CLEAN` to avoid a wasted round.
 - **Reopening `settled` findings**: fixing or re-arguing a `settled` finding repeated at the same place triggers another wasted round; leave it closed.

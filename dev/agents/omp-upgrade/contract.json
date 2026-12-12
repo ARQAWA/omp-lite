@@ -5,7 +5,6 @@
 		"texts": "src/modules/rqw-base-tools/rqw-base-tools.texts.json"
 	},
 	"providers": {
-		"config": "src/modules/rqw-runtime-config/config.yml",
 		"ids": "packages/catalog/src/compat/rules.json",
 		"open": ["anthropic", "google-ai-ultra", "openai-codex", "opencode-go"]
 	},
@@ -18,9 +17,6 @@
 		"@oh-my-pi/pi-coding-agent/task/settings": ["cfgTaskPerCallModelAllow"],
 		"@oh-my-pi/pi-coding-agent/utils/file-display-mode": ["resolveFileDisplayMode"],
 		"@oh-my-pi/pi-coding-agent/tools/approval-cache": ["approvalDirectoryKey", "approvalCacheKeyForPath"],
-		"@oh-my-pi/pi-coding-agent/tools/read": ["ReadTool"],
-		"@oh-my-pi/pi-coding-agent/tools/grep": ["GrepTool"],
-		"@oh-my-pi/pi-coding-agent/tools/glob": ["GlobTool"],
 		"@oh-my-pi/pi-coding-agent/tools/approval-targets": ["approvalTreeSearchKey"]
 	},
 	"wire": {
@@ -60,7 +56,7 @@
 		{ "use": "rqw-runtime-config: mirrorState и onLayersChange", "path": "packages/coding-agent/src/config/settings.ts", "has": "mirrorState\\(\\): SettingsMirrorState[\\s\\S]*onLayersChange\\(listener" },
 		{ "use": "rqw-runtime-config: overrideModelRoles", "path": "packages/coding-agent/src/config/settings.ts", "has": "overrideModelRoles\\(roles:" },
 		{ "use": "rqw-runtime-config: task.perCallModelAllow", "path": "packages/coding-agent/src/task/settings.ts", "has": "id: \"task\\.perCallModelAllow\"" },
-		{ "use": "rqw-harness-interface model-picker.js: список без enabledModels", "path": "packages/coding-agent/src/extensibility/extensions/model-api.ts", "has": "getAvailable" },
+		{ "use": "rqw-harness-interface model-picker.js: список без enabledModels", "path": "packages/coding-agent/src/extensibility/extensions/model-api.ts", "has": "list: \\(\\) => modelRegistry\\.getAvailable\\(\\)" },
 		{ "use": "rqw-harness-interface model-picker.js: фильтр enabledModels", "path": "packages/coding-agent/src/config/model-settings.ts", "has": "cfgEnabledModels" },
 		{ "use": "rqw-harness-interface model-picker.js: глобальные настройки", "path": "packages/coding-agent/src/config/settings.ts", "has": "export const settings" },
 		{ "use": "rqw-harness-interface turn-duration.js: isTranscriptBlockCompact в render-types", "path": "packages/coding-agent/src/extensibility/extensions/render-types.ts", "has": "isTranscriptBlockCompact\\?\\(\\): boolean" },
@@ -70,19 +66,22 @@
 		{ "use": "rqw-harness-interface subscriptions.js: getProviderBaseUrl для usage.reports", "path": "packages/coding-agent/src/config/model-registry.ts", "has": "getProviderBaseUrl\\(provider: string\\)" },
 		{ "use": "rqw-harness-interface subscriptions.js: объединение отчётов", "path": "packages/ai/src/auth/usage-report.ts", "has": "credentialIds" },
 		{ "use": "rqw-harness-interface subscriptions.js: сопоставление аккаунта", "path": "packages/coding-agent/src/slash-commands/helpers/active-oauth-account.ts", "has": "reportMatchesActiveAccount" },
-		{ "use": "rqw-harness-interface turn-duration.js: agent_end с willContinue", "path": "packages/coding-agent/src/extensibility/extensions/lifecycle-mirror.ts", "has": "willContinue" },
+		{ "use": "rqw-harness-interface subscriptions.js: sessionActiveAccount", "path": "packages/coding-agent/src/slash-commands/helpers/active-oauth-account.ts", "has": "export function sessionActiveAccount\\(" },
+		{ "use": "rqw-harness-interface turn-duration.js: agent_end с willContinue", "path": "packages/coding-agent/src/extensibility/extensions/lifecycle-mirror.ts", "has": "case \"agent_pause\":[\\s\\S]*type: \"agent_end\"[\\s\\S]*willContinue: true" },
 		{ "use": "rqw-harness-interface turn-duration.js: composer пропускает строки вне контекста", "path": "packages/coding-agent/src/modes/controllers/composer-prediction-controller.ts", "has": "isAdvisorCard\\(message\\) \\|\\| isExcludedFromContext\\(message\\)" },
-		{ "use": "rqw-base-tools: метка [whole file], поля результата read", "path": "packages/coding-agent/src/tools/read.ts", "has": "lineNumbers" },
+		{ "use": "rqw-base-tools: метка [whole file], поля результата read", "path": "packages/coding-agent/src/tools/read.ts", "has": "displayContent: \\{ text: string; startLine: number; lineNumbers\\?: Array<number \\| null> \\}" },
+		{ "use": "rqw-base-tools: публичный реэкспорт ReadTool/GrepTool/GlobTool", "path": "packages/coding-agent/src/tools/index.ts", "has": "export \\* from \"\\./glob\";\\nexport \\* from \"\\./grep\";[\\s\\S]*export \\* from \"\\./read\";" },
 		{ "use": "rqw-base-tools: ответ read за концом файла без displayContent", "path": "packages/coding-agent/src/tools/read.ts", "has": "appendReadBoundsNotice" },
 		{ "use": "rqw-base-tools: ожидание предшествующих вызовов с побочным эффектом", "path": "packages/agent/src/agent-loop.ts", "has": "earlierSettled" },
 		{ "use": "rqw-base-tools: проброс toolCall в toolContext расширения", "path": "packages/coding-agent/src/extensibility/extensions/runner.ts", "has": "toolCall: delegation\\.context\\.toolCall" },
 		{ "use": "rqw-base-tools: режим меток по модели и доступности edit", "path": "packages/coding-agent/src/utils/file-display-mode.ts", "has": "resolveFileDisplayMode" },
-		{ "use": "rqw-base-tools: режимы edit", "path": "packages/coding-agent/src/edit/settings.ts", "has": "hashline" },
+		{ "use": "rqw-base-tools: режимы edit", "path": "packages/coding-agent/src/edit/settings.ts", "has": "id: \"edit\\.mode\"[\\s\\S]*default: \"hashline\"[\\s\\S]*env: \"PI_EDIT_VARIANT\"" },
 		{ "use": "rqw-base-tools: EditStore и EditSession.apply в natives", "path": "packages/natives/native/index.d.ts", "has": "apply\\(request: EditApplyRequest[\\s\\S]*export declare class EditStore" },
 		{ "use": "rqw-base-tools: коды errorKind частичного edit", "path": "crates/edit/src/error.rs", "has": "\"parse\"[\\s\\S]*\"stale_tag\"[\\s\\S]*\"unknown_tag\"[\\s\\S]*\"other_file_tag\"[\\s\\S]*\"missing_tag\"[\\s\\S]*\"unseen_lines\"[\\s\\S]*\"no_change\"" },
 		{ "use": "rqw-base-tools: условные строки services в bash", "path": "packages/coding-agent/src/prompts/tools/bash.md", "has": "Long-lived services:\n- Use `name` for a supervised server, `ready` to await startup\\. No command `timeout`; pty defaults true\\.\n- ready needs log regex or port \\(both if given\\); host defaults localhost, ready\\.timeout 30s\\.\n- `notify` \\(regex\\) sends each matching output line as a follow-up while the service runs\\.\n\\{% if canManageServices %\\}\n- `o2ctl services add <name> <pid\\|%job>` adopts a job you intentionally backgrounded\\. NEVER adopt another tool's self-managed daemon\\.\n- `o2ctl services list`, `status <name>`, `logs <name> \\[--lines N\\]`, `restart <name>`, `stop <name>`, `detach <name>` \\(unregisters an adopted service without stopping it\\)\\.\n\\{% endif %\\}" },
 		{ "use": "rqw-base-tools texts.wait: строка про вотчер в описании wait", "path": "packages/coding-agent/src/prompts/tools/wait.md", "has": "\n- Need a specific external PID to exit\\? Run `pidwait -p PID` once with a finite timeout\\. For remote state use its blocking watcher \\(e\\.g\\. `gh run watch`\\); only if none exists, use one bounded remote check in bash\\. NEVER ask the user to check back later\\.\n\\{% if endTurn %\\}\n- Nothing left but an expected result or reply\\? End your turn; its arrival wakes you\\. Need the result before you can answer\\? Use `wait`\\.\n" },
-		{ "use": "rqw-windows-pack: слои конфига на VDI", "path": "packages/coding-agent/src/config/config-overlays.ts", "has": "PI_CONFIG_FILES" },
+		{ "use": "rqw-reviewer rqw-gate: archive.messages читает сессию по пути файла", "path": "packages/coding-agent/src/prompts/tools/archive.md", "has": "`messages\\(id, \\{kinds[\\s\\S]*session id prefix or any transcript `file`" },
+		{ "use": "rqw-windows-pack: слои конфига на VDI", "path": "packages/coding-agent/src/config/config-overlays.ts", "has": "process\\.env\\.PI_CONFIG_FILES\\?\\.split\\(path\\.delimiter\\)" },
 		{ "use": "rqw-windows-pack voice: расшифровка берёт глобальный fetch", "path": "packages/ai/src/transcription/openai-transcriptions.ts", "has": "form\\.append\\(\"file\",[\\s\\S]*options\\.fetch \\?\\? fetch[\\s\\S]*/audio/transcriptions" },
 		{ "use": "rqw-windows-pack voice: api openai-transcriptions даёт модели вид stt", "path": "packages/catalog/src/types.ts", "has": "\"openai-transcriptions\": \"stt\"" }
 	],

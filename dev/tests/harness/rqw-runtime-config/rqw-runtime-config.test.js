@@ -27,7 +27,7 @@ test("Sonnet 5.5 xhigh is the default model and unrelated roles and providers st
 	expect(config.disabledProviders).toContain("kiro");
 	expect(config.disabledProviders).not.toContain("google-gemini-cli");
 	for (const name of ["claude", "claude-md", "claude-plugins"]) expect(config.disabledProviders).toContain(name);
-	for (const name of ["openrouter", "zai", "zai-api"]) expect(config.disabledProviders).toContain(name);
+	for (const name of ["openrouter", "zai"]) expect(config.disabledProviders).toContain(name);
 });
 
 const model = (provider, id, contextWindow = 200000) => ({ provider, id, contextWindow });

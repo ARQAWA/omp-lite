@@ -1,5 +1,11 @@
 import { expect, mock, test } from "bun:test";
-mock.module("@oh-my-pi/pi-coding-agent/slash-commands/helpers/active-oauth-account", () => ({ reportMatchesActiveAccount: (report, account) => account.credentialId !== undefined ? (report.metadata?.credentialIds ?? [report.metadata?.credentialId]).includes(account.credentialId) : report.metadata?.email === account.email && report.metadata?.orgId === account.orgId }));
+const sessionActiveAccount = (auth, provider, id) => {
+	const identity = auth?.oauth?.identity?.(provider, id);
+	if (identity) return identity;
+	const sticky = auth?.sessions?.sticky?.(provider, id);
+	return sticky?.credentialId !== undefined ? { credentialId: sticky.credentialId } : undefined;
+};
+mock.module("@oh-my-pi/pi-coding-agent/slash-commands/helpers/active-oauth-account", () => ({ sessionActiveAccount, reportMatchesActiveAccount: (report, account) => account.credentialId !== undefined ? (report.metadata?.credentialIds ?? [report.metadata?.credentialId]).includes(account.credentialId) : report.metadata?.email === account.email && report.metadata?.orgId === account.orgId }));
 const { default: subscriptions } = await import("../../../../src/modules/rqw-harness-interface/subscriptions.js");
 const report = (provider, windows, metadata) => ({ provider, metadata, limits: windows.map(([id, value, scope = { shared: true }]) => ({ scope, window: { id }, amount: { remainingFraction: value } })) });
 const flush = async () => { await Promise.resolve(); await Promise.resolve(); };

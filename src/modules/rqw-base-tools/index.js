@@ -1,6 +1,7 @@
 // RQW Base Tools: Cursor-style file tools over OMP, texts and guards.
-// Marked workaround: the OMP engine and native tool classes are imported from an
+// Marked workaround: the OMP engine and internal helper modules are imported from an
 // extension. OMP has no standard way for it; the guard checks these exports.
+// The native tool classes come from the public `pi.pi` barrel.
 
 import { isUtf8 } from "node:buffer";
 import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
@@ -19,9 +20,6 @@ const MODULES = {
 	[`${OMP}config/model-resolver`]: () => import("@oh-my-pi/pi-coding-agent/config/model-resolver"),
 	[`${OMP}utils/file-display-mode`]: () => import("@oh-my-pi/pi-coding-agent/utils/file-display-mode"),
 	[`${OMP}tools/approval-cache`]: () => import("@oh-my-pi/pi-coding-agent/tools/approval-cache"),
-	[`${OMP}tools/read`]: () => import("@oh-my-pi/pi-coding-agent/tools/read"),
-	[`${OMP}tools/grep`]: () => import("@oh-my-pi/pi-coding-agent/tools/grep"),
-	[`${OMP}tools/glob`]: () => import("@oh-my-pi/pi-coding-agent/tools/glob"),
 	[`${OMP}tools/approval-targets`]: () => import("@oh-my-pi/pi-coding-agent/tools/approval-targets"),
 };
 const size = text => Buffer.byteLength(text);
@@ -49,8 +47,9 @@ const SPECIAL = /\.(?:zip|jar|apk|whl|vsix|tar|tgz|gz|bz2|xz|zst|7z|rar|iso|cab|
 const nativeGlobPattern = (pattern, directory) => (!directory ? /^www\.|[;:]/i : /^(?:[a-z][a-z0-9+.-]*:\/\/|local:\/)|[\\/]local:\/\/(?=[^/]|$)/i).test(pattern);
 const absolute = (cwd, path) => resolve(cwd, (path || ".").replace(/^~(?=\/|$)/, homedir()));
 // An existing literal wins over selector, list and mask syntax.
+const nativeAddress = path => path != null && (typeof path !== "string" || /^[a-z][a-z0-9+.-]*:\/\//i.test(path) || SPECIAL.test(path));
 function localStat(path, cwd, bigint = false) {
-	if (path != null && (typeof path !== "string" || /^[a-z][a-z0-9+.-]*:\/\//i.test(path) || SPECIAL.test(path))) return;
+	if (nativeAddress(path)) return;
 	try {
 		const info = statSync(absolute(cwd, path), { bigint, throwIfNoEntry: false });
 		if (info?.isFile() || info?.isDirectory()) return info;
@@ -92,12 +91,19 @@ async function abortable(signal, run) {
 	finally { signal.removeEventListener("abort", abort); }
 }
 
+// Our own file branches wait for earlier non-read calls; the native tools do it themselves on delegation.
+function waitEarlier(ctx, signal) {
+	const earlier = ctx.toolContext?.toolCall?.earlierSettled?.(call => call.effect !== "read");
+	return earlier && abortable(signal, () => earlier);
+}
+
 async function runRead(params, ctx, signal, onUpdate, load, editable) {
 	const { path, offset, limit } = params;
 	if (offset === undefined && limit === undefined) return delegated(ctx, params, signal, onUpdate, load);
 	if (!integer(offset, -Number.MAX_SAFE_INTEGER) || offset === 0 || !integer(limit, 1)) return answer("offset must be a non-zero integer; limit must be a positive integer", true);
 	signal?.throwIfAborted();
 	if (typeof ctx.invokeTool !== "function") throw new Error("Native read is unavailable.");
+	await waitEarlier(ctx, signal);
 	const full = absolute(ctx.cwd, path), info = localStat(path, ctx.cwd, true);
 	if (!info?.isFile()) return answer(texts.readRangeTarget, true);
 	if (info.size === 0n) return delegated(ctx, { path }, signal, onUpdate, load);
@@ -153,6 +159,7 @@ async function runGlob(params, ctx, signal, onUpdate, load) {
 		return delegateGlob({ path, hidden, gitignore, limit }, ctx, signal, onUpdate, load);
 	}
 	if (!pattern) return delegateGlob({ path: directory, hidden, gitignore, limit }, ctx, signal, onUpdate, load);
+	if (!nativeGlobPattern(pattern, directory)) await waitEarlier(ctx, signal);
 	const root = globRoot(params, ctx.cwd);
 	if (!root) {
 		if (directory && nativeGlobPattern(pattern)) return answer("Use path for a native address or path list.", true);
@@ -240,7 +247,9 @@ async function grepHeader(file, rows, ctx, signal, load, store, editable) {
 
 async function runGrep(params, ctx, signal, onUpdate, load, store, editable) {
 	const { pattern, path, gitignore, output_mode: mode = "content" } = params;
-	const target = !nativeGrep(params) && localStat(path, ctx.cwd);
+	const local = !nativeGrep(params) && !nativeAddress(path);
+	if (local) await waitEarlier(ctx, signal);
+	const target = local && localStat(path, ctx.cwd);
 	if (!target) {
 		const extra = Object.keys(params).filter(key => params[key] !== undefined && !["pattern", "path", "case", "gitignore", "skip"].includes(key));
 		if (extra.length) return answer(`Native grep does not support ${extra.join(", ")}.`, true);
@@ -521,10 +530,6 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 	const z = pi.zod, text = z.string().optional(), flag = z.boolean().optional();
 	const int = z.number().int(), nonnegative = int.min(0).max(Number.MAX_SAFE_INTEGER).optional();
 	let session, keys, store, builtins, natives;
-	const waitEarlier = (ctx, signal) => {
-		const earlier = ctx.toolContext?.toolCall?.earlierSettled?.(call => call.effect !== "read");
-		return earlier && abortable(signal, () => earlier);
-	};
 	const editable = async ctx => {
 		try {
 			const [{ resolveFileDisplayMode }, { formatModelStringWithRouting }] = await Promise.all([load(`${OMP}utils/file-display-mode`), load(`${OMP}config/model-resolver`)]);
@@ -538,8 +543,8 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 		store = natives && new natives.EditStore();
 		const toolSession = { get cwd() { return session.getCwd(); }, settings: pi.pi.settings, hasEditTool: true, getSessionSpawns: () => "*" };
 		try {
-			const [read, grep, glob] = await Promise.all(["read", "grep", "glob"].map(name => load(`${OMP}tools/${name}`)));
-			builtins = { read: new read.ReadTool(toolSession), grep: new grep.GrepTool(toolSession), glob: new glob.GlobTool(toolSession) };
+			const { ReadTool, GrepTool, GlobTool } = pi.pi;
+			builtins = { read: new ReadTool(toolSession), grep: new GrepTool(toolSession), glob: new GlobTool(toolSession) };
 		} catch (error) {
 			warn("native tool import", error);
 			ctx.ui?.notify?.("rqw-base-tools: native tool import failed", "warning");
@@ -566,10 +571,7 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 			"-A": nonnegative, "-B": nonnegative, "-C": nonnegative, "-i": flag, head_limit: nonnegative, offset: nonnegative, multiline: flag,
 			case: flag, gitignore: flag, skip: z.number().nullable().optional(),
 		}),
-		execute: async (_id, params, signal, onUpdate, ctx) => {
-			await waitEarlier(ctx, signal);
-			return runGrep(params, ctx, signal, onUpdate, load, store, await editable(ctx));
-		},
+		execute: async (_id, params, signal, onUpdate, ctx) => runGrep(params, ctx, signal, onUpdate, load, store, await editable(ctx)),
 	});
 	pi.registerTool({
 		name: "glob", label: "glob", loadMode: "essential", strict: false,
@@ -580,10 +582,7 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 		},
 		description: texts.glob,
 		parameters: z.object({ glob_pattern: text, target_directory: text, path: text, hidden: flag, gitignore: flag, limit: z.number().positive().optional() }),
-		execute: async (_id, params, signal, onUpdate, ctx) => {
-			await waitEarlier(ctx, signal);
-			return runGlob(params, ctx, signal, onUpdate, load);
-		},
+		execute: (_id, params, signal, onUpdate, ctx) => runGlob(params, ctx, signal, onUpdate, load),
 	});
 	pi.registerTool({
 		name: "read", label: "read", loadMode: "essential", readsSkillUris: true, strict: false,
@@ -591,10 +590,7 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 		docTopics: () => builtins?.read?.docTopics?.() ?? {},
 		description: texts.read,
 		parameters: z.object({ path: z.string(), offset: z.union([int.min(-Number.MAX_SAFE_INTEGER).max(-1), int.min(1).max(Number.MAX_SAFE_INTEGER)]).optional(), limit: int.min(1).max(Number.MAX_SAFE_INTEGER).optional() }),
-		execute: async (_id, params, signal, onUpdate, ctx) => {
-			await waitEarlier(ctx, signal);
-			return runRead(params, ctx, signal, onUpdate, load, await editable(ctx));
-		},
+		execute: async (_id, params, signal, onUpdate, ctx) => runRead(params, ctx, signal, onUpdate, load, await editable(ctx)),
 	});
 
 	// Only tool definitions change: messages stay as they are.

@@ -2,10 +2,10 @@
 // The harness is taken as it is in the checkout and run against both versions. The report goes to $OMP_UP/scan.md.
 import { existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { arg, changed, check, contract, providerIds, registration, release, run, settingOf, SRC, TMP, toolsOf } from "./lib.js";
+import { arg, changed, changedFiles, check, contract, providerIds, registration, release, run, settingOf, SRC, TMP, toolsOf } from "./lib.js";
 
 const [old, neu] = process.argv.slice(2), repo = resolve(arg("--repo", process.cwd()));
-const before = check(old, repo), after = check(neu, repo);
+const [before, after] = await Promise.all([check(old, repo), check(neu, repo)]);
 const out = { broken: [], regress: [], changed: [], fresh: [] };
 
 // Broken: a gate that fails on the new version. A gate that failed before too is the debt of the checkout, not of this update.
@@ -53,8 +53,8 @@ for (const id of new Set([...Object.keys(before.list), ...Object.keys(after.list
 const was = new Set(providerIds(old)), disabled = new Set(after.config.disabledProviders);
 for (const id of before.models.filter(id => !after.models.includes(id))) out.broken.push(`модель ${id} пропала из каталога`);
 for (const id of providerIds(neu).filter(id => !was.has(id))) out.fresh.push(`провайдер ${id}${disabled.has(id) ? " (закрыт)" : " (открыт)"}`);
-const files = [...new Set(contract.source.map(entry => entry.path))].filter(path => changed(old, neu, [path]));
-for (const entry of contract.source.filter(entry => files.includes(entry.path))) out.changed.push(`опора «${entry.use}»: ${entry.path} менялся`);
+const files = changedFiles(old, neu);
+for (const entry of contract.source.filter(entry => files.has(entry.path))) out.changed.push(`опора «${entry.use}»: ${entry.path} менялся`);
 const prompts = changed(old, neu, ["packages/coding-agent/src/prompts", "packages/coding-agent/src/extensibility/extensions/types.ts", "packages/coding-agent/src/extensibility/shared-events.ts"]);
 
 // The new sources as files, for reading; the shared clone stays on its tag.

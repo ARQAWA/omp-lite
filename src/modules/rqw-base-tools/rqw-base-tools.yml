@@ -4,7 +4,7 @@ grep:
   contextBefore: 3
   contextAfter: 3
 read:
-  defaultLimit: 4000
+  defaultLimit: 3000
   summarize:
     enabled: false
 tools:

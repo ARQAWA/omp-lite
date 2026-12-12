@@ -19,7 +19,7 @@
 	},
 	"notice": {"stripOutputNotice": "function"},
 	"settings": {
-		"read.defaultLimit": 4000,
+		"read.defaultLimit": 3000,
 		"read.summarize.enabled": false,
 		"tools.outputMaxColumns": 0,
 		"edit.mode": "hashline",

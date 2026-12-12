@@ -10,16 +10,22 @@ export const read = path => readFileSync(path, "utf8");
 export const json = path => JSON.parse(read(path));
 export const contract = json(`${HERE}/../contract.json`);
 export const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
+const TOOLS = { read: "ReadTool", grep: "GrepTool", glob: "GlobTool" };
 
 export function run(cmd, { cwd, env, timeout = 180_000 } = {}) {
 	const done = Bun.spawnSync({ cmd, cwd, env: { ...process.env, ...env }, timeout, stdout: "pipe", stderr: "pipe" });
 	return { code: done.exitCode, out: done.stdout.toString(), err: done.stderr.toString() };
 }
+export async function runAsync(cmd, { cwd, env, timeout = 180_000 } = {}) {
+	const child = Bun.spawn({ cmd, cwd, env: { ...process.env, ...env }, timeout, stdout: "pipe", stderr: "pipe" });
+	const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+	return { code, out, err };
+}
 
 // ---- OMP sources: the shared clone, read by tag, never switched ----
 
 const git = (...args) => run(["git", "-C", SRC, ...args]);
-export function source(version) {
+function source(version) {
 	if (git("rev-parse", "-q", "--verify", `refs/tags/v${version}`).code) git("fetch", "-q", "--depth", "1", "origin", "tag", `v${version}`);
 	if (git("rev-parse", "-q", "--verify", `refs/tags/v${version}`).code) throw new Error(`no tag v${version} in ${SRC}`);
 }
@@ -29,12 +35,13 @@ const isCleanCheckout = version => {
 	if (!cleanTag.has(version)) cleanTag.set(version, git("rev-parse", "HEAD").out.trim() === git("rev-parse", `v${version}^{commit}`).out.trim() && !git("status", "--porcelain").out.trim());
 	return cleanTag.get(version);
 };
-export function show(version, path) {
+function show(version, path) {
 	const key = `${version}:${path}`;
 	if (!showCache.has(key)) showCache.set(key, isCleanCheckout(version) && existsSync(`${SRC}/${path}`) ? read(`${SRC}/${path}`) : git("show", `v${version}:${path}`).out);
 	return showCache.get(key);
 }
 export const changed = (old, neu, paths) => git("diff", "--stat", `v${old}`, `v${neu}`, "--", ...paths).out.trim();
+export const changedFiles = (old, neu) => new Set(git("diff", "--name-only", "--no-renames", `v${old}`, `v${neu}`).out.split("\n").filter(Boolean));
 
 // ---- OMP binaries: from the release, checked by its digest ----
 
@@ -49,7 +56,7 @@ export function release(version) {
 	}
 	return Object.fromEntries(json(cache).assets.map(asset => [asset.name, { url: asset.browser_download_url, size: asset.size, sha256: asset.digest.replace("sha256:", "") }]));
 }
-export function binary(version) {
+function binary(version) {
 	const asset = release(version)[`omp-${process.platform}-${process.arch}`], path = `${TMP}/omp-${version}`;
 	const installed = run(["which", "omp"]).out.trim();
 	if (installed && sha256(installed) === asset.sha256) return installed;
@@ -66,7 +73,7 @@ const merge = (into, from) => {
 	for (const [key, value] of Object.entries(from)) into[key] = value && typeof value === "object" && !Array.isArray(value) ? merge(into[key] ?? {}, value) : value;
 	return into;
 };
-export function stage(repo, dir) {
+function stage(repo, dir) {
 	const manifest = json(`${repo}/install.manifest.json`);
 	rmSync(dir, { recursive: true, force: true });
 	for (const { from, to } of manifest.files) {
@@ -180,17 +187,17 @@ export async function composer(bin, repo) {
 }
 
 /** One request, caught before it is sent: a fake key and a scratch agent directory. */
-export function snap(bin, agent, name, { native = false, extensions = [], env = {} } = {}) {
+async function snapAsync(bin, agent, name, { native = false, extensions = [], env = {} } = {}) {
 	const out = `${TMP}/cap-${name}.json`, proj = `${TMP}/proj`;
 	if (!existsSync(`${proj}/.git`)) run(["git", "init", "-q", proj]);
 	rmSync(out, { force: true });
 	const cmd = [bin, "-p", "--no-session", ...(native ? ["--no-extensions"] : []), ...[...extensions, `${HERE}/tap.js`].flatMap(path => ["-e", path]), "--model", contract.snapshotModel, "say ok"];
-	const done = run(cmd, { cwd: proj, env: { PI_CODING_AGENT_DIR: agent, TAP_OUT: out, ANTHROPIC_API_KEY: "sk-ant-fake", ...env } });
+	const done = await runAsync(cmd, { cwd: proj, env: { PI_CODING_AGENT_DIR: agent, TAP_OUT: out, ANTHROPIC_API_KEY: "sk-ant-fake", ...env } });
 	if (!existsSync(out)) throw new Error(`no snapshot ${name}: ${(done.err || done.out).slice(-400)}`);
 	return json(out);
 }
 
-export const bare = name => String(name).replace(/^_/, "");
+const bare = name => String(name).replace(/^_/, "");
 /** Tools of a provider request in any supported shape: name -> description and fields. */
 export function toolsOf(payload) {
 	const list = [payload?.tools, payload?.config?.tools, payload?.request?.tools].filter(Array.isArray).flat().flatMap(tool => tool?.functionDeclarations ?? [tool?.function ?? tool?.toolSpec ?? tool]);
@@ -240,7 +247,7 @@ const events = (repo, manifest) => [...new Set(manifest.files.filter(file => fil
 	return [...text.matchAll(/pi\.on\("([\w.]+)"/g), ...text.matchAll(/for \(const event of \[([^\]]+)\]\) pi\.on\(event/g)].flatMap(found => found[1].match(/[\w.]+/g));
 }))];
 const leaves = (value, path = []) => (value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value).flatMap(([key, inner]) => leaves(inner, [...path, key])) : [[path, value]]);
-export const settingsOf = (bin, agent) => JSON.parse(run([bin, "config", "list", "--json"], { env: { PI_CODING_AGENT_DIR: agent } }).out);
+export const settingsOfAsync = async (bin, agent) => JSON.parse((await runAsync([bin, "config", "list", "--json"], { env: { PI_CODING_AGENT_DIR: agent } })).out);
 /** Setting id of a config path: the longest known prefix; the rest of the path goes into the value. */
 export function settingOf(list, path) {
 	for (let cut = path.length; cut > 0; cut--) {
@@ -248,9 +255,20 @@ export function settingOf(list, path) {
 		if (id in list) return { id, value: path.slice(cut).reduce((value, key) => value?.[key], list[id].value) };
 	}
 }
+const registered = new Map();
+/** Setting id -> file of its `register({ ... })` in the sources of a version: one `git grep` per version. */
+const registrations = version => {
+	if (!registered.has(version)) {
+		const files = new Map(), prefix = `v${version}:`;
+		for (const line of git("grep", "-n", "-F", 'id: "', `v${version}`, "--", "packages/coding-agent/src").out.split("\n"))
+			for (const [, id] of line.matchAll(/id: "([^"]+)"/g)) if (!files.has(id)) files.set(id, line.slice(prefix.length).split(":")[0]);
+		registered.set(version, files);
+	}
+	return registered.get(version);
+};
 /** The `register({ ... })` block of a setting in the sources of a version. */
 export function registration(version, id) {
-	const file = git("grep", "-l", "-F", `id: "${id}"`, `v${version}`, "--", "packages/coding-agent/src").out.split("\n")[0]?.split(":").slice(1).join(":");
+	const file = registrations(version).get(id);
 	if (!file) return "";
 	const text = show(version, file), at = text.indexOf(`id: "${id}"`);
 	return text.slice(text.lastIndexOf("register(", at), text.indexOf("});", at));
@@ -263,7 +281,7 @@ export const modelsOf = config => [...new Set([...config.enabledModels, ...Objec
  * The harness of `repo` against OMP `version`: every reliance of the harness on OMP, one row each.
  * A row: { id, ok, detail }. Scan runs it for the new version, verify for the installed one.
  */
-export function check(version, repo) {
+export async function check(version, repo) {
 	source(version);
 	const bin = binary(version), { dir: agent, config, manifest } = stage(repo, `${TMP}/agent-${version}`);
 	const rows = [], row = (id, ok, detail = "") => rows.push({ id, ok: Boolean(ok), detail: ok ? "" : String(detail) });
@@ -271,13 +289,13 @@ export function check(version, repo) {
 
 	// imports: one extension that loads every OMP module the harness loads
 	const reference = json(`${repo}/${contract.guard.reference}`), wanted = imports(repo, manifest, reference), kinds = { ...reference.engine, ...reference.notice };
-	const probe = `${TMP}/imp-${version}.js`, impOut = `${TMP}/imp-${version}.json`, classes = { read: "ReadTool", grep: "GrepTool", glob: "GlobTool" };
+	const probe = `${TMP}/imp-${version}.js`, impOut = `${TMP}/imp-${version}.json`;
 	rmSync(impOut, { force: true });
-	writeFileSync(probe, `import { writeFileSync } from "node:fs";\nconst out = {}, classes = {};\n${Object.entries(wanted).map(([spec, names]) => {
-		const name = Object.keys(classes).find(name => spec === `@oh-my-pi/pi-coding-agent/tools/${name}`);
-		return `try { const m = await import(${JSON.stringify(spec)}); out[${JSON.stringify(spec)}] = Object.fromEntries(${JSON.stringify(names)}.map(n => [n, typeof n.split(".").reduce((v, k) => v?.[k], m)])); ${name ? `classes[${JSON.stringify(name)}] = m[${JSON.stringify(classes[name])}];` : ""} } catch (error) { out[${JSON.stringify(spec)}] = String(error.message); }`;
-	}).join("\n")}\nexport default function (pi) { pi.on("session_start", (_event, ctx) => {\nconst session = { cwd: ctx.cwd, settings: pi.pi.settings, hasEditTool: true, getSessionSpawns: () => "*" }, schemas = {}, errors = {};\nfor (const name of ${JSON.stringify(Object.keys(classes))}) try { const tool = new classes[name](session); schemas[name] = tool.parameters.toJsonSchema(); } catch (error) { errors[name] = String(error.message); }\nwriteFileSync(process.env.IMP_OUT, JSON.stringify({ imports: out, schemas, errors }));\n}); }\n`);
-	const plain = snap(bin, agent, `${version}-native`, { native: true, extensions: [probe], env: { IMP_OUT: impOut } }), full = snap(bin, agent, `${version}-full`);
+	// The tools come from the public export `pi.pi`: the probe checks they are there and builds each with the session the harness gives it.
+	writeFileSync(probe, `import { writeFileSync } from "node:fs";\nconst out = {};\n${Object.entries(wanted).map(([spec, names]) =>
+		`try { const m = await import(${JSON.stringify(spec)}); out[${JSON.stringify(spec)}] = Object.fromEntries(${JSON.stringify(names)}.map(n => [n, typeof n.split(".").reduce((v, k) => v?.[k], m)])); } catch (error) { out[${JSON.stringify(spec)}] = String(error.message); }`).join("\n")}\nexport default function (pi) { pi.on("session_start", (_event, ctx) => {\nconst session = { cwd: ctx.cwd, settings: pi.pi.settings, hasEditTool: true, getSessionSpawns: () => "*" }, schemas = {}, errors = {};\nout["pi.pi"] = {};\nfor (const [name, Class] of Object.entries(${JSON.stringify(TOOLS)})) { out["pi.pi"][Class] = typeof pi.pi[Class]; try { schemas[name] = new pi.pi[Class](session).parameters.toJsonSchema(); } catch (error) { errors[name] = String(error.message); } }\nwriteFileSync(process.env.IMP_OUT, JSON.stringify({ imports: out, schemas, errors }));\n}); }\n`);
+	// The three runs share nothing but the staged agent directory: they go side by side.
+	const [plain, full, list] = await Promise.all([snapAsync(bin, agent, `${version}-native`, { native: true, extensions: [probe], env: { IMP_OUT: impOut } }), snapAsync(bin, agent, `${version}-full`), settingsOfAsync(bin, agent)]);
 	// An import the extension loader refuses (a removed module path) leaves no file: that is a row, not a crash.
 	const captured = existsSync(impOut) ? json(impOut) : { imports: { "проба импортов": "расширение не загрузилось" }, schemas: {}, errors: {} };
 	for (const [spec, names] of Object.entries(captured.imports)) {
@@ -302,7 +320,6 @@ export function check(version, repo) {
 	wire(full.payload, row);
 
 	// settings: our keys are known and take effect
-	const list = settingsOf(bin, agent);
 	for (const [path, value] of leaves(config)) {
 		const setting = settingOf(list, path);
 		row(`настройка ${path.join(".")}`, setting && JSON.stringify(setting.value) === JSON.stringify(value), setting ? `действует ${JSON.stringify(setting.value)}, у нас ${JSON.stringify(value)}` : "OMP такой настройки не знает");

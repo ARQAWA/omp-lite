@@ -43,7 +43,7 @@ function setup(natives = engine(), current = reference.settings, cwd = "/repo") 
 		approvalCacheTargets = args => [`${name} ${args?.path ?? "."}`];
 	};
 	plugin(
-		{ zod: { string: () => field({ type: "string" }), boolean: () => field({ type: "boolean" }), number: () => field({ type: "number" }), enum: field, union: items => field({ anyOf: items.map(item => item.doc) }), object: shape => ({ ...shape, toJsonSchema: () => ({ properties: Object.fromEntries(Object.entries(shape).map(([key, value]) => [key, value.doc])) }) }) }, pi: { settings: current }, logger: { warn: (...entry) => logs.push(entry) }, getActiveTools: () => active, on: (name, fn) => (handlers[name] = fn), registerTool: tool => tools.push(tool) },
+		{ zod: { string: () => field({ type: "string" }), boolean: () => field({ type: "boolean" }), number: () => field({ type: "number" }), enum: field, union: items => field({ anyOf: items.map(item => item.doc) }), object: shape => ({ ...shape, toJsonSchema: () => ({ properties: Object.fromEntries(Object.entries(shape).map(([key, value]) => [key, value.doc])) }) }) }, pi: { settings: current, ReadTool: Base("read"), GrepTool: Base("grep"), GlobTool: Base("glob") }, logger: { warn: (...entry) => logs.push(entry) }, getActiveTools: () => active, on: (name, fn) => (handlers[name] = fn), registerTool: tool => tools.push(tool) },
 		async name => name.endsWith("pi-natives") ? { FileType: { File: 1 }, EditSession, EditStore: class {
 			seen = []; snapshots = new Map(); lines = new Map();
 			recordSnapshot(path, text, lines) { this.snapshots.set(path, text); this.lines.set(path, lines); return "ABCD"; }
@@ -56,7 +56,6 @@ function setup(natives = engine(), current = reference.settings, cwd = "/repo") 
 			: name.endsWith("model-resolver") ? { formatModelStringWithRouting: model => `${model.provider}/${model.id}` }
 			: name.endsWith("file-display-mode") ? { resolveFileDisplayMode: session => ({ hashLines: session.hasEditTool && session.settings["edit.mode"] === "hashline" && !session.getActiveModelString()?.includes("deepseek") }) }
 			: name.endsWith("tools/output-meta-format") ? { stripOutputNotice: (text, meta) => meta.notice && text.endsWith(meta.notice) ? text.slice(0, -meta.notice.length) : text }
-			: name.endsWith("tools/read") ? { ReadTool: Base("read") } : name.endsWith("tools/grep") ? { GrepTool: Base("grep") } : name.endsWith("tools/glob") ? { GlobTool: Base("glob") }
 			: { approvalDirectoryKey: dir => `${dir}/`, approvalTreeSearchKey: key => `tree ${key}`, approvalCacheKeyForPath: path => path },
 	);
 	const ctx = { cwd, model: { provider: "anthropic", id: "sonnet" }, agent: { kind: "main" }, ui: { notify: message => seen.push(message) }, sessionManager: { getSessionId: () => "one", getCwd: () => cwd } };
@@ -595,7 +594,16 @@ test("read, grep and glob wait for earlier non-read calls via earlierSettled bef
 		await pending;
 		expect(order).toEqual(["edit", name]);
 	}
-	const cancelled = setup(undefined, undefined, dir), abort = new AbortController(), held = batch({ name: "bash", effect: "exec" });
+	// Delegation to the native tools does not wait here: the native tool orders itself.
+	const held = batch({ name: "bash", effect: "exec" }), delegatedTo = [];
+	for (const [name, args] of [["read", { path: "skill://x" }], ["grep", { pattern: "a", path: "skill://x" }], ["glob", { path: "skill://*.md" }]]) {
+		const { tools, ctx } = setup(undefined, undefined, dir);
+		ctx.toolContext = held.toolContext;
+		ctx.invokeTool = async () => (delegatedTo.push(name), { content: [{ type: "text", text: "native" }] });
+		expect((await tools.find(t => t.name === name).execute("x", args, undefined, undefined, ctx)).content[0].text).toBe("native");
+	}
+	expect(delegatedTo).toEqual(["read", "grep", "glob"]);
+	const cancelled = setup(undefined, undefined, dir), abort = new AbortController();
 	cancelled.ctx.toolContext = held.toolContext;
 	const waiting = cancelled.tools.find(tool => tool.name === "read").execute("r", { path: "created.txt", offset: 1 }, abort.signal, undefined, cancelled.ctx);
 	abort.abort();

@@ -11,7 +11,9 @@ test("rqw-gate sends both reviewer texts to Sonnet High, then to Terra High", as
 	for (const name of ["lost", "extra"]) {
 		expect(gate).toContain(`skill://rqw-gate/${name}.md`);
 		expect(await Bun.file(`${dir}/skills/rqw-gate/${name}.md`).exists()).toBe(true);
+		expect(await Bun.file(`${dir}/skills/rqw-gate/${name}.md`).text()).toContain('archive.messages(session, { kinds: ["user"]');
 	}
+	expect(gate).toContain('archive.messages(session, { kinds: ["user"]');
 });
 
 test("skills: the entry and the hidden procedure, the retired ones are gone", async () => {
