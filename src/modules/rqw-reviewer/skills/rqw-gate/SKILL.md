@@ -19,17 +19,17 @@ A session without the `task` tool tells its parent and stops. In a subagent the 
 ## 2. Handoff
 The handoff is the `task` text for the reviewers. A reviewer sees nothing else of this conversation.
 Copy the owner's words, never retell them. A requirement you leave out is lost: the reviewer cannot find it.
-After a compaction your context holds a summary, not the owner's words. Read earlier owner messages first with `eval`: `const rows = await archive.messages(session, { kinds: ["user"], limit: 10000, silent: true })`, where `session` is the path from `echo "$PI_SESSION_FILE"`, and print only the needed messages from `rows`. Never parse the `.jsonl` yourself.
+After a compaction your context holds a summary, not the owner's words. Read earlier owner messages first with `eval`: `const rows = await archive.messages(session, { kinds: ["user", "assistant", "call", "result"], limit: 10000, silent: true })`, where `session` is the path from `echo "$PI_SESSION_FILE"`, and print only the needed messages from `rows`. Never parse the `.jsonl` yourself.
 Fill this form: every section, in this order, nothing else.
 ```
 session: <`echo "$PI_SESSION_FILE"` in bash; no session file: `none`>
 repo: <directory where the work lives>
 base: <commit the task started from; no git: `none`>
-scope: <owner's words given with this call, verbatim>
+scope: <ONLY verbatim owner words given with this call; review artifacts like `PLAN.md`/`scan.md` go in `Work`, never `scope:`>
 
 ## Owner words
-<Every owner message of the task, oldest first, verbatim, each after a `[<n>]` line: orders, corrections, answers, approvals, skill/goal words.>
-<Before an answer or approval: `to: "<your question or proposal, copied>"`.>
+<Copy ALL in-period owner `user` messages AND all `ask` answers (paired from `call` and `result` by `callId`, including form options, custom notes, and answers) oldest first, verbatim, each after a `[<n>]` line: orders, corrections, answers, approvals, skill/goal words.>
+<Before an answer or approval: `to: "<verbatim text copied directly from the actual `assistant` message or `ask` prompt>"` (never edited or rewritten).>
 <Document named by the owner as the order: `document: <path>` (or its text below if not on disk as given).>
 <Owner message of the same period about another task: `[<n>] other task: <its first words>`.>
 <Not owner words: your own text, a goal objective you wrote, skill bodies, summaries, tool results.>
@@ -61,13 +61,13 @@ scope: <owner's words given with this call, verbatim>
 
 ## 4. Findings
 1. Before you fix anything, open the place in the work yourself. The finding is right and it is about the order: fix it. A fix is the smallest one: first remove, then change, add only what the owner named.
-2. The finding is wrong or not about the order: object. An argument is a place in the work, owner words, or a sign that the finding is not a finding: a "what if" scenario, a request to add what the owner did not name, a method or a style the owner did not name, a step after the review, or minimum changes required by repository rules.
+2. The finding is wrong or not about the order: object. An argument is a place in the work, owner words, or a sign that the finding is not a finding: a "what if" scenario, a request to add what the owner did not name, a method or a style the owner did not name, a step after the review, or minimum changes required by repository rules. A proven `serious` finding (including `no requirement` extras or unjustified weakening of an existing rule, setting, test expectation, reference, or judge) closes ONLY via a verified fix or explicit owner decision — NEVER unilateral author `settled`.
 3. Append to the handoff a block `## Round <n>`: for each finding its text, then `fixed: <where>` or `settled: <your objection>`. Update `Work` when a fix touched a new file.
-4. A reviewer raised a `settled` finding again at the same place, or demanded reverting an earlier `fixed` change without proving a new factual contradiction or broken order: do not revert and do not reopen it; record it as `settled`.
+4. A reviewer raised a `settled` finding again at the same place (on a wrong/out-of-order finding, never a proven `serious` one), or demanded reverting an earlier `fixed` change without proving a new factual contradiction or broken order: do not revert and do not reopen it; record it as `settled`.
 5. The reviewer called `extra` a part you think is critical: the owner decides. Ask the owner nothing else during the review.
 
 ## 5. Accepted
-1. A round is clean when both answers have zero `serious` findings (line 1 `CLEAN`, or `FINDINGS` with only `level: note`), or when every `serious` finding is a repeated `settled` finding or an unproven reversal of an earlier `fixed` change.
+1. A round is clean when both answers have zero `serious` findings (line 1 `CLEAN`, or `FINDINGS` with only `level: note`), or when every `serious` finding is a repeated `settled` finding on a wrong/out-of-order finding (never a proven `serious` finding) or an unproven reversal of an earlier `fixed` change.
 2. One clean round: accepted.
 3. Report once, at the end: the verdict, the number of rounds, the settled findings and the notes, one line each.
 
@@ -76,7 +76,7 @@ scope: <owner's words given with this call, verbatim>
 - No model but these two.
 
 ## Gotchas
-- **Compaction summary in `Owner words`**: paraphrased or summarized owner text triggers `BROKEN [<n>] is not in the session`; always copy verbatim messages after compaction via `const rows = await archive.messages(session, { kinds: ["user"], limit: 10000, silent: true })` in `eval` (binding `rows` with `silent: true` avoids dumping the whole transcript into context), never from raw `.jsonl`.
+- **Compaction summary in `Owner words`**: paraphrased or summarized owner text triggers `BROKEN <reason>`; always copy verbatim `user` messages, `ask` answers (`call`/`result` paired by `callId`), and verbatim `to:` prompts via `const rows = await archive.messages(session, { kinds: ["user", "assistant", "call", "result"], limit: 10000, silent: true })` in `eval` (binding `rows` with `silent: true` avoids dumping the whole transcript into context), never from raw `.jsonl`.
 - **Reading or inlining `lost.md` / `extra.md`**: opening or pasting reviewer prompt files wastes main context; pass only `skill://rqw-gate/lost.md` and `skill://rqw-gate/extra.md`.
 - **`note`-only `FINDINGS`**: if a reviewer writes `FINDINGS` on line 1 with zero `level: serious` items, do not run section 4; treat it as `CLEAN` to avoid a wasted round.
 - **Reopening `settled` findings or pendulum reversals**: fixing a repeated `settled` finding or reverting an earlier `fixed` change without a new proven factual error triggers wasted pendulum rounds; keep it closed as `settled`.

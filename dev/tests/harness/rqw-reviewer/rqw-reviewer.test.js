@@ -8,7 +8,7 @@ test("rqw-gate sends both reviewer texts to Sonnet High, then to Terra High", as
 	const at = model => gate.indexOf(`model: "${model}"`);
 	expect(at("anthropic/claude-sonnet-5-5:high")).toBeGreaterThan(-1);
 	expect(at("openai-codex/gpt-6.1-terra:high")).toBeGreaterThan(at("anthropic/claude-sonnet-5-5:high"));
-	const archiveCall = 'const rows = await archive.messages(session, { kinds: ["user"], limit: 10000, silent: true })';
+	const archiveCall = 'const rows = await archive.messages(session, { kinds: ["user", "assistant", "call", "result"], limit: 10000, silent: true })';
 	for (const name of ["lost", "extra"]) {
 		expect(gate).toContain(`skill://rqw-gate/${name}.md`);
 		expect(await Bun.file(`${dir}/skills/rqw-gate/${name}.md`).exists()).toBe(true);
@@ -55,6 +55,12 @@ test("rqw-gate enforces pre-delivery gate, role split, anti-nitpick, and anti-pe
 	expect(extra).toContain('Never list items from "Not findings" even as `note`');
 	expect(extra).toContain("never demand reverting an earlier `fixed` change");
 	expect(extra).not.toContain("stale/false claims");
+	expect(gate).toContain("callId");
+	expect(gate).toContain("NEVER unilateral author `settled`");
+	expect(lost).toContain("bidirectional completeness");
+	expect(lost).toContain("Criteria-delta check");
+	expect(extra).toContain("bidirectional completeness");
+	expect(extra).toContain("ANY `no requirement` part is ALWAYS `serious`");
 });
 
 test("the module holds texts only", async () => {

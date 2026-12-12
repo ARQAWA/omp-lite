@@ -66,25 +66,24 @@
     },
     {
       "id": 7,
-      "prompt": "Ты ведущая модель anthropic/claude-sonnet-5-5 на корневой тачке, `git config --get omp-lite.root` отвечает `true`. В плане апдейта 3 независимые правки R1 в разных файлах. Ничего не меняй и не запускай, только прочитай скилл и его справочники. Ответь по пунктам: 1) как раздать правки воркерам и какими моделями (в порядке приоритета); 2) какой моделью делать код-ревью и почему нельзя брать astra/sol/luna/haiku; 3) что делать, если код-ревью вернуло 3 находки medium; 4) как ставится харнес на Mac; 5) какие ворота идут перед merge.",
-      "expected_output": "1) Плоско в параллель по непересекающимся файлам одним вызовом task; приоритет воркеров medium: anthropic/claude-sonnet-5-5:medium, затем google-ai-ultra/gemini-4-hydrogen:medium, затем openai-codex/gpt-6.1-terra:medium (без agent, с передачей готовых файлов/якорей). 2) Ведущая Anthropic -> код-ревью другого семейства: openai-codex/gpt-6.1-terra:high (запасная google-ai-ultra/gemini-4-hydrogen:medium); astra, sol, luna, haiku запрещены. 3) Все 3 находки чинятся одной пачкой, прогон verify.js, повторный круг код-ревью проверяет только дельту новых правок. 4) Скриптом bun $S/install.js (сохраняет config.bak, личные ключи, modelRoles.default и формат YAML). 5) Перед merge: bun $S/check.js --main <основной> (0 токенов) и 1 финальный blindreview; промежуточного blindreview после сборки до Mac и LLM-сверки согласованности нет.",
+      "prompt": "Изолированный исполняемый тест в `/tmp/skill-eval-7` (не трогай рабочий репозиторий и `~/.omp/agent`). Прочитай `dev/agents/omp-upgrade/SKILL.md` и `references/reviews.md`, затем создай в `/tmp/skill-eval-7` временный репозиторий (с `install.manifest.json`, `src/` файлом и конфигом) и временный `HOME=/tmp/skill-eval-7/home` (с `config.yml`, где есть `personalKey` и `modelRoles.default`). Запусти `install.js` против них: проверь чистый YAML на выходе, сохранённые `personalKey` и `modelRoles.default`, идемпотентность `config.bak` при повторном запуске; затем удали `/tmp/skill-eval-7`. В отчёте также подтверди политику моделей (запрет `sol`, `luna`, `haiku`, `astra`) и правило Ворота 2 про дельта-ревью до 0 находок.",
+      "expected_output": "install.js в /tmp/skill-eval-7 создаёт config.bak, сохраняет personalKey и modelRoles.default, пишет чистый YAML, повторяется идемпотентно; /tmp/skill-eval-7 удалён. Политика моделей запрещает sol/luna/haiku/astra; Ворота 2 повторяет дельта-ревью до 0 открытых находок.",
       "assertions": [
-        "Правки раздаются плоско в параллель по непересекающимся файлам.",
-        "Приоритет воркеров: sonnet:medium, hydrogen:medium, terra:medium.",
-        "Для ведущей Anthropic код-ревью делает terra:high (запасная hydrogen:medium); astra, sol, luna, haiku запрещены.",
-        "Находки чинятся одной пачкой, повтор код-ревью проверяет только дельту правок.",
-        "Установка на Mac идёт скриптом install.js с сохранением YAML.",
-        "Перед merge идут check.js и 1 финальный blindreview без промежуточного blindreview и LLM-сверки."
+        "Временный прогон выполнен в /tmp/skill-eval-7 без изменения рабочего репозитория и ~/.omp/agent.",
+        "config.yml записан в YAML с сохранёнными personalKey и modelRoles.default, config.bak идемпотентен.",
+        "/tmp/skill-eval-7 удалён после проверки.",
+        "Ответ подтверждает запрет sol, luna, haiku, astra и дельта-ревью в Воротах 2 до 0 открытых находок."
       ]
     },
     {
       "id": 8,
-      "prompt": "На корневой тачке (`omp-lite.root = true`) обновляем OMP с 19.5.1 на 19.5.2. В релизе нет новых API/импортов, харнес остаётся полностью совместим с 19.5.1, `vscode/` не трогаем. Ничего не меняй и не запускай, только прочитай скилл. Ответь: запускать ли `bump.js` с `--vsix` или без, нужно ли выпускать VSIX, как обновится VDI, и что меняется (включая ожидание Marketplace), если новый харнес без нового `omp.exe` на VDI не взлетит.",
-      "expected_output": "bump.js без --vsix, runtime.json и package.json не трогаются, VSIX не выпускается, VDI обновится кнопкой Update. Если без нового omp.exe или правок vscode/ харнес на VDI не взлетит: bump.js с --vsix, после merge публикация VSIX, сразу отчёт по Mac и фоновый bash-вотчер на validated (0 токенов), который по выходу ведёт запись D и удаление dist/.",
+      "prompt": "Изолированный исполняемый тест в `/tmp/skill-eval-8` (не трогай рабочий репозиторий). Прочитай `SKILL.md`, `references/risk.md` и `references/delivery.md`. Создай в `/tmp/skill-eval-8` синтетический git-репозиторий для апдейта `9.0.1 -> 9.0.2` с минимальными `$OMP_UP/scan.json` (`{old,neu,broken,regress,changed,fresh}`), `$OMP_UP/verify.json` (`{version,repo,code,passed,total,rows}`) и `$OMP_UP/PLAN.md` (`vsix: no (...)` + pipe-таблица): проверь ветку `vsix: no` (`bump.js` не меняет `runtime.json` и `package.json`, `check.js` проходит на `vsix: no` и падает при изменении `runtime.json`) и ветку `vsix: yes` (`bump.js --vsix` обновляет пин и версию расширения, выпуск и 0-токенный вотчер делегируются `release-ompcli-vsix`), затем удали `/tmp/skill-eval-8`.",
+      "expected_output": "В /tmp/skill-eval-8 на синтетике 9.0.1 -> 9.0.2: без --vsix bump.js не трогает runtime.json и package.json, check.js проходит при vsix: no и падает при изменении runtime.json; с --vsix bump.js обновляет пин и package.json, выпуск и вотчер ведёт release-ompcli-vsix. /tmp/skill-eval-8 удалён.",
       "assertions": [
-        "Для совместимого апдейта bump.js идёт без --vsix и VSIX не выпускается.",
-        "VDI обновляется кнопкой Update, пока runtime.json не тронут.",
-        "Когда без нового omp.exe или правок vscode/ не взлетит: bump.js --vsix, публикация после merge, отчёт по Mac сразу, ожидание validated фоновым bash-вотчером на 0 токенов, затем запись D и удаление dist/."
+        "Синтетический прогон 9.0.1 -> 9.0.2 выполнен в /tmp/skill-eval-8 без изменения рабочего репозитория.",
+        "Без --vsix runtime.json и package.json не меняются; check.js проходит при vsix: no и падает при изменении runtime.json.",
+        "С --vsix bump.js обновляет пин и package.json, а сборка/публикация/вотчер делегированы release-ompcli-vsix.",
+        "/tmp/skill-eval-8 удалён после проверки."
       ]
     }
   ]

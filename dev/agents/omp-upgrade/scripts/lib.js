@@ -69,17 +69,22 @@ function binary(version) {
 
 // ---- the harness as the manifest installs it, in a scratch agent directory ----
 
-const merge = (into, from) => {
-	for (const [key, value] of Object.entries(from)) into[key] = value && typeof value === "object" && !Array.isArray(value) ? merge(into[key] ?? {}, value) : value;
-	return into;
+export const isMap = v => Boolean(v && typeof v === "object" && !Array.isArray(v));
+export const merge = (into, from) => {
+	const out = isMap(into) ? { ...into } : {};
+	for (const [key, value] of Object.entries(from)) out[key] = isMap(value) ? merge(out[key], value) : value;
+	return out;
 };
-function stage(repo, dir) {
-	const manifest = json(`${repo}/install.manifest.json`);
-	rmSync(dir, { recursive: true, force: true });
+export function copyManifestFiles(repo, dir, manifest) {
 	for (const { from, to } of manifest.files) {
 		mkdirSync(dirname(`${dir}/${to}`), { recursive: true });
 		cpSync(`${repo}/${from}`, `${dir}/${to}`);
 	}
+}
+function stage(repo, dir) {
+	const manifest = json(`${repo}/install.manifest.json`);
+	rmSync(dir, { recursive: true, force: true });
+	copyManifestFiles(repo, dir, manifest);
 	const config = manifest.config.reduce((all, part) => merge(all, Bun.YAML.parse(read(`${repo}/${part.from}`))), {});
 	// JSON is YAML.
 	writeFileSync(`${dir}/config.yml`, JSON.stringify(config, null, 1));
@@ -288,7 +293,7 @@ export const modelsOf = config => [...new Set([...config.enabledModels, ...Objec
  * The harness of `repo` against OMP `version`: every reliance of the harness on OMP, one row each.
  * A row: { id, ok, detail }. Scan runs it for the new version, verify for the installed one.
  */
-export async function check(version, repo) {
+export async function check(version, repo, { skipSource = false } = {}) {
 	source(version);
 	const bin = binary(version), { dir: agent, config, manifest } = stage(repo, `${TMP}/agent-${version}`);
 	const rows = [], row = (id, ok, detail = "") => rows.push({ id, ok: Boolean(ok), detail: ok ? "" : String(detail) });
@@ -339,7 +344,7 @@ export async function check(version, repo) {
 	const models = modelsOf(config).filter(id => catalog.has(id));
 
 	// source anchors
-	for (const entry of contract.source) row(`опора: ${entry.use}`, new RegExp(entry.has).test(show(version, entry.path)), `в ${entry.path} нет /${entry.has}/`);
+	if (!skipSource) for (const entry of contract.source) row(`опора: ${entry.use}`, new RegExp(entry.has).test(show(version, entry.path)), `в ${entry.path} нет /${entry.has}/`);
 	return { rows, bin, agent, config, manifest, plain, full, list, models };
 }
 

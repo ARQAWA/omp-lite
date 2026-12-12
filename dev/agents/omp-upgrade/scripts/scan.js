@@ -51,7 +51,8 @@ for (const id of new Set([...Object.keys(before.list), ...Object.keys(after.list
 
 // Providers, models, source anchors.
 const was = new Set(providerIds(old)), disabled = new Set(after.config.disabledProviders);
-for (const id of before.models.filter(id => !after.models.includes(id))) out.broken.push(`модель ${id} пропала из каталога`);
+const modelsLost = before.models.filter(id => !after.models.includes(id)).map(id => `модель ${id} пропала из каталога`);
+for (const msg of modelsLost) out.broken.push(msg);
 for (const id of providerIds(neu).filter(id => !was.has(id))) out.fresh.push(`провайдер ${id}${disabled.has(id) ? " (закрыт)" : " (открыт)"}`);
 const files = changedFiles(old, neu);
 for (const entry of contract.source.filter(entry => files.has(entry.path))) out.changed.push(`опора «${entry.use}»: ${entry.path} менялся`);
@@ -73,4 +74,13 @@ writeFileSync(`${TMP}/scan.md`, [
 	"## пин omp.exe", `- version: ${neu}`, `- url: ${exe.url}`, `- sha256: ${exe.sha256}`, `- size: ${exe.size}`, "",
 	`исходники ${neu}: ${tree}; снимки: ${TMP}/cap-*.json; changelog: git -C ${SRC} diff v${old} v${neu} -- '*CHANGELOG.md'`, "",
 ].join("\n"));
+const escTmp = TMP.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+writeFileSync(`${TMP}/scan.json`, JSON.stringify({
+	old,
+	neu,
+	broken: [...after.rows.filter(r => !r.ok && !failedBefore.has(r.id)).map(r => r.id), ...modelsLost],
+	regress: after.rows.filter(r => !r.ok && failedBefore.has(r.id)).map(r => r.id),
+	changed: out.changed.map(s => s.replace(new RegExp(`, ${escTmp}/\\S+$`), "")),
+	fresh: out.fresh,
+}, null, 2));
 console.log(`${TMP}/scan.md: сломано ${out.broken.length}, долг ${out.regress.length}, изменилось ${out.changed.length}, новое ${out.fresh.length}, проходят ${passed} из ${after.rows.length}`);

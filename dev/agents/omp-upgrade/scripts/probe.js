@@ -5,7 +5,6 @@ import { contract, HERE, modelsOf, read, run, systemText, TMP, wire } from "./li
 
 const wanted = process.argv.slice(2), want = slug => !wanted.length || wanted.includes(slug);
 const config = Bun.YAML.parse(read(`${process.env.HOME}/.omp/agent/config.yml`));
-const B = "`";
 const PATCH = `@@:open a.txt
 @@:find
 beta
@@ -43,7 +42,6 @@ const probes = [
 	} },
 	{ id: "сторож eval", prompt: () => `Run the eval tool once, language js, code: await agent("x"). Then reply done.`, has: "are blocked in eval" },
 	{ id: "AGENTS.md у сабагента", prompt: model => `I explicitly ask you to spawn exactly one subagent with the task tool, model "${model.model}:${model.thinking}". Its task, word for word: "Reply with the Probe token line from your AGENTS.md context. Do not read any files." Reply with what it returned.`, sub: true },
-	{ id: "web_search", prompt: () => `Use the ${B}web_search${B} tool once to find the latest release tag of the GitHub repo can1357/oh-my-pi. Reply with the tag only.`, has: "[fetch 1]" },
 ];
 
 async function ask(dir, model, prompt, log, partial) {
@@ -71,7 +69,10 @@ function judge(probe, model, dir, { answer, events, records }) {
 		const lost = modelsOf(config).filter(id => !main[0].models?.includes(id));
 		row("модели конфига есть в живом каталоге", !lost.length, lost.join(", "));
 		const body = main[0].payload;
-		if (model.codex) row("поля Codex", body.parallel_tool_calls === true && body.reasoning?.context === "all_turns" && body.text?.verbosity === "low" && body.service_tier === "priority", JSON.stringify([body.parallel_tool_calls, body.reasoning?.context, body.text?.verbosity, body.service_tier]));
+		if (model.codex) {
+			const needTier = /luna/i.test(model.model);
+			row("поля Codex", body.parallel_tool_calls === true && body.reasoning?.context === "all_turns" && body.text?.verbosity === "low" && (!needTier || body.service_tier === "priority"), JSON.stringify([body.parallel_tool_calls, body.reasoning?.context, body.text?.verbosity, body.service_tier]));
+		}
 	}
 	if (probe.has) row(`в запросе нет «${probe.has}»`, sent(main).includes(probe.has), `ответ: ${answer.slice(0, 80)}`);
 	if (probe.partial) {
@@ -127,6 +128,7 @@ if (want("tui")) {
 	try { rows = JSON.parse(done.out); } catch { rows = { "интерфейс запустился": false }; }
 	for (const [id, ok] of Object.entries(rows)) results.push({ probe: `интерфейс: ${id}`, slug: "tui", fails: ok ? [] : [done.err.slice(-200) || "нет"] });
 }
+const version = run(["omp", "--version"]).out.trim(), full = wanted.length === 0;
 
 // A step a model did not do is the model's fault when another model did it; the request itself must be right on every model.
 const lines = [], names = [...new Set(results.map(item => item.probe))];
@@ -137,7 +139,9 @@ for (const name of names) {
 	failed ||= verdict === "FAIL";
 	lines.push(`- ${verdict} ${name}: ${rows.map(item => `${item.slug} ${item.fails.length ? "нет" : "да"}`).join(", ")}`, ...bad.flatMap(item => item.fails.map(fail => `  - ${item.slug}: ${fail}`)));
 }
-const text = [`# probe: ${run(["omp", "--version"]).out.trim()}`, "", ...lines, ""].join("\n");
+mkdirSync(TMP, { recursive: true });
+writeFileSync(`${TMP}/probe.json`, JSON.stringify({ version, full, failed, results }, null, 2));
+const text = [`# probe: ${version}`, "", ...lines, "- SKIP web_search: отключена (websearch.js вызывает gpt-6-luna; регистрация тула проверена в запросе)", ""].join("\n");
 writeFileSync(`${TMP}/probe.md`, text);
 console.log(text);
 process.exit(failed ? 1 : 0);

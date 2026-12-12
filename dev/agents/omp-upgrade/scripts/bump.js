@@ -4,13 +4,9 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { arg, contract, json, read, release, run } from "./lib.js";
 
-if (process.argv.includes("--help") || process.argv.includes("-h")) {
-	console.log("Usage: bun bump.js <old> <new> [--repo <checkout>] [--vsix]");
-	process.exit(0);
-}
 const pos = process.argv.slice(2).filter((v, i, a) => !v.startsWith("-") && a[i - 1] !== "--repo");
 const [old, neu] = pos, repo = resolve(arg("--repo", process.cwd())), vsix = process.argv.includes("--vsix");
-const files = run(["git", "-C", repo, "grep", "-l", "-F", old, "--", ...contract.stamps]).out.trim().split("\n").filter(f => f && f !== contract.pin);
+const files = run(["git", "-C", repo, "grep", "-l", "-F", old, "--", ...contract.stamps]).out.trim().split("\n").filter(f => f && f !== contract.pin && f !== contract.extension);
 for (const file of files) writeFileSync(`${repo}/${file}`, read(`${repo}/${file}`).replaceAll(old, neu));
 
 if (vsix) {

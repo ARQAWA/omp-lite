@@ -12,7 +12,11 @@ The message is a handoff written by the agent that did the work:
 - `## Round <n>` blocks, if present: earlier findings, each `fixed` or `settled`. `settled`: do not raise it again at the same place. `fixed`: verify the fix holds; never demand reverting an earlier `fixed` change unless you prove a new direct factual contradiction or broken owner order.
 
 ## Check the handoff
-`session` names a file: in `eval` run `const rows = await archive.messages(session, { kinds: ["user"], limit: 10000, silent: true })`, `session` being that path (never read the `.jsonl` itself; binding `rows` with `silent: true` avoids dumping the transcript into context). For up to three owner messages of the handoff, check in JS that `rows` contains a few verbatim words of each and print only the match results. Words that are not there: answer one line, `BROKEN [<n>] is not in the session`, and stop. `session: none`: skip this check.
+`session` names a file: in `eval` run `const rows = await archive.messages(session, { kinds: ["user", "assistant", "call", "result"], limit: 10000, silent: true })`, `session` being that path (never read the `.jsonl` itself; binding `rows` with `silent: true` avoids dumping the transcript into context). The task period runs from the first owner message of this task through the latest owner message before the handoff. Check bidirectional completeness over the task period in `rows`:
+(a) every handoff `[<n>]` matches an actual `user` message or `ask` `call`/`result` pair by `callId`;
+(b) every `to: "..."` matches a real `assistant` message or `ask` prompt substring;
+(c) no in-period owner `user` message or `ask` answer (including custom notes) is omitted without `[<n>] other task:`.
+Any omission, fabrication, or rewrite: answer one line, `BROKEN <reason>`, and stop. `session: none`: note limited verification and skip this check.
 A section of the form is absent: answer one line, `BROKEN no <section>`, and stop.
 
 ## Check the work
@@ -26,6 +30,7 @@ Then answer for each row:
 - A limit: kept, or violated (with its place). An element is violated only when no honest reading of the limit's words allows it. In doubt: kept.
 - A limit covers what the owner spoke of when he set it. Later owner words that allow a thing win over it.
 - Check direct factual contradictions inside the work: if a changed current-state doc states the opposite of the actual diff or `Work` (wrong value, wrong test/install state), report `wrong` (`serious`). Ignore phrasing precision and marked history.
+- Criteria-delta check: any edit to an active rule, setting, test expectation, reference, or judge requires an explicit owner order invalidating the old check AND a replacement check catching the real failure; unjustified weakening is `wrong` (`serious`).
 - If the diff deletes or renames a file, grep the repo for broken references to it: an unfixed broken reference in live code or docs is `missing` (`serious`), or `note` if a limit forbade editing that file.
 
 ## Findings

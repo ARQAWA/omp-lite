@@ -1,8 +1,8 @@
 // Gates of consistency: the harness of a checkout against the OMP version its INSTALL.md names.
 // bun verify.js [--repo <checkout>] [--runtime] [--no-tests]. `--runtime`: the installed harness and OMP too. Exit 1 on any FAIL.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { arg, check, composer, contract, json, read, release, report, run, runAsync, settingsOfAsync } from "./lib.js";
+import { arg, check, composer, contract, json, read, release, report, run, runAsync, settingsOfAsync, TMP } from "./lib.js";
 
 const repo = resolve(arg("--repo", process.cwd())), flag = name => process.argv.includes(name);
 const version = read(`${repo}/INSTALL.md`).match(/omp\/(\d+\.\d+\.\d+)/)[1];
@@ -20,12 +20,17 @@ row(`пин omp.exe равен релизу ${pin.version}`, pin.assets.omp.url 
 
 // The composer run waits on timers of a real TUI, the suite and the runtime settings do not: they go side by side.
 const home = `${process.env.HOME}/.omp/agent`;
-const [composerRow, tests, live] = await Promise.all([
+const [composerRow, tests, live, pinCheck] = await Promise.all([
 	composer(bin, repo),
 	flag("--no-tests") ? undefined : runAsync(["bun", "test", "dev/tests"], { cwd: repo, timeout: 600_000 }),
 	flag("--runtime") ? settingsOfAsync("omp", home) : undefined,
+	pin.version !== version ? check(pin.version, repo, { skipSource: true }) : undefined,
 ]);
 rows.push(composerRow);
+if (pinCheck) {
+	const pinBad = pinCheck.rows.filter(r => !r.ok);
+	row(`совместимость харнеса с пином ${pin.version}`, !pinBad.length, pinBad.slice(0, 8).map(r => r.id).join("; "));
+}
 if (tests) row("bun test dev/tests", tests.code === 0, (tests.err || tests.out).trim().split("\n").slice(-4).join(" | "));
 
 if (flag("--runtime")) {
@@ -39,6 +44,10 @@ if (flag("--runtime")) {
 	row("настройки рантайма равны фрагментам", !drift.length, drift.join(", "));
 }
 
+mkdirSync(TMP, { recursive: true });
+const code = rows.some(r => !r.ok) ? 1 : 0;
+writeFileSync(`${TMP}/${flag("--runtime") ? "verify-runtime.json" : "verify.json"}`, JSON.stringify({ version, repo, code, passed: rows.filter(r => r.ok).length, total: rows.length, rows }, null, 2));
+
 console.log(report(`ворота, OMP ${version}, ${repo}`, rows));
 if (composerRow.ok) console.log(`- PASS ${composerRow.id}`);
-process.exit(rows.some(item => !item.ok) ? 1 : 0);
+process.exit(code);

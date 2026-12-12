@@ -4112,3 +4112,21 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Проверка:** `bun test dev/tests` 131 pass, 0 fail (19 файлов, 433 ms, включая `dev/tests/repository/omp-upgrade-scripts.test.js`). `bun dev/agents/omp-upgrade/scripts/verify.js --no-tests` 218 из 218 PASS (+ composer PASS). Реальные эвалы по `rqw-skill-design`: `Eval4NearMissNonRoot` (`sonnet:high`, `TRIGGER: no`) PASS, `Eval7ModelsAndGates` (`sonnet:high`, `TRIGGER: yes`) PASS, `Eval8ConditionalVsix` (`terra:high`, `TRIGGER: yes`, повтор после уточнения этапа 6) PASS. Код-ревью (`sonnet:high`): 10 находок и 2 уточнения `failId` исправлены.
 
 **Носители:** `dev/agents/omp-upgrade/{SKILL.md,contract.json,evals/evals.json,references/{delivery.md,reviews.md,risk.md,task.md},scripts/{bump.js,check.js,install.js,verify.js}}`, `dev/PROCESS.md`, `dev/tests/repository/{omp-upgrade-scripts.test.js,rqw-windows-pack.test.js}`, `dev/DECISIONS.md`.
+
+## D-249 — системное лечение контроля (rqw-gate, rqw-skill-design) и ремонт omp-upgrade после D-248
+
+**Решение:** устранить пробелы контроля приёмки/эвалов и починить машинные контракты `omp-upgrade`, выявленные после `D-248` (`e7ed943`, 2026-12-12):
+
+1. **Что было не так в `D-248` (`e7ed943`):** `verify.js` (`218/218`) прогонялся до трекинга `omp-upgrade-scripts.test.js` (`??`, из-за чего в `main` ушла коллизия со штампом `19.5.x`); `probe.js` требовал `service_tier: "priority"` на Terra (хотя это поведение Luna); `check.js` опирался на хрупкие русские регулярки; текст `eval #8` правился на повторе; финальная правка `[492]` ушла без дельта-ревью; `release-ompcli-vsix` противоречил п. 38 `PROCESS.md`; совместимость пина рантайма на VDI не проверялась.
+2. **Консенсус Carbon + Astra:**
+   - `rqw-gate` (`SKILL.md`, `lost.md`, `extra.md`): двусторонняя сверка `archive.messages` (включая `ask`/`callId`/`to:`), любое `no requirement` строго `serious`, правило дельты критериев, сужение `settled` только до неверных/вне-порядка находок;
+   - `rqw-skill-design`: приоритет штатных скриптов перед ручным обходом и обязательная проверка исполняемых эвалов без правки промпта;
+   - `dev/PROCESS.md`: обновлены правила 18, 27, 33, 37, 38;
+   - `omp-upgrade` (`SKILL.md`, `references/`, `scripts/`, `evals.json`, `omp-upgrade-scripts.test.js`) и `release-ompcli-vsix`: машинные JSON-контракты (`scan.json`, `verify.json`, `verify-runtime.json`, `probe.json`), единый кросс-семейный порядок код-ревью, синхронизация с правилом 38 и уборка `/tmp`.
+3. **Границы и отложенное:** переделка кнопки `Update` на VDI остаётся отложенной (`D-248`/`D-249`); целевой тайминг (`8–12 мин` R0, `20–30 мин` R1) — неизмеренная гипотеза до следующего реального апдейта OMP.
+
+**Основание:** совместный разбор Carbon и Astra по следам `D-248` (`e7ed943`), 2026-12-12.
+
+**Проверка:** `bun test dev/tests` 131/131 pass; `verify.js` 219/219 pass + composer PASS; кросс-семейное код-ревью (`sonnet:high`) Round 1 -> batch fix -> delta `CLEAN` (0 critical/high/medium); 3/3 `rqw-skill-design` evals PASS (`Eval4NearMiss` `TRIGGER: no`, `Eval7ExecInstall` `/tmp/skill-eval-7`, `Eval8ExecVsixCheck` `terra:high` `/tmp/skill-eval-8`); живой `probe.js` на `terra:medium` не гонялся (в апдейте нет смены версии OMP).
+
+**Носители:** `src/modules/rqw-reviewer/{skills/rqw-gate/{SKILL,lost,extra}.md,README.md}`, `src/modules/rqw-skills/{skills/rqw-skill-design/SKILL.md,README.md}`, `dev/PROCESS.md`, `dev/agents/omp-upgrade/{SKILL.md,references/*.md,scripts/*.js,evals/evals.json}`, `dev/tests/harness/{rqw-reviewer,rqw-skills}`, `dev/tests/repository/omp-upgrade-scripts.test.js`, `~/.omp/agent/managed-skills/release-ompcli-vsix/SKILL.md`, `dev/DECISIONS.md`.

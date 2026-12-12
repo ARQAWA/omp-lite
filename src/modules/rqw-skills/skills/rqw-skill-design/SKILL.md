@@ -60,6 +60,7 @@ Write `SKILL.md`, any `references/` or `assets/` or `scripts/`, and `evals/evals
 - **Size and progressive disclosure**: keep `SKILL.md` <= 500 lines and <= 5000 tokens. Move heavy reference material to `references/` (one level deep, with a map stating when to read each file or section), reusable templates to `assets/`, and fragile repeated logic to `scripts/`.
 - **Structure**: follow `references/best-practices.md` — scope as a coherent unit, favor reusable procedures over one-off declarations, use strict commands for fragile steps and rationale + one default for judgment calls, add checklists / validation loops / plan-validate-execute where fit, and include a dedicated `## Gotchas` section updated from user corrections.
 - **Line audit**: check every line and ask "would the agent fail without this line?" Delete any line where the answer is no.
+- **Bundled script precedence**: internal bundled scripts expose only arguments actually called by the skill and reuse existing repo helpers first; generic CLI ergonomics in references/using-scripts.md (--help, --dry-run, etc.) never widen the order or override project minimalism rules.
 - **Scope**: do not edit unrelated project files (`AGENTS.md`, `CLAUDE.md`) unless the user asked.
 
 ## 3. Run Real Evals (1 Parallel `task` Call)
@@ -71,7 +72,7 @@ Create or update 2-3 realistic scenarios in `evals/evals.json` (in the skill dir
 Run all 2-3 scenarios in **one parallel `task` call** (`solutionSpace: "fixed procedure"`). Give each subagent the scenario `prompt`, the path to the new/edited `SKILL.md`, and this instruction:
 > Read only `name` and `description` of `<path>` first and output `TRIGGER: yes` or `TRIGGER: no`. If `yes`, read the full `SKILL.md` (and any referenced file its map directs you to) and execute the scenario for real: for read-only tasks produce the exact output; for file-modifying tasks copy needed input files into `/tmp/skill-eval-<id>`, run the edits/commands there, report the observed diff/result, and remove `/tmp/skill-eval-<id>`.
 
-If `task` is unavailable, report that explicitly and run a direct structural check instead. Grade outputs and execution traces against `expected_output`. If an eval fails, fix the skill once and re-run that eval. Report:
+If `task` is unavailable, report that explicitly and run a direct structural check instead. When a change alters executable scripts or contracts, include at least one isolated executable eval in `/tmp/skill-eval-<id>`, and on retry after `FAIL` reuse the **exact original prompt unchanged** (never add hints to the prompt). Grade outputs and execution traces against `expected_output`. If an eval fails, fix the skill once and re-run that eval. Report:
 1. Files created or changed.
 2. Eval results (`id`: PASS/FAIL + observed evidence).
 3. Summary of actions performed and any unverified gap.
@@ -85,3 +86,5 @@ If `task` is unavailable, report that explicitly and run a direct structural che
 - **Faking evals with regex or skipping them**: static checks do not verify triggering or real instruction following. Always run all 2-3 scenarios in one parallel `task` call.
 - **Editing unrelated files**: creating or updating a skill must not silently edit `AGENTS.md` or `CLAUDE.md`.
 - **Bloating `SKILL.md` on edits**: appending fixes without pruning breaks the 500-line / 5000-token limit. Trim dead lines and move heavy material to `references/`.
+- **Generic CLI flags in internal scripts**: adding `--help`/`--dry-run` or duplicating repo helpers from `references/using-scripts.md` bloats internal scripts; expose only arguments the skill actually calls.
+- **Hinting eval retries after `FAIL`**: adding hints to a failed eval prompt hides missing skill instructions; re-run with the exact original prompt unchanged.
