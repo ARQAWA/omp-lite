@@ -36,19 +36,25 @@ test("blindreview takes the highreview triggers and rqw-gate accepts after one c
 	expect(gate).not.toMatch(/highreview|rqw-contract/);
 });
 
-test("rqw-gate enforces pre-delivery gate, hygiene, broad-phrase blocking, and doc/test honesty", async () => {
+test("rqw-gate enforces pre-delivery gate, role split, anti-nitpick, and anti-pendulum", async () => {
 	const gate = await Bun.file(`${dir}/skills/rqw-gate/SKILL.md`).text();
 	const lost = await Bun.file(`${dir}/skills/rqw-gate/lost.md`).text();
 	const extra = await Bun.file(`${dir}/skills/rqw-gate/extra.md`).text();
 	expect(gate).toContain("before merge, push, install, or release");
 	expect(gate).toContain("scratch files");
 	expect(gate).toContain("broken references");
-	expect(lost).toContain("contradicts the actual diff or `Work`");
+	expect(gate).toContain("reverting an earlier `fixed` change");
+	expect(lost).toContain("direct factual contradictions");
 	expect(lost).toContain("broken references");
+	expect(lost).toContain("marked history");
+	expect(lost).toContain('Never list items from "Not findings" even as `note`');
 	expect(extra).toContain("unnamed piggyback");
 	expect(extra).toContain("bloated tests");
-	expect(extra).toContain("stale/false claims");
 	expect(extra).toContain("leftover scratch/temp files");
+	expect(extra).toContain("marked history");
+	expect(extra).toContain('Never list items from "Not findings" even as `note`');
+	expect(extra).toContain("never demand reverting an earlier `fixed` change");
+	expect(extra).not.toContain("stale/false claims");
 });
 
 test("the module holds texts only", async () => {

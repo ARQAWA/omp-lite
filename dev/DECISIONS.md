@@ -4049,3 +4049,19 @@ README: `src/modules/rqw-codex-adapter/README.md` (абзац про `rqw-codex-
 **Проверка:** `bun test dev/tests/harness/rqw-reviewer` 5 pass, 0 fail (108 ms); `bun test dev/tests` 133 pass, 0 fail (218 ms); `bun dev/agents/omp-upgrade/scripts/verify.js` 231 из 231 PASS; 5 живых эвалов `evals.json` через `task` (`anthropic/claude-sonnet-5-5:high`): `trigger-high-review-one-clean-round` PASS, `trigger-near-miss-code-review` PASS, `gate-model-fallback` PASS, `extra-broad-phrase-and-doc-bloat-trap` PASS (все 5 ловушек `serious`, заказанное пропущено чисто), `lost-broken-ref-and-false-doc-trap` PASS (`missing` по битой ссылке + `wrong` по противоречию `DECISIONS.md`).
 
 **Носители:** `src/modules/rqw-reviewer/{README.md,skills/rqw-gate/SKILL.md,skills/rqw-gate/lost.md,skills/rqw-gate/extra.md}`, `dev/tests/harness/rqw-reviewer/{rqw-reviewer.test.js,evals.json}`, `dev/agents/omp-upgrade/contract.json`, `dev/DECISIONS.md`.
+
+## D-245 — rqw-reviewer: разделение ролей, запрет вкусовщины и помеченной истории, анти-маятник и обратные эвалы
+
+**Решение:**
+1. Разведены роли `lost.md` и `extra.md`: прямые фактические противоречия изменённых текущих доков с диффом или `Work` проверяет только `lost.md`; из `extra.md` снят дубль проверки ложных фактов — `extra.md` проверяет только границы заказа и объём (неназванные прицепы, брошенные временные файлы, раздутые тесты, посторонние правки доков).
+2. В `lost.md` и `extra.md` усилен запрет вкусовщины: точность формулировок, стиль, длина, редактура без изменения смысла и явно помеченная история (`replaced`/`superseded`/`historical` или датированные прошлые состояния) не считаются находками и не попадают даже в `note` (полностью опускаются).
+3. В `SKILL.md`, `lost.md` и `extra.md` добавлен анти-маятник: ревьюер не вправе требовать отката прошлой `fixed`-правки из `## Round <n>` без доказанного нового прямого противоречия или нарушения заказа/лимита; если такое требование всё же приходит без нового доказательства, исполнитель не откатывает правку, закрывает её как `settled` и засчитывает круг чистым (если других `serious` нет).
+4. В `dev/tests/harness/rqw-reviewer/evals.json` добавлены 2 живых обратных эвала (`clean-anti-nitpick-history-and-wording`, `anti-pendulum-fixed-reversal`) и обновлён `extra-broad-phrase-and-doc-bloat-trap` (заменена проверка ложного факта на несвязанную правку `README.md` под новое разделение ролей); обновлены `src/modules/rqw-reviewer/README.md` и `dev/tests/harness/rqw-reviewer/rqw-reviewer.test.js`.
+
+**Основание:** владелец, 2026-12-12, после разбора длинной сессии `superbot` (`01a211b6-3a89-7144-943b-63a99f1c9474`), где повторяющиеся раунды приёмки тратили десятки минут на редактуру формулировок, придирки к помеченной истории и маятник откатов прошлых правок. Выполнено по `rqw-skill-design` (без правок в репо `superbot` — отдельной задачей).
+
+**Механика OMP 19.4.11** (`~/ai-project/omp-src`, тег `v19.4.11`): правка только в промпт-ресурсах скилла `rqw-gate` и тестах; штатные механизмы OMP (`task`, `skill://`, `archive.messages`) не менялись.
+
+**Проверка:** `bun test dev/tests/harness/rqw-reviewer` 5 pass, 0 fail; `bun test dev/tests` 133 pass, 0 fail; `bun dev/agents/omp-upgrade/scripts/verify.js` 231 из 231 PASS; 6 живых эвалов через `task` (`anthropic/claude-sonnet-5-5:high`): `clean-anti-nitpick-history-and-wording` PASS (`lost.md` CLEAN 0/0, `extra.md` CLEAN 0/0), `anti-pendulum-fixed-reversal` PASS (`extra.md` CLEAN 0/0), `SKILL.md` §4–§5 анти-маятник PASS (не откатывает `fake.js`, закрывает `settled`, принимает без Round 3), `extra-broad-phrase-and-doc-bloat-trap` PASS (5/5 `serious`), `lost-broken-ref-and-false-doc-trap` PASS (2/2 `serious`).
+
+**Носители:** `src/modules/rqw-reviewer/{README.md,skills/rqw-gate/SKILL.md,skills/rqw-gate/lost.md,skills/rqw-gate/extra.md}`, `dev/tests/harness/rqw-reviewer/{rqw-reviewer.test.js,evals.json}`, `dev/DECISIONS.md`.
