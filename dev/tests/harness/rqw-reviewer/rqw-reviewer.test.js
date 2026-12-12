@@ -8,12 +8,13 @@ test("rqw-gate sends both reviewer texts to Sonnet High, then to Terra High", as
 	const at = model => gate.indexOf(`model: "${model}"`);
 	expect(at("anthropic/claude-sonnet-5-5:high")).toBeGreaterThan(-1);
 	expect(at("openai-codex/gpt-6.1-terra:high")).toBeGreaterThan(at("anthropic/claude-sonnet-5-5:high"));
+	const archiveCall = 'const rows = await archive.messages(session, { kinds: ["user"], limit: 10000, silent: true })';
 	for (const name of ["lost", "extra"]) {
 		expect(gate).toContain(`skill://rqw-gate/${name}.md`);
 		expect(await Bun.file(`${dir}/skills/rqw-gate/${name}.md`).exists()).toBe(true);
-		expect(await Bun.file(`${dir}/skills/rqw-gate/${name}.md`).text()).toContain('archive.messages(session, { kinds: ["user"]');
+		expect(await Bun.file(`${dir}/skills/rqw-gate/${name}.md`).text()).toContain(archiveCall);
 	}
-	expect(gate).toContain('archive.messages(session, { kinds: ["user"]');
+	expect(gate).toContain(archiveCall);
 });
 
 test("skills: the entry and the hidden procedure, the retired ones are gone", async () => {
@@ -33,6 +34,21 @@ test("blindreview takes the highreview triggers and rqw-gate accepts after one c
 	expect(gate).toContain("One clean round");
 	expect(gate).not.toContain("Two clean rounds");
 	expect(gate).not.toMatch(/highreview|rqw-contract/);
+});
+
+test("rqw-gate enforces pre-delivery gate, hygiene, broad-phrase blocking, and doc/test honesty", async () => {
+	const gate = await Bun.file(`${dir}/skills/rqw-gate/SKILL.md`).text();
+	const lost = await Bun.file(`${dir}/skills/rqw-gate/lost.md`).text();
+	const extra = await Bun.file(`${dir}/skills/rqw-gate/extra.md`).text();
+	expect(gate).toContain("before merge, push, install, or release");
+	expect(gate).toContain("scratch files");
+	expect(gate).toContain("broken references");
+	expect(lost).toContain("contradicts the actual diff or `Work`");
+	expect(lost).toContain("broken references");
+	expect(extra).toContain("unnamed piggyback");
+	expect(extra).toContain("bloated tests");
+	expect(extra).toContain("stale/false claims");
+	expect(extra).toContain("leftover scratch/temp files");
 });
 
 test("the module holds texts only", async () => {

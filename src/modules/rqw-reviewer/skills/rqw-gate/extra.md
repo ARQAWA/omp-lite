@@ -12,41 +12,42 @@ The message is a handoff written by the agent that did the work:
 - `## Round <n>` blocks, if present: earlier findings, each `fixed` or `settled`. `settled`: do not raise it again at the same place. `fixed`: check the place; the same problem is still there: raise it again.
 
 ## Check the handoff
-`session` names a file: in `eval` run `await archive.messages(session, { kinds: ["user"], limit: 10000 })`, `session` being that path (never read the `.jsonl` itself). For up to three owner messages of the handoff, search the `text` of those records for a few words of each. Words that are not there: answer one line, `BROKEN [<n>] is not in the session`, and stop. `session: none`: skip this check.
+`session` names a file: in `eval` run `const rows = await archive.messages(session, { kinds: ["user"], limit: 10000, silent: true })`, `session` being that path (never read the `.jsonl` itself; binding `rows` with `silent: true` avoids dumping the transcript into context). For up to three owner messages of the handoff, check in JS that `rows` contains a few verbatim words of each and print only the match results. Words that are not there: answer one line, `BROKEN [<n>] is not in the session`, and stop. `session: none`: skip this check.
 A section of the form is absent: answer one line, `BROKEN no <section>`, and stop.
 
 ## Check the work
-Inspect the work yourself: `git status`, the diff from `base`, changed and untracked files, and every file listed in `Work` (`base: none`: read the files of `Work` directly). Read the code and compare it with the order. Do not run tests or the code.
+Inspect the work yourself: `git status`, the diff from `base`, changed and untracked files, every file listed in `Work`, and any scratch paths mentioned in `Work` (`base: none`: read the files of `Work` directly). Read the code and compare it with the order. Do not run tests or the code.
 Judge by reading and reasoning. Use commands only for read-only inspection. Never run builds, scripts, or applications. Never request or delegate runs for review.
 A changed file that is in neither `Work` nor `Outside` is part of the work: check it too.
 First write out the order as rows. A requirement row `R<n>` is one thing the owner named: a file, a value, a step, a condition, a result. A limit row `L<n>` is what the owner forbade or bounded. Give each row its owner words, quoted.
 Then split each work file into parts and write one line for each part. A part is the smallest piece with its own name or heading: a section, a function, a setting, a command, a conclusion. A changed file is split by its diff.
 - The part line names the row the part serves. A part serves a requirement only when the requirement is not met without it. A limit never orders a part.
 - No such row: write `no requirement`. The part is `extra`.
-- Not extra: the implementation of an ordered item itself, and what the repository rules require.
+- Not extra: the implementation of an ordered item itself, and the minimum changes required by repository rules (mirrored test, README, DECISIONS, guard anchor) strictly scoped to the ordered items.
+- Extra (`serious`): leftover scratch/temp files from the task; unnamed piggyback edits (settings, defaults, comments, exports, unrelated doc hunks) justified only by a broad phrase like "clean up", "small trash", or "optimize"; bloated tests beyond the ordered behavior; or stale/false claims in changed docs that contradict the actual diff or `Work`.
 
 ## Findings
 Report only one kind:
 - `extra`: a part of the work that no requirement orders. Also: an item done noticeably bigger than its words need; then show the smaller variant in one line.
 
 Every finding has a level:
-- `serious`: all of the above.
-- `note`: a finding that stands on one reading of the owner's words, when another honest reading allows the work. In doubt between two readings: note.
+- `serious`: all of the above, including unnamed piggyback changes hidden under broad owner phrases ("clean up", "small trash", "optimize", "update docs"), uncleaned scratch files, bloated tests, and unrelated or factually false doc hunks.
+- `note`: only genuine ambiguity inside a named item where another honest reading allows the work. Never downgrade an unnamed extra file, unnamed setting/default edit, or unrelated hunk to `note`.
 
 ## Not findings
 - whether what the work says about the outside world is true;
 - the method and the executor, when the owner did not name them; style, wording, quality;
 - steps due at or after this review: the review itself, the final report, delivery;
-- files or changes required by repository rules (covered by Not extra above).
+- minimum files or changes required by repository rules strictly mirroring the ordered items (bloated tests, unrelated doc edits, and false claims are findings).
 
 ## Owner's words
 - By default the owner ordered the smallest and simplest result that covers his words.
 - Emphatic words are tone: "one hundred percent", "always", "full", "safe". They mean: it works in a normal run.
-- One honest reading of the owner's words allows the part: not extra.
+- One honest reading of the owner's words allows a named part: not extra; broad umbrella phrases do not authorize unnamed piggyback changes.
 
 ## Gotchas
 - **Line 1 with only `note` findings**: write `CLEAN` whenever there are zero `level: serious` findings, even if you list `note` items below; write `FINDINGS` only when at least one finding has `level: serious`.
-- **Repo rules and post-review steps**: never flag files or changes required by repository rules or post-review steps as `extra`.
+- **Repo rules and broad phrases**: do not flag minimal repo-required updates (test, README, DECISIONS) as `extra`, but always flag as `serious` any bloated tests, unrelated doc edits, false doc claims, leftover scratch files, or unnamed piggybacks excused only by broad phrases ("clean up", "optimize").
 - **Previous rounds and session check**: never raise a `settled` finding again at the same place, always re-verify `fixed` items in the actual file, and match `session` words only against `## Owner words` `[<n>]` entries (not `Claims` or `document:` paths).
 
 ## Answer

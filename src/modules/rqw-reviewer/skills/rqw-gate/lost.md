@@ -12,7 +12,7 @@ The message is a handoff written by the agent that did the work:
 - `## Round <n>` blocks, if present: earlier findings, each `fixed` or `settled`. `settled`: do not raise it again at the same place. `fixed`: check the place; the same problem is still there: raise it again.
 
 ## Check the handoff
-`session` names a file: in `eval` run `await archive.messages(session, { kinds: ["user"], limit: 10000 })`, `session` being that path (never read the `.jsonl` itself). For up to three owner messages of the handoff, search the `text` of those records for a few words of each. Words that are not there: answer one line, `BROKEN [<n>] is not in the session`, and stop. `session: none`: skip this check.
+`session` names a file: in `eval` run `const rows = await archive.messages(session, { kinds: ["user"], limit: 10000, silent: true })`, `session` being that path (never read the `.jsonl` itself; binding `rows` with `silent: true` avoids dumping the transcript into context). For up to three owner messages of the handoff, check in JS that `rows` contains a few verbatim words of each and print only the match results. Words that are not there: answer one line, `BROKEN [<n>] is not in the session`, and stop. `session: none`: skip this check.
 A section of the form is absent: answer one line, `BROKEN no <section>`, and stop.
 
 ## Check the work
@@ -25,11 +25,13 @@ Then answer for each row:
 - The owner's words name several things: find each of them in the work. One is not there: the row is `missing`, and the line names it.
 - A limit: kept, or violated (with its place). An element is violated only when no honest reading of the limit's words allows it. In doubt: kept.
 - A limit covers what the owner spoke of when he set it. Later owner words that allow a thing win over it.
+- Check factual consistency inside the work: if a changed doc or decision claims something about this task's diff, tests, or install state that contradicts the actual diff or `Work`, report `wrong` (`serious`).
+- If the diff deletes or renames a file, grep the repo for broken references to it: an unfixed broken reference in live code or docs is `missing` (`serious`), or `note` if a limit forbade editing that file.
 
 ## Findings
 Report only two kinds:
 - `missing`: an ordered item is not there, or its named part is left open.
-- `wrong`: the work says or does the opposite of the owner's words, or breaks a limit.
+- `wrong`: the work says or does the opposite of the owner's words, breaks a limit, or contradicts its own diff or `Work` in changed docs.
 
 Every finding has a level:
 - `serious`: all of the above.
@@ -38,7 +40,7 @@ Every finding has a level:
 ## Not findings
 - a "what if" scenario: a failure that needs a condition the owner did not name;
 - a request to add what the owner's words do not name: a guard, a check, a proof, tests, a detail;
-- whether what the work says about the outside world is true;
+- whether what the work says about the outside world is true (contradictions inside the work itself between changed docs and the actual diff or `Work` are findings);
 - the method and the executor, when the owner did not name them; style, wording, quality;
 - steps due at or after this review: the review itself, the final report, delivery;
 - the repository rules: they are not requirements of the owner.
@@ -50,7 +52,7 @@ Every finding has a level:
 
 ## Gotchas
 - **Line 1 with only `note` findings**: write `CLEAN` whenever there are zero `level: serious` findings, even if you list `note` items below; write `FINDINGS` only when at least one finding has `level: serious`.
-- **Repo rules and post-review steps**: never report repository-rule requirements or post-review actions (install, commit, push, final report) as `missing` or `wrong`.
+- **Repo rules and post-review steps**: never report repository-rule requirements or post-review actions (install, commit, push, final report) as `missing` or `wrong`; still flag false claims inside changed docs and broken references left by deleted/renamed files.
 - **Previous rounds and session check**: never raise a `settled` finding again at the same place, always re-verify `fixed` items in the actual file, and match `session` words only against `## Owner words` `[<n>]` entries (not `Claims` or `document:` paths).
 
 ## Answer
