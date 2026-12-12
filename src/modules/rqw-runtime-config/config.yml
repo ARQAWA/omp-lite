@@ -51,6 +51,7 @@ disabledProviders:
   - cloudflare-workers-ai
   - commandcode
   - coralbricks
+  - coralbricks-subscription
   - coreweave
   - deepinfra
   - devin

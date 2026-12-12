@@ -10,19 +10,16 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import reference from "./rqw-base-tools.reference.json";
 import texts from "./rqw-base-tools.texts.json";
 
-const TIMEOUT_MS = 30000, DRY_RUN_MS = 10000, MAX_FILE_BYTES = 4 * 1024 * 1024;
+const TIMEOUT_MS = 30000, MAX_FILE_BYTES = 4 * 1024 * 1024;
 const NATIVES = "@oh-my-pi/pi-natives", OMP = "@oh-my-pi/pi-coding-agent/", TUI = "@oh-my-pi/pi-coding-agent/tools/output-meta-format";
 // OMP resolves its own packages for an extension only when the specifier is written out.
 const MODULES = {
 	[NATIVES]: () => import("@oh-my-pi/pi-natives"),
 	[TUI]: () => import("@oh-my-pi/pi-coding-agent/tools/output-meta-format"),
 	[`${OMP}config/registry`]: () => import("@oh-my-pi/pi-coding-agent/config/registry"),
-	[`${OMP}config/model-resolver`]: () => import("@oh-my-pi/pi-coding-agent/config/model-resolver"),
-	[`${OMP}utils/file-display-mode`]: () => import("@oh-my-pi/pi-coding-agent/utils/file-display-mode"),
 	[`${OMP}tools/approval-cache`]: () => import("@oh-my-pi/pi-coding-agent/tools/approval-cache"),
 	[`${OMP}tools/approval-targets`]: () => import("@oh-my-pi/pi-coding-agent/tools/approval-targets"),
 };
-const size = text => Buffer.byteLength(text);
 const slashes = path => path.replace(/\\/g, "/");
 const rel = (root, path) => slashes(relative(root, resolve(root, path)));
 // The file the engine works on: links resolved as far as the path exists.
@@ -97,8 +94,9 @@ function waitEarlier(ctx, signal) {
 	return earlier && abortable(signal, () => earlier);
 }
 
-async function runRead(params, ctx, signal, onUpdate, load, editable) {
-	const { path, offset, limit } = params;
+async function runRead(params, ctx, signal, onUpdate, load) {
+	const { path, rev, offset, limit } = params;
+	if (rev !== undefined && (offset !== undefined || limit !== undefined)) return answer("With rev, use a line selector in path instead of offset or limit.", true);
 	if (offset === undefined && limit === undefined) return delegated(ctx, params, signal, onUpdate, load);
 	if (!integer(offset, -Number.MAX_SAFE_INTEGER) || offset === 0 || !integer(limit, 1)) return answer("offset must be a non-zero integer; limit must be a positive integer", true);
 	signal?.throwIfAborted();
@@ -108,7 +106,6 @@ async function runRead(params, ctx, signal, onUpdate, load, editable) {
 	if (!info?.isFile()) return answer(texts.readRangeTarget, true);
 	if (info.size === 0n) return delegated(ctx, { path }, signal, onUpdate, load);
 	const length = Number(info.size), small = length <= MAX_FILE_BYTES;
-	const hash = small && (await load(NATIVES)).hashlineFileHash;
 	const bytes = Buffer.from(await Bun.file(full).slice(0, small ? length : 65536).arrayBuffer());
 	if (bytes.includes(0) || (small && !isUtf8(bytes))) return answer(texts.readRangeTarget, true);
 	const total = offset < 0 ? await lineCount(full, small ? bytes : undefined, length, signal) : undefined;
@@ -126,12 +123,11 @@ async function runRead(params, ctx, signal, onUpdate, load, editable) {
 	// An open native raw range can count its terminal LF as an extra display row.
 	const shown = display.lineNumbers.filter(n => n > 0 && n <= (details.totalLines ?? Infinity));
 	if (!shown.length) return result;
-	const text = display.text.split("\n").slice(0, shown.length), source = small ? bytes.toString("utf8") : undefined, rows = source?.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").split("\n");
-	const tag = editable && rows && !/\r(?!\n)/.test(source) && shown[0] === start && shown.every((n, i) => rows[n - 1] === text[i].replace(/\r$/, "")) && hash(source);
+	const text = display.text.split("\n").slice(0, shown.length);
 	const body = shown.map((line, i) => `${line}:${text[i].replace(/\r$/, "")}`).join("\n");
 	const next = shown.at(-1) + 1, remaining = (details.totalLines ?? total ?? Infinity) - next + 1;
 	const footer = remaining > 0 ? `\n[${Number.isFinite(remaining) ? `${remaining} more lines. ` : ""}Use offset=${next} to continue]` : "";
-	return { ...result, content: [{ type: "text", text: `${tag ? `[${path}#${tag}]\n` : ""}${body}${footer}` }], details: { ...details, displayContent: { ...display, lineNumbers: shown, text: text.join("\n") }, raw: false, rowPrefixes: true } };
+	return { ...result, content: [{ type: "text", text: `${body}${footer}` }], details: { ...details, displayContent: { ...display, lineNumbers: shown, text: text.join("\n") }, raw: false, rowPrefixes: true } };
 }
 
 const globMask = pattern => pattern.replace(/^(?:\.\/)*(\*\*\/)?/, "**/");
@@ -183,7 +179,7 @@ async function runGlob(params, ctx, signal, onUpdate, load) {
 function grepPage(matches, cwd, root, offset, limit, before, after) {
 	const files = new Map(), entries = [];
 	for (const match of matches) {
-		const full = resolve(root, match.path), file = files.get(full) ?? { full, path: rel(cwd, full), rows: new Map() };
+		const full = resolve(root, match.path), file = files.get(full) ?? { path: rel(cwd, full), rows: new Map() };
 		files.set(full, file);
 		const parts = match.line.split(/\r?\n/);
 		for (const row of [...(match.contextBefore ?? []), ...(match.contextAfter ?? [])]) if (!file.rows.has(row.lineNumber)) file.rows.set(row.lineNumber, row.line);
@@ -206,7 +202,7 @@ function grepPage(matches, cwd, root, offset, limit, before, after) {
 			for (const [n, text] of add) {
 				if (room < 50) break;
 				const short = text.length + 25 > room, shown = short ? `${text.slice(0, room - 40)}... [line truncated; use read]` : text;
-				rows.set(n, { text: shown, match: n >= entry.start && n <= entry.end, partial: short });
+				rows.set(n, { text: shown, match: n >= entry.start && n <= entry.end });
 				room -= shown.length + String(n).length + 5;
 			}
 			page.set(entry.file, rows);
@@ -223,29 +219,7 @@ function grepPage(matches, cwd, root, offset, limit, before, after) {
 	return { page, taken, total: entries.length, partial };
 }
 
-// Native grep mints the session snapshot and marks only rows actually shown.
-async function grepHeader(file, rows, ctx, signal, load, store, editable) {
-	const untagged = `[${file.path}]`, info = stamp(file.full);
-	if (!editable || !info?.isFile() || info.size > MAX_FILE_BYTES) return untagged;
-	const natives = await load(NATIVES), bytes = await Bun.file(file.full).slice(0, Number(info.size)).arrayBuffer().catch(() => undefined);
-	if (!bytes) return untagged;
-	const text = Buffer.from(bytes).toString("utf8");
-	if (/\r(?!\n)/.test(text)) return untagged;
-	const lines = text.replace(/\r\n/g, "\n").split("\n"), before = natives.hashlineFileHash(text);
-	if ([...rows].some(([n, row]) => row.partial || lines[n - 1]?.trimEnd() !== row.text)) return untagged;
-	const seen = [...rows].filter(([n]) => size(lines[n - 1]) <= 512).map(([n]) => n);
-	for (let i = 0; i < seen.length; i += 30) {
-		const path = `${file.full}:${seen.slice(i, i + 30).map(n => `${n}-${n}`).join(",")}`;
-		if (existsSync(path)) return untagged;
-		const result = await delegated(ctx, { pattern: "^", path }, signal, () => {}, load);
-		if (/^\[.*#([0-9A-F]{4})\]/m.exec(result.content?.[0]?.text ?? "")?.[1] !== before) return untagged;
-	}
-	if (!seen.length || !unchanged(info, stamp(file.full))) return untagged;
-	try { store?.recordSnapshot(file.full, text, seen); } catch (error) { warn("grep snapshot", error); }
-	return `[${file.path}#${before}]`;
-}
-
-async function runGrep(params, ctx, signal, onUpdate, load, store, editable) {
+async function runGrep(params, ctx, signal, onUpdate, load) {
 	const { pattern, path, gitignore, output_mode: mode = "content" } = params;
 	const local = !nativeGrep(params) && !nativeAddress(path);
 	if (local) await waitEarlier(ctx, signal);
@@ -279,7 +253,7 @@ async function runGrep(params, ctx, signal, onUpdate, load, store, editable) {
 		taken = page.taken;
 		for (const [file, rows] of page.page) {
 			if (output.length > 1) output.push("");
-			output.push(await grepHeader(file, rows, ctx, signal, load, store, editable));
+			output.push(`[${file.path}]`);
 			for (const [number, row] of [...rows].sort((a, b) => a[0] - b[0])) output.push(`  ${number}${row.match ? ":" : "-"}${row.text}`);
 		}
 		if (page.partial) output.push("[A line or context was truncated. Use read for the full lines.]");
@@ -311,11 +285,10 @@ const canon = name => name.replace(/^_/, "");
 const toolsOf = payload => [payload, payload?.tools, payload?.functions, payload?.config?.tools, payload?.request?.tools, payload?.toolConfig?.tools].filter(Array.isArray).flat()
 	.flatMap(tool => tool?.functionDeclarations ?? [tool?.function ?? tool?.toolSpec ?? tool]).filter(tool => typeof tool?.name === "string" && tool.description);
 // OMP lists its shell builtins in bash (prompts/tools/bash.md): the list follows the platform, not a change.
-// In the hashline mode `read` gets one more line (prompts/tools/read.md, IS_HL_MODE).
-// OMP 19.4.11 adds these two lines after notify only when the session can manage services.
+// OMP 19.5.1 adds these two lines after notify only when the session can manage services.
 const SERVICES = "- `o2ctl services add <name> <pid|%job>` adopts a job you intentionally backgrounded. NEVER adopt another tool's self-managed daemon.\n- `o2ctl services list`, `status <name>`, `logs <name> [--lines N]`, `restart <name>`, `stop <name>`, `detach <name>` (unregisters an adopted service without stopping it).\n";
 const SERVICE_SECTION = "Long-lived services:\n- Use `name` for a supervised server, `ready` to await startup. No command `timeout`; pty defaults true.\n- ready needs log regex or port (both if given); host defaults localhost, ready.timeout 30s.\n- `notify` (regex) sends each matching output line as a follow-up while the service runs.\n";
-const BUILTINS = /^In-process builtins, ahead of PATH: .*$|^- Selected file: .*\n/m;
+const BUILTINS = /^In-process builtins, ahead of PATH: .*$/m;
 const native = text => {
 	text = String(text).replace(BUILTINS, "");
 	return (text.startsWith("Persistent bash") ? text.replace(SERVICE_SECTION + SERVICES, SERVICE_SECTION) : text).trim();
@@ -382,120 +355,6 @@ function rewriteEval(node) {
 	for (const value of Object.values(node)) rewriteEval(value);
 }
 
-// ---- per-file patches ----
-
-const SECTION = /^\s*\[([^\]\n#]+)(?:#[^\]\n]*)?\]\s*$/;
-const wrap = sections => sections.flatMap(section => section.lines).join("\n");
-
-/** File sections of a hashline patch, without the optional envelope; empty when the input is not plain sections. */
-function splitPatch(input) {
-	const sections = [];
-	// Body rows keep their spaces: only the envelope rows go.
-	for (const line of input.replace(/^\s*\*\*\* Begin Patch[ \t]*\n/, "").replace(/\n\*\*\* End Patch\s*$/, "").split("\n")) {
-		const path = SECTION.exec(line)?.[1].trim();
-		if (path !== undefined) sections.push({ path, lines: [] });
-		// The native parser stops at a marker row inside the patch and reads other header forms: no split then.
-		else if (/^\s*(?:\[|\*\*\*)/.test(line) || (!sections.length && line.trim())) return [];
-		sections.at(-1)?.lines.push(line);
-	}
-	return sections;
-}
-
-/** Leaves out the files that fail a dry run. Undefined: the patch goes to the native edit as it is. */
-async function partialPatch(input, cwd, dry) {
-	// One file under two names, a link too, is one file.
-	const sections = splitPatch(input).map(section => ({ ...section, full: real(resolve(cwd, section.path)) })), key = section => section.full;
-	const paths = [...new Set(sections.map(key))];
-	// Only the native edit resolves a URL target and finds a missing file elsewhere by its name.
-	// A paste takes its text from a cut of the whole patch or of the session; a move writes one more file;
-	// the dry run of a removal drops the snapshots of the file; a notebook is edited as cells, not as its file text:
-	// such a patch is not split.
-	if (paths.length < 2 || /^\s*(?:(?:MV|REM)\b|PUT\b.*[^:\s]\s*$)/m.test(input) || sections.some(section => section.full.endsWith(".ipynb") || !existsSync(section.full))) return;
-	const whole = await dry(input);
-	if (!whole.isError || whole.errorKind === "parse") return;
-	const skipped = [];
-	for (const full of paths) {
-		const own = sections.filter(section => key(section) === full), patch = wrap(own), outcome = await dry(patch);
-		// A section that changes nothing passes alone, but the native edit rejects the whole patch for it.
-		if (outcome.isError || outcome.files?.some(file => !file.diff)) {
-			const reason = outcome.errorKind === "unseen_lines" ? "The section anchors lines not shown in full. Re-read those lines before resending."
-				: /^(?:stale|unknown|other_file|missing)_tag$/.test(outcome.errorKind ?? "") ? "The tag or anchor did not match. Re-read the file before resending."
-				: !outcome.isError || outcome.errorKind === "no_change" ? "The section makes no changes." : outcome.text.replace(/\nNo files were modified[\s\S]*/, "");
-			skipped.push({ path: own[0].path, full, reason, patch });
-		}
-	}
-	if (!skipped.length || skipped.length === paths.length) return;
-	return { input: wrap(sections.filter(section => !skipped.some(entry => entry.full === key(section)))), skipped };
-}
-
-// One staging pass of the native edit engine; the writer keeps the disk untouched. `store`: the snapshots of the
-// files that a read or grep showed or an edit wrote; with them the engine accepts an older tag, as the session does.
-async function dryRunner(pi, load, cwd, store) {
-	const natives = await load(NATIVES), edit = await settings(pi, load, ["edit.fuzzyMatch", "edit.fuzzyThreshold", "edit.blockAutoGenerated", "edit.enforceSeenLines", "tools.outputMaxColumns"]);
-	const policy = {
-		cwd, mode: "hashline", allowFuzzy: edit["edit.fuzzyMatch"], fuzzyThreshold: edit["edit.fuzzyThreshold"],
-		blockAutoGenerated: edit["edit.blockAutoGenerated"], enforceSeenLines: edit["edit.enforceSeenLines"] !== false,
-		maxColumns: edit["tools.outputMaxColumns"] > 0 ? Math.min(512, edit["tools.outputMaxColumns"]) : 512, planActive: false,
-		urlSchemes: [], urlAliasSchemes: [], planWritableRoots: [], homeDir: homedir(), rawInput: false,
-	};
-	return async input => {
-		const trial = new natives.EditStore();
-		for (const section of splitPatch(input)) {
-			const tag = /#([0-9A-F]{4})\]$/i.exec(section.lines[0])?.[1], path = real(resolve(cwd, section.path));
-			const text = tag && store?.byHashText(path, tag);
-			if (text != null) trial.recordSnapshot(path, text, store.seenLines(path, tag));
-		}
-		const session = new natives.EditSession(trial, policy);
-		try {
-			session.setArgsJson(JSON.stringify({ input }));
-			session.finish();
-			return await session.apply({ lspFlush: false }, async (_error, request) => ({ written: request.content ?? "" }));
-		} finally {
-			session.close();
-		}
-	};
-}
-
-// The note goes first and the answer is an error. A native success gets one red
-// card entry per skipped file; a native failure keeps its own details.
-function skippedResult(event, skipped) {
-	const { head, section, tail } = texts.skipped;
-	const note = [head, ...skipped.flatMap(({ path, reason, patch }) => [`[${path}]: ${reason}`, section, patch]), tail].join("\n");
-	const isText = block => block.type === "text", details = event.details;
-	if (event.isError) return {
-		content: [{ type: "text", text: [note, ...event.content.filter(isText).map(block => block.text)].join("\n") }, ...event.content.filter(block => !isText(block))],
-		isError: true,
-		details,
-	};
-	const failed = skipped.map(({ full, reason }) => ({ path: full, diff: "", isError: true, errorText: reason }));
-	return {
-		content: [{ type: "text", text: note }, ...event.content],
-		isError: true,
-		details: { diff: details?.diff ?? "", firstChangedLine: details?.firstChangedLine, perFileResults: [...(details?.perFileResults ?? (details ? [details] : [])), ...failed] },
-	};
-}
-
-function recordShown(store, natives, cwd, path, content) {
-	if (!store || !natives || !path) return;
-	const info = stamp(path);
-	if (!info?.isFile() || info.size > MAX_FILE_BYTES) return;
-	const source = readFileSync(path, "utf8"), rows = source.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").split("\n");
-	const output = content.filter(block => block.type === "text").map(block => block.text).join("\n").split("\n");
-	let tag, seen = [];
-	for (const line of output) {
-		const header = /^\[([^\]#]+)#([0-9A-F]{4})\]$/.exec(line);
-		if (header) {
-			if (tag) break;
-			if (real(resolve(cwd, header[1])) === real(path)) tag = header[2];
-			continue;
-		}
-		if (!tag) continue;
-		const row = /^\s*\*?(\d+):(.*)$/.exec(line), number = Number(row?.[1]);
-		if (row && rows[number - 1] === row[2]) seen.push(number);
-	}
-	if (tag && tag === natives.hashlineFileHash(source) && unchanged(info, stamp(path))) store.recordSnapshot(path, source, [0, ...seen]);
-}
-
 // ---- whole-file mark ----
 
 const marked = new WeakSet();
@@ -505,17 +364,17 @@ function wholeFile(event) {
 	const details = event.details, shown = details?.displayContent?.lineNumbers;
 	if (canon(event.toolName) !== "read" || event.isError || !Array.isArray(shown)) return;
 	const meta = details.meta ?? {};
-	// A read of several ranges (`a.ts:1-2,5-9`) carries no line count: it is counted in the file, by the rule of OMP.
+	// Some multi-range reads carry no line count; count the working file only for non-revision reads.
 	// Other reads without a count did not reach the end. A large file is not read for this.
 	let total = details.totalLines;
 	try {
-		const file = meta.source?.type === "path" && /:[^:/\\]*,/.test(event.input?.path) && meta.source.value;
+		const file = details.rev === undefined && event.input?.rev === undefined && meta.source?.type === "path" && /:[^:/\\]*,/.test(event.input?.path) && meta.source.value;
 		if (total === undefined && file && statSync(file).size <= MAX_FILE_BYTES) total = readFileSync(file, "utf8").replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n").length;
 	} catch (error) { warn("whole file count", error); }
 	if (!Number.isInteger(total)) return;
 	if (details.isDirectory || details.truncation?.truncated || meta.truncation || meta.limits?.columnTruncated || details.summary !== undefined || details.spotlight) return;
 	// Web pages, internal addresses (`skill://`) and query answers (`a.json?q=`) are not ordinary files.
-	if (/url|internal/.test(meta.source?.type) || event.input?.path?.includes("?") || shown.includes(null) || shown[0] !== 1 || shown.at(-1) < total || marked.has(details)) return;
+	if (/url|internal/.test(meta.source?.type) || event.input?.path?.includes("?") || shown.some((n, i) => n !== i + 1) || shown.at(-1) < total || marked.has(details)) return;
 	const at = event.content.findLastIndex(block => block.type === "text");
 	if (at < 0 || event.content.some(block => block.type === "image")) return;
 	marked.add(details);
@@ -529,18 +388,10 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 	warn = (where, error) => void pi.logger.warn(`rqw-base-tools: ${where}`, { error: String(error?.stack ?? error) });
 	const z = pi.zod, text = z.string().optional(), flag = z.boolean().optional();
 	const int = z.number().int(), nonnegative = int.min(0).max(Number.MAX_SAFE_INTEGER).optional();
-	let session, keys, store, builtins, natives;
-	const editable = async ctx => {
-		try {
-			const [{ resolveFileDisplayMode }, { formatModelStringWithRouting }] = await Promise.all([load(`${OMP}utils/file-display-mode`), load(`${OMP}config/model-resolver`)]);
-			return resolveFileDisplayMode({ settings: pi.pi.settings, hasEditTool: pi.getActiveTools().some(name => canon(name) === "edit"), getActiveModelString: () => ctx.model && formatModelStringWithRouting(ctx.model) }).hashLines;
-		} catch (error) { warn("edit mode", error); return false; }
-	};
+	let session, keys, builtins;
 	pi.on("session_start", async (_event, ctx) => {
 		session = ctx.sessionManager;
 		keys = { ...(await load(`${OMP}tools/approval-cache`)), ...(await load(`${OMP}tools/approval-targets`)) };
-		natives = await load(NATIVES).catch(error => warn("engine import", error));
-		store = natives && new natives.EditStore();
 		const toolSession = { get cwd() { return session.getCwd(); }, settings: pi.pi.settings, hasEditTool: true, getSessionSpawns: () => "*" };
 		try {
 			const { ReadTool, GrepTool, GlobTool } = pi.pi;
@@ -571,7 +422,7 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 			"-A": nonnegative, "-B": nonnegative, "-C": nonnegative, "-i": flag, head_limit: nonnegative, offset: nonnegative, multiline: flag,
 			case: flag, gitignore: flag, skip: z.number().nullable().optional(),
 		}),
-		execute: async (_id, params, signal, onUpdate, ctx) => runGrep(params, ctx, signal, onUpdate, load, store, await editable(ctx)),
+		execute: (_id, params, signal, onUpdate, ctx) => runGrep(params, ctx, signal, onUpdate, load),
 	});
 	pi.registerTool({
 		name: "glob", label: "glob", loadMode: "essential", strict: false,
@@ -589,8 +440,8 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 		approval: args => tier("read", args), approvalCacheTargets: args => targets("read", args),
 		docTopics: () => builtins?.read?.docTopics?.() ?? {},
 		description: texts.read,
-		parameters: z.object({ path: z.string(), offset: z.union([int.min(-Number.MAX_SAFE_INTEGER).max(-1), int.min(1).max(Number.MAX_SAFE_INTEGER)]).optional(), limit: int.min(1).max(Number.MAX_SAFE_INTEGER).optional() }),
-		execute: async (_id, params, signal, onUpdate, ctx) => runRead(params, ctx, signal, onUpdate, load, await editable(ctx)),
+		parameters: z.object({ path: z.string(), rev: text, offset: z.union([int.min(-Number.MAX_SAFE_INTEGER).max(-1), int.min(1).max(Number.MAX_SAFE_INTEGER)]).optional(), limit: int.min(1).max(Number.MAX_SAFE_INTEGER).optional() }),
+		execute: (_id, params, signal, onUpdate, ctx) => runRead(params, ctx, signal, onUpdate, load),
 	});
 
 	// Only tool definitions change: messages stay as they are.
@@ -613,34 +464,8 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 		return event.payload;
 	});
 
-	const skips = new Map();
-	// A call that was denied or cancelled gets no result: its entry goes when the call ends.
-	pi.on("tool_execution_end", event => void skips.delete(event.toolCallId));
-	pi.on("tool_call", async (event, ctx) => {
-		const input = event.input?.input;
-		skips.delete(event.toolCallId);
-		if (canon(event.toolName) !== "edit" || typeof input !== "string") return;
-		// Fail open: an error or a slow dry run leaves the patch to the native edit.
-		const partial = await Promise.race([
-			dryRunner(pi, load, ctx.cwd, store).then(dry => partialPatch(input, ctx.cwd, dry)).catch(error => warn("patch dry run", error)),
-			new Promise(done => setTimeout(done, DRY_RUN_MS).unref()),
-		]);
-		if (!partial) return;
-		skips.set(event.toolCallId, partial.skipped);
-		return { input: { input: partial.input } };
-	});
-	pi.on("tool_result", (event, ctx) => {
-		const content = wholeFile(event), skipped = skips.get(event.toolCallId), details = event.details, name = canon(event.toolName);
-		if (!event.isError) try {
-			const entries = name === "read" ? [details?.meta?.source] : name === "edit" ? details?.perFileResults ?? [details] : [];
-			for (const entry of entries) {
-				const path = entry?.path ?? (entry?.type === "path" ? entry.value : undefined);
-				entry?.sourcePath && store?.relocate(entry.sourcePath, path);
-				if (name === "edit" && path) store?.recordSnapshotFile(path, [0]);
-				recordShown(store, natives, ctx?.cwd ?? session?.getCwd(), path, event.content);
-			}
-		} catch (error) { warn("edit snapshot", error); }
+	pi.on("tool_result", event => {
+		const content = wholeFile(event);
 		if (content) return { content };
-		if (skips.delete(event.toolCallId)) return skippedResult(event, skipped);
 	});
 }

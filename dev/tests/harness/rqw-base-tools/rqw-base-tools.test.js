@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import plugin from "../../../../src/modules/rqw-base-tools/index.js";
@@ -9,21 +9,6 @@ import texts from "../../../../src/modules/rqw-base-tools/rqw-base-tools.texts.j
 
 const yml = Bun.YAML.parse(await Bun.file(new URL("../../../../src/modules/rqw-base-tools/rqw-base-tools.yml", import.meta.url)).text());
 
-// The dry run of the fake engine fails on every file with `bad` in its path. A `+same` body changes nothing:
-// alone it passes without a diff, with another file it fails.
-class EditSession {
-	static stores = [];
-	constructor(store) { EditSession.stores.push(store); }
-	setArgsJson(json) { this.input = JSON.parse(json).input; }
-	finish() {}
-	close() {}
-	async apply() {
-		const bad = /\[(\S*bad[^#\]]*)/.exec(this.input);
-		if (bad) return { isError: true, text: `no match in ${bad[1]}` };
-		if (!this.input.includes("+same")) return { isError: false, text: "ok" };
-		return this.input.match(/^\[/gm).length > 1 ? { isError: true, text: "no change" } : { isError: false, text: "no change", files: [{ diff: "" }] };
-	}
-}
 const engine = (paths = [], calls = []) => ({
 	calls,
 	glob: async options => (calls.push(options), { matches: paths.map(path => ({ path })) }),
@@ -31,7 +16,7 @@ const engine = (paths = [], calls = []) => ({
 });
 // One fake of OMP: the engine, the settings registry, the approval keys.
 function setup(natives = engine(), current = reference.settings, cwd = "/repo") {
-	const handlers = {}, tools = [], seen = [], logs = [], active = ["read", "grep", "glob", "edit"];
+	const handlers = {}, tools = [], seen = [], logs = [];
 	const field = (doc = {}) => ({
 		doc, optional: () => field(doc), nullable: () => field(doc), int: () => field({ ...doc, type: "integer" }),
 		min: n => field({ ...doc, minimum: n }), max: n => field({ ...doc, maximum: n }), positive: () => field({ ...doc, exclusiveMinimum: 0 }),
@@ -43,23 +28,14 @@ function setup(natives = engine(), current = reference.settings, cwd = "/repo") 
 		approvalCacheTargets = args => [`${name} ${args?.path ?? "."}`];
 	};
 	plugin(
-		{ zod: { string: () => field({ type: "string" }), boolean: () => field({ type: "boolean" }), number: () => field({ type: "number" }), enum: field, union: items => field({ anyOf: items.map(item => item.doc) }), object: shape => ({ ...shape, toJsonSchema: () => ({ properties: Object.fromEntries(Object.entries(shape).map(([key, value]) => [key, value.doc])) }) }) }, pi: { settings: current, ReadTool: Base("read"), GrepTool: Base("grep"), GlobTool: Base("glob") }, logger: { warn: (...entry) => logs.push(entry) }, getActiveTools: () => active, on: (name, fn) => (handlers[name] = fn), registerTool: tool => tools.push(tool) },
-		async name => name.endsWith("pi-natives") ? { FileType: { File: 1 }, EditSession, EditStore: class {
-			seen = []; snapshots = new Map(); lines = new Map();
-			recordSnapshot(path, text, lines) { this.snapshots.set(path, text); this.lines.set(path, lines); return "ABCD"; }
-			recordSnapshotFile(path) { this.seen.push(path); return "ABCD"; }
-			byHashText(path) { return this.snapshots.get(path); }
-			seenLines(path) { return this.lines.get(path) ?? null; }
-			relocate(from, to) { this.seen.push(`${from}>${to}`); }
-		}, hashlineFileHash: () => "ABCD", ...natives }
+		{ zod: { string: () => field({ type: "string" }), boolean: () => field({ type: "boolean" }), number: () => field({ type: "number" }), enum: field, union: items => field({ anyOf: items.map(item => item.doc) }), object: shape => ({ ...shape, toJsonSchema: () => ({ properties: Object.fromEntries(Object.entries(shape).map(([key, value]) => [key, value.doc])) }) }) }, pi: { settings: current, ReadTool: Base("read"), GrepTool: Base("grep"), GlobTool: Base("glob") }, logger: { warn: (...entry) => logs.push(entry) }, on: (name, fn) => (handlers[name] = fn), registerTool: tool => tools.push(tool) },
+		async name => name.endsWith("pi-natives") ? { FileType: { File: 1 }, ...natives }
 			: name.endsWith("registry") ? { lookup: key => ({ get: all => all[key] }) }
-			: name.endsWith("model-resolver") ? { formatModelStringWithRouting: model => `${model.provider}/${model.id}` }
-			: name.endsWith("file-display-mode") ? { resolveFileDisplayMode: session => ({ hashLines: session.hasEditTool && session.settings["edit.mode"] === "hashline" && !session.getActiveModelString()?.includes("deepseek") }) }
 			: name.endsWith("tools/output-meta-format") ? { stripOutputNotice: (text, meta) => meta.notice && text.endsWith(meta.notice) ? text.slice(0, -meta.notice.length) : text }
 			: { approvalDirectoryKey: dir => `${dir}/`, approvalTreeSearchKey: key => `tree ${key}`, approvalCacheKeyForPath: path => path },
 	);
 	const ctx = { cwd, model: { provider: "anthropic", id: "sonnet" }, agent: { kind: "main" }, ui: { notify: message => seen.push(message) }, sessionManager: { getSessionId: () => "one", getCwd: () => cwd } };
-	return { handlers, tools, seen, logs, ctx, active };
+	return { handlers, tools, seen, logs, ctx };
 }
 const tmp = async run => {
 	const dir = realpathSync(await mkdtemp(join(tmpdir(), "rqw-base-tools-")));
@@ -88,8 +64,8 @@ test("the other native descriptions become ours; schemas and messages stay", asy
 	expect(tool(body, "_bash").description).toContain("Read local://0.log for full output");
 	expect(tools.find(entry => entry.name === "read").description).toContain("For Use :N- to continue, put :N- after the bare path.");
 	expect(seen).toEqual([]);
-	expect(tool(body, "_edit").description).toContain("The result names skipped files and their reasons");
-	expect(tool(body, "_edit").description).not.toMatch(/dry run|native edit|staging/i);
+	expect(tool(body, "_edit").description).toBe(reference.tools.edit.description);
+	expect(handlers.tool_call).toBeUndefined();
 });
 
 test("with another builtins list: the nested form is rewritten once", async () => {
@@ -183,9 +159,7 @@ test("the guard names the first change, once per session, and our text is applie
 		[() => {}, "setting edit.mode changed", undefined, { ...reference.settings, "edit.mode": "apply_patch" }],
 		[() => {}, "engine grep changed", { ...engine(), grep: undefined }],
 		[body => (tool(body, "edit").input_schema.properties = { definition: {}, syntax: {}, type: {} })],
-		[body => (tool(body, "edit").description = reference.tools.edit.alt[2].description)],
 		[body => (tool(body, "bash").description = tool(body, "bash").description.replace("MCP servers", `${services}MCP servers`))],
-		[body => (tool(body, "read").description = tool(body, "read").description.replace(/^- Selected file: .*/m, "- Selected file: `[a#1A2B]`"))],
 	];
 	for (const [change, want, natives, current] of cases) {
 		const { handlers, ctx, seen } = setup(natives, current), send = async session => {
@@ -223,117 +197,6 @@ test("the settings file sets every guarded setting", () => {
 	expect(yml.tools.intentTracing).toBe(false);
 });
 
-// ---- per-file patches ----
-
-const patch = (...sections) => sections.join("\n");
-const a = "[a.txt#AAAA]\nPUT 1.=1:\n+new", bad = "[bad.txt#BBBB]\nPUT 9.=9:\n+new", alias = "[./bad.txt#BBBB]\nPUT 1.=1:\n+x", c = "[m.txt]\nPUT 1.=1:\n+x", bad2 = "[bad2.txt#DDDD]\nPUT 1.=1:\n+x";
-const call = (input, toolName = "edit") => ({ toolName, toolCallId: "one", input: { input } });
-const result = more => ({ toolName: "edit", toolCallId: "one", isError: false, content: [{ type: "text", text: "Success." }], ...more });
-const note = [texts.skipped.head, "[bad.txt]: no match in bad.txt", texts.skipped.section, `${bad}\n${alias}`, texts.skipped.tail].join("\n");
-// A folder with the files the patches change.
-const repo = (run, natives) => tmp(async dir => {
-	for (const name of ["a.txt", "bad.txt", "bad2.txt", "m.txt", "n.ipynb"]) await writeFile(join(dir, name), "old");
-	await run(setup(natives, undefined, dir), dir);
-});
-
-test("a file that does not match is left out whole; the answer is an error with a note and a red entry", () => repo(async ({ handlers, ctx }, dir) => {
-	const done = { path: "/repo/a.txt", diff: "+new" }, failed = { path: join(dir, "bad.txt"), diff: "", isError: true, errorText: "no match in bad.txt" };
-	for (const [name, details, written] of [["edit", { diff: "d", firstChangedLine: 3, perFileResults: [done] }, done], ["_edit", undefined]]) {
-		expect(await handlers.tool_call(call(`*** Begin Patch\n${patch(a, bad, c, alias)}\n*** End Patch\n`, name), ctx)).toEqual({ input: { input: patch(a, c) } });
-		const native = result({ details });
-		expect(handlers.tool_result(native)).toEqual({
-			isError: true,
-			content: [{ type: "text", text: note }, ...native.content],
-			details: { diff: details?.diff ?? "", firstChangedLine: details?.firstChangedLine, perFileResults: written ? [written, failed] : [failed] },
-		});
-		expect(handlers.tool_result(native)).toBeUndefined();
-	}
-	await handlers.tool_call(call(patch(a, bad)), ctx);
-	const one = { diff: "d", path: "/repo/a.txt" };
-	expect(handlers.tool_result(result({ details: one })).details.perFileResults[0]).toBe(one);
-	// A cut without a paste is an ordinary section.
-	expect(await handlers.tool_call(call(patch("[a.txt#AAAA]\nCUT 1.=1", bad)), ctx)).toEqual({ input: { input: "[a.txt#AAAA]\nCUT 1.=1" } });
-	// A section that changes nothing is left out too. The spaces at the end of a body row stay.
-	expect(await handlers.tool_call(call(patch("[m.txt]\nPUT 1.=1:\n+same", `${a}  \n`)), ctx)).toEqual({ input: { input: `${a}  \n` } });
-	const noChange = handlers.tool_result(result()).content[0].text;
-	expect(noChange).toContain("the files below were skipped");
-	expect(noChange).toContain("[m.txt]: The section makes no changes.");
-}));
-
-test("a native failure after the cut keeps its error and details behind the note", () => repo(async ({ handlers, ctx }) => {
-	const details = { diff: "", errorKind: "parse" };
-	await handlers.tool_call(call(patch(a, bad, alias)), ctx);
-	expect(handlers.tool_result(result({ isError: true, content: [{ type: "text", text: "boom" }], details }))).toEqual({ isError: true, content: [{ type: "text", text: `${note}\nboom` }], details });
-}));
-
-test("the native edit gets the patch as it is in every other case", async () => {
-	const broken = { ...engine(), EditSession: class { constructor() { throw new Error("engine changed"); } } };
-	const same = [
-		[patch(a, c)], [patch(bad, alias)], [patch(bad, bad2)], [`x\n${patch(a, bad)}`], [undefined], [patch(a, bad), "write"], [patch(a, bad), "edit", broken],
-		// The engine may find a missing file elsewhere by its name.
-		[patch(a, bad, "[gone.txt#EEEE]\nPUT 1.=1:\n+x")],
-		// A move between files: the source must not be cut without the paste. A renamed file may land on a skipped one. A removal drops snapshots. A notebook is cells.
-		[patch("[a.txt#AAAA]\nCUT 1.=1", "[m.txt]\nPUT <1", bad)], [patch(a, bad, "[m.txt]\nPUT <1 @name")], [patch("[a.txt#AAAA]\nMV bad.txt", bad)], [patch(a, bad, "[m.txt]\nREM")], [patch(a, bad, "[n.ipynb]\nPUT 1.=1:\n+x")],
-		// The native edit ignores the rows after the end of a patch.
-		[`${patch(bad)}\n*** End Patch\n${c}`],
-	];
-	for (const [input, name, natives] of same) await repo(async ({ handlers, ctx }) => {
-		expect(await handlers.tool_call(call(input, name), ctx)).toBeUndefined();
-		expect(handlers.tool_result(result())).toBeUndefined();
-	}, natives);
-});
-
-test("a link to a file is that file; a denied call leaves nothing behind", () => tmp(async dir => {
-	await writeFile(join(dir, "a.txt"), "old");
-	await symlink(join(dir, "a.txt"), join(dir, "bad.txt"));
-	await writeFile(join(dir, "bad2.txt"), "old");
-	const { handlers, ctx } = setup(undefined, undefined, dir);
-	expect(await handlers.tool_call(call(patch(a, bad)), ctx)).toBeUndefined();
-	await handlers.tool_call(call(patch(a, bad2)), ctx);
-	handlers.tool_execution_end({ toolCallId: "one" });
-	expect(handlers.tool_result(result())).toBeUndefined();
-	// The next call with the same id starts clean too.
-	await handlers.tool_call(call(patch(a, bad2)), ctx);
-	await handlers.tool_call(call("x"), ctx);
-	expect(handlers.tool_result(result())).toBeUndefined();
-}));
-
-test("the dry run copies a shown tagged read into its independent store", () => repo(async ({ handlers, ctx }, dir) => {
-	await handlers.session_start({}, ctx);
-	handlers.tool_result(read({ meta: { source: { type: "path", value: join(dir, "a.txt") } } }, { content: [{ type: "text", text: "[a.txt#ABCD]\n1:old" }] }), ctx);
-	await handlers.tool_call(call(patch("[a.txt#ABCD]\nPUT 1.=1:\n+new", bad)), ctx);
-	const recorded = EditSession.stores.findLast(store => store.snapshots.get(join(dir, "a.txt")) === "old");
-	expect(recorded.seenLines(join(dir, "a.txt"))).toEqual([0, 1]);
-}));
-
-test("a grep-tagged section survives an independent unseen anchor, which remains unseen", () => repo(async ({ handlers, ctx, tools }, dir) => {
-	await writeFile(join(dir, "m.txt"), "old\nhidden\n");
-	await handlers.session_start({}, ctx);
-	ctx.invokeTool = async () => ({ content: [{ type: "text", text: `[${join(dir, "a.txt")}#ABCD]` }] });
-	const search = await tools.find(tool => tool.name === "grep").execute("g", { path: "a.txt", pattern: "old" }, undefined, undefined, ctx);
-	expect(search.content[0].text).toContain("[a.txt#ABCD]");
-	handlers.tool_result(read({ meta: { source: { type: "path", value: join(dir, "m.txt") } } }, { content: [{ type: "text", text: "[m.txt#ABCD]\n1:old" }] }), ctx);
-	const good = "[a.txt#ABCD]\nPUT 1.=1:\n+new", unseen = "[m.txt#ABCD]\nPUT 2.=2:\n+new";
-	for (let attempt = 0; attempt < 2; attempt++) {
-		expect(await handlers.tool_call(call(patch(good, unseen)), ctx)).toEqual({ input: { input: good } });
-		const text = handlers.tool_result(result()).content[0].text;
-		expect(text).toContain("[m.txt]: The section anchors lines not shown in full.");
-		expect(text).not.toContain("straight retry");
-	}
-}, { ...engine(), grep: async options => ({ matches: [{ path: options.path, lineNumber: 1, line: "old" }] }), EditSession: class extends EditSession {
-	constructor(store, policy) { super(store); this.store = store; this.policy = policy; }
-	async apply() {
-		for (const [, name, line] of this.input.matchAll(/\[([^#]+)#ABCD\]\nPUT (\d+)\.=/g)) {
-			const path = join(this.policy.cwd, name), shown = this.store.seenLines(path);
-			if (this.policy.enforceSeenLines && shown && !shown.includes(+line)) {
-				this.store.recordSnapshot(path, this.store.snapshots.get(path), [...shown, +line]);
-				return { isError: true, errorKind: "unseen_lines", text: "straight retry" };
-			}
-		}
-		return { isError: false, text: "ok" };
-	}
-} }));
-
 // ---- whole-file mark ----
 
 const whole = more => ({ totalLines: 2, fileSize: 8, displayContent: { lineNumbers: [1, 2] }, meta: { source: { type: "path" } }, ...more });
@@ -355,6 +218,18 @@ test("several ranges that cover the file get the mark: the lines are counted in 
 	for (const event of [ranges([1]), ranges([1, 2], "a.txt:1-2")]) expect(setup().handlers.tool_result(event)).toBeUndefined();
 }));
 
+test("revision ranges do not count lines in the working tree", () => tmp(async dir => {
+	await writeFile(join(dir, "a.txt"), "one\ntwo\n");
+	const event = read({ displayContent: { lineNumbers: [1, 2] }, meta: { source: { type: "path", value: join(dir, "a.txt") } } }, { input: { path: "a.txt:1,2", rev: "old" } });
+	expect(setup().handlers.tool_result(event)).toBeUndefined();
+	delete event.input.rev; event.details.rev = "old";
+	expect(setup().handlers.tool_result(event)).toBeUndefined();
+	event.details.displayContent.lineNumbers = [1, 3]; event.details.totalLines = 3;
+	expect(setup().handlers.tool_result(event)).toBeUndefined();
+	event.details.displayContent.lineNumbers = [1, 2]; event.details.totalLines = 2;
+	expect(setup().handlers.tool_result(event).content[0].text).toEndWith("[whole file: 2 lines]");
+}));
+
 test("a part, a summary and a non-file get no mark", () => {
 	const { handlers } = setup();
 	const events = [
@@ -368,7 +243,7 @@ test("a part, a summary and a non-file get no mark", () => {
 
 // ---- Cursor-style wrappers ----
 
-test("grep pages without a per-file cap, records shown tags, and supports modes and context", () => tmp(async dir => {
+test("grep pages without a per-file cap and supports modes and context", () => tmp(async dir => {
 	const full = join(dir, "hot.txt"), calls = [], rows = Array.from({ length: 80 }, (_, i) => `hit ${i + 1}`);
 	await writeFile(full, rows.join("\n") + "\n");
 	const natives = { ...engine(), grep: async opts => {
@@ -377,20 +252,16 @@ test("grep pages without a per-file cap, records shown tags, and supports modes 
 		if (opts.mode === "filesWithMatches") return { matches: [{ path: full }] };
 		return { matches: rows.map((line, i) => ({ path: full, lineNumber: i + 1, line })) };
 	} };
-	const { tools, ctx } = setup(natives, undefined, dir), grep = tools.find(t => t.name === "grep"), native = [];
-	ctx.invokeTool = async args => (native.push(args), { content: [{ type: "text", text: /:\d+-\d+(?:,\d+-\d+)*$/.test(args.path) ? `[${full}#ABCD]` : "" }] });
+	const { tools, ctx } = setup(natives, undefined, dir), grep = tools.find(t => t.name === "grep");
 	const run = async args => (await grep.execute("x", args, undefined, undefined, ctx)).content[0].text;
 	const first = await run({ path: "hot.txt", pattern: "hit", head_limit: 60, "-C": 1, "-i": true, type: "txt", glob: "*.txt", multiline: true });
-	expect(first).toContain("[hot.txt#ABCD]\n  1:hit 1");
+	expect(first).toContain("[hot.txt]\n  1:hit 1");
 	expect(first).toContain("  60:hit 60");
 	expect(first).toContain("Use offset=60");
-	expect(native).toHaveLength(3);
 	expect(calls[0]).toMatchObject({ pattern: "(?s)hit", contextBefore: 1, contextAfter: 1, ignoreCase: true, type: "txt", glob: "*.txt", multiline: true });
-	expect(await run({ path: "hot.txt", pattern: "hit", offset: 60, head_limit: 10 })).toContain("[hot.txt#ABCD]\n  61:hit 61");
+	expect(await run({ path: "hot.txt", pattern: "hit", offset: 60, head_limit: 10 })).toContain("[hot.txt]\n  61:hit 61");
 	expect(await run({ path: "hot.txt", pattern: "hit", output_mode: "count" })).toContain("hot.txt:80");
 	expect(await run({ path: "hot.txt", pattern: "hit", output_mode: "files_with_matches" })).toContain("\nhot.txt\n");
-	ctx.invokeTool = async () => (await writeFile(full, "changed during registration\n"), { content: [{ type: "text", text: `[${full}#ABCD]` }] });
-	expect(await run({ path: "hot.txt", pattern: "hit", head_limit: 1 })).toContain("[hot.txt]\n  1:hit 1");
 	ctx.invokeTool = async args => ({ content: [{ type: "text", text: JSON.stringify(args) }] });
 	expect(await run({ path: "skill://test:1-2", pattern: "x", case: false })).toBe('{"path":"skill://test:1-2","pattern":"x","case":false}');
 	expect(await run({ path: "hot.txt;".repeat(32) + "hot.txt", pattern: "x" })).toBe(JSON.stringify({ path: "hot.txt;".repeat(32) + "hot.txt", pattern: "x" }));
@@ -416,24 +287,6 @@ test("multiline grep discloses its window in all modes for files and directories
 	expect(await run({ path: "large.txt", pattern: "hit" })).not.toContain("first 4 MiB");
 }));
 
-test("read and grep expose CRLF tags only for an available hashline edit", () => tmp(async dir => {
-	const full = join(dir, "crlf.txt"), source = "one\r\ntwo\r\n";
-	await writeFile(full, source);
-	const natives = { ...engine(), grep: async () => ({ matches: [{ path: full, lineNumber: 2, line: "two" }] }) };
-	const { tools, ctx, active } = setup(natives, undefined, dir);
-	ctx.invokeTool = async args => args.pattern ? { content: [{ type: "text", text: `[${full}#ABCD]` }] } : {
-		content: [{ type: "text", text: "two" }],
-		details: { raw: true, fileSize: Buffer.byteLength(source), totalLines: 2, displayContent: { text: "two", lineNumbers: [2] }, meta: { source: { type: "path", value: full } } },
-	};
-	const run = async name => (await tools.find(tool => tool.name === name).execute("x", name === "read" ? { path: "crlf.txt", offset: 2, limit: 1 } : { path: "crlf.txt", pattern: "two" }, undefined, undefined, ctx)).content[0].text;
-	for (const name of ["read", "grep"]) expect(await run(name)).toContain("[crlf.txt#ABCD]");
-	ctx.model = { provider: "openrouter", id: "deepseek" };
-	for (const name of ["read", "grep"]) expect(await run(name)).not.toContain("#ABCD]");
-	ctx.model = { provider: "anthropic", id: "sonnet" };
-	active.splice(active.indexOf("edit"), 1);
-	for (const name of ["read", "grep"]) expect(await run(name)).not.toContain("#ABCD]");
-}));
-
 test("the local range and glob schemas exclude zero without excluding negative offsets", () => {
 	const { tools } = setup(), read = tools.find(tool => tool.name === "read").parameters.toJsonSchema().properties;
 	const glob = tools.find(tool => tool.name === "glob").parameters.toJsonSchema().properties;
@@ -441,33 +294,12 @@ test("the local range and glob schemas exclude zero without excluding negative o
 	expect(glob.limit).toEqual({ type: "number", exclusiveMinimum: 0 });
 });
 
-test("a tagged grep snapshot lets a later stale-tag section survive a partial patch", () => tmp(async dir => {
-	const full = join(dir, "stale.txt"), badFile = join(dir, "bad.txt");
-	await writeFile(full, "hit\r\nold\r\n"); await writeFile(badFile, "old\n"); await writeFile(join(dir, "a.txt"), "old\n");
-	const natives = { ...engine(), grep: async () => ({ matches: [{ path: full, lineNumber: 1, line: "hit" }] }), EditSession: class extends EditSession {
-		constructor(store) { super(store); this.store = store; }
-		async apply() {
-			if (this.input.includes("[bad.txt")) return { isError: true, text: "no match" };
-			if (this.input.includes("[stale.txt") && this.store.snapshots.get(full) !== "hit\r\nold\r\n") return { isError: true, text: "missing snapshot" };
-			return { isError: false, text: "ok" };
-		}
-	} };
-	const { tools, ctx, handlers } = setup(natives, undefined, dir); await handlers.session_start({}, ctx);
-	ctx.invokeTool = async () => ({ content: [{ type: "text", text: `[${full}#ABCD]` }] });
-	const grep = tools.find(t => t.name === "grep");
-	expect((await grep.execute("x", { path: "stale.txt", pattern: "hit" }, undefined, undefined, ctx)).content[0].text).toContain("[stale.txt#ABCD]");
-	await writeFile(full, "hit\r\nchanged\r\n");
-	const stale = "[stale.txt#ABCD]\nPUT 1.=1:\n+new";
-	expect(await handlers.tool_call(call(patch(stale, a, bad)), ctx)).toEqual({ input: { input: patch(stale, a) } });
-}));
-
-test("multiline grep on CRLF renders editable numbered rows without carriage returns", () => tmp(async dir => {
+test("multiline grep on CRLF renders numbered rows without carriage returns", () => tmp(async dir => {
 	const full = join(dir, "crlf.txt"); await writeFile(full, "one\r\ntwo\r\n");
 	const natives = { ...engine(), grep: async () => ({ matches: [{ path: full, lineNumber: 1, line: "one\r\ntwo" }] }) };
 	const { tools, ctx } = setup(natives, undefined, dir);
-	ctx.invokeTool = async () => ({ content: [{ type: "text", text: `[${full}#ABCD]` }] });
 	const text = (await tools.find(t => t.name === "grep").execute("x", { path: "crlf.txt", pattern: "one\\ntwo" }, undefined, undefined, ctx)).content[0].text;
-	expect(text).toContain("[crlf.txt#ABCD]\n  1:one\n  2:two");
+	expect(text).toContain("[crlf.txt]\n  1:one\n  2:two");
 	expect(text).not.toContain("\r");
 }));
 
@@ -530,8 +362,8 @@ test("read honors positive and negative offsets and delegates native targets", (
 	};
 	const run = async args => (await reader.execute("x", args, undefined, undefined, ctx)).content[0].text;
 	expect((await reader.execute("x", { path, offset: 0 }, undefined, undefined, ctx)).isError).toBe(true);
-	expect(await run({ path, offset: 2, limit: 3 })).toStartWith(`[a:b.txt#ABCD]\n2:two\n3:\n4:${notice}`);
-	expect(await run({ path, offset: -2 })).toBe(`[a:b.txt#ABCD]\n4:${notice}\n5:five`);
+	expect(await run({ path, offset: 2, limit: 3 })).toStartWith(`2:two\n3:\n4:${notice}`);
+	expect(await run({ path, offset: -2 })).toBe(`4:${notice}\n5:five`);
 	partial = true;
 	expect(await run({ path, offset: 2, limit: 1 })).toBe("two");
 	const eofInvoke = ctx.invokeTool, eofText = "Line 99 is beyond end of file (5 lines total). Use :1- to read from the start, or :5 to read the last line.";
@@ -546,6 +378,20 @@ test("read honors positive and negative offsets and delegates native targets", (
 	expect(reader.readsSkillUris).toBe(true);
 	expect(reader.approval({ path: "ssh://host/file" })).toBe("exec");
 	expect(reader.approvalCacheTargets({ path: "a.txt" })).toEqual(["read a.txt"]);
+}));
+
+test("read delegates revisions and rejects offset or limit with rev", () => tmp(async dir => {
+	await writeFile(join(dir, "present.txt"), "one\n");
+	const { tools, ctx } = setup(undefined, undefined, dir), reader = tools.find(tool => tool.name === "read"), calls = [];
+	ctx.invokeTool = async args => (calls.push(args), { content: [{ type: "text", text: "revision" }] });
+	for (const path of ["deleted.txt", "deleted.txt:1-3"]) {
+		expect((await reader.execute("r", { path, rev: "old" }, undefined, undefined, ctx)).content[0].text).toBe("revision");
+	}
+	for (const range of [{ offset: 1 }, { limit: 1 }]) {
+		expect((await reader.execute("r", { path: "present.txt", rev: "old", ...range }, undefined, undefined, ctx)).isError).toBe(true);
+	}
+	expect(calls).toEqual([{ path: "deleted.txt", rev: "old" }, { path: "deleted.txt:1-3", rev: "old" }]);
+	expect(reader.parameters.toJsonSchema().properties.rev).toEqual({ type: "string" });
 }));
 
 test("read, grep and glob wait for earlier non-read calls via earlierSettled before examining files", () => tmp(async dir => {
@@ -576,7 +422,7 @@ test("read, grep and glob wait for earlier non-read calls via earlierSettled bef
 		run.resolve(0);
 		const result = await pending;
 		expect(result.isError).toBeUndefined();
-		expect(result.content[0].text).toBe(`[${path}#ABCD]\n2:fresh`);
+		expect(result.content[0].text).toBe(`2:fresh`);
 		expect(calls).toEqual([`${full}:raw:2-2`]);
 	}
 	for (const [name, args] of [["grep", { path: "later.txt", pattern: "hit" }], ["glob", { glob_pattern: "*.txt", target_directory: "." }]]) {
@@ -605,6 +451,7 @@ test("read, grep and glob wait for earlier non-read calls via earlierSettled bef
 	expect(delegatedTo).toEqual(["read", "grep", "glob"]);
 	const cancelled = setup(undefined, undefined, dir), abort = new AbortController();
 	cancelled.ctx.toolContext = held.toolContext;
+	cancelled.ctx.invokeTool = async () => ({ content: [{ type: "text", text: "native" }] });
 	const waiting = cancelled.tools.find(tool => tool.name === "read").execute("r", { path: "created.txt", offset: 1 }, abort.signal, undefined, cancelled.ctx);
 	abort.abort();
 	await expect(waiting).rejects.toBe(abort.signal.reason);
@@ -644,12 +491,11 @@ test("the guard compares the native implementations, not the replacement descrip
 	}
 });
 
-test("truncated stale context gets no edit tag, even with a complete matching row", () => tmp(async dir => {
+test("truncated context is reported with numbered rows", () => tmp(async dir => {
 	const full = join(dir, "huge.txt"), line = "x".repeat(20000);
 	await writeFile(full, `new ${line}\nhit\n`);
 	const natives = { ...engine(), grep: async () => ({ matches: [{ path: full, lineNumber: 2, line: "hit", contextBefore: [{ lineNumber: 1, line }] }] }) };
 	const { tools, ctx } = setup(natives, undefined, dir), grep = tools.find(t => t.name === "grep");
-	ctx.invokeTool = async () => ({ content: [{ type: "text", text: `[${full}#ABCD]` }] });
 	const result = (await grep.execute("x", { path: "huge.txt", pattern: "hit", "-B": 1 }, undefined, undefined, ctx)).content[0].text;
 	expect(result.length).toBeLessThan(15000);
 	expect(result).toContain("[line truncated; use read]");

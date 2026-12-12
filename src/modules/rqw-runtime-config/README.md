@@ -1,6 +1,6 @@
 # rqw-runtime-config
 
-RQW Runtime Config: общие настройки и список моделей OMP 19.4.11.
+RQW Runtime Config: общие настройки и список моделей OMP 19.5.1.
 
 **Назначение:**
 1. общие настройки харнеса: провайдеры, модели, роли, тулы, интерфейс, служебное.
@@ -39,9 +39,9 @@ RQW Runtime Config: общие настройки и список моделей
 **Границы:**
 - **Обвязка Claude Code выключена:** в `disabledProviders` стоят `claude` (`.claude/` проекта и `~/.claude/`: `CLAUDE.md`, скиллы, команды, хуки, тулы, расширения, `settings.json`, `SYSTEM.md`, MCP), `claude-md` (`CLAUDE.md` в проекте и выше) и `claude-plugins` (плагины Claude Code и их сабагенты). Модели Claude и вход в подписку Anthropic работают. Не выключаются штатно: разовое чтение `~/.claude/history.jsonl` демоном подсказок композера при пустой базе, импорт `--from-claude`, `omp claude-trace`.
 - Фильтр действует в обычных списках выбора сессии и `perCall`. Отдельный каталог `omp models` и явный выбор через `--model`, `--models` или `/switch <имя>` не ограничены этим фильтром.
-- Новый провайдер надо добавить в список явно. Закрыты последние новые: `arkanecloud`, `kimi-code-global`, `refuseless`, `verda`.
+- Новый провайдер надо добавить в список явно. Закрыты последние новые: `arkanecloud`, `coralbricks-subscription`, `kimi-code-global`, `refuseless`, `verda`.
 - Остальные окна сжимаются по правилам OMP.
 
-**Механика OMP 19.4.11**, каталог `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `session/context-settings.ts` (`compaction.methodOrder`, `compaction.modelThresholds`), `config/model-registry.ts` (`compactionPointReaches`: точка сжатия не ниже стандартного окна открывает расширенное), `config/model-settings.ts` (`modelRoles`, `enabledModels`, `disabledProviders`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveModelRoleValue`: роль это список через запятую, берётся первая доступная модель), `task/model-approval.ts` (список моделей в описании тула `task` строится из `perCall`), `session/settings.ts` (подогрев, `retry.fallbackChains`), `session/cache-warmer.ts` (подогрев и стратегия), `tools/settings.ts` (`tools.approvalMode`, `dev.autoqaConsent`), `secrets/settings.ts` (`secrets.enabled`), `modes/controllers/event-controller.ts` (плавное появление текста и аргументов).
+**Механика OMP 19.5.1**, каталог `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `session/context-settings.ts` (`compaction.methodOrder`, `compaction.modelThresholds`), `config/model-registry.ts` (`compactionPointReaches`: точка сжатия не ниже стандартного окна открывает расширенное), `config/model-settings.ts` (`modelRoles`, `enabledModels`, `disabledProviders`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveModelRoleValue`: роль это список через запятую, берётся первая доступная модель), `task/model-approval.ts` (список моделей в описании тула `task` строится из `perCall`), `session/settings.ts` (подогрев, `retry.fallbackChains`), `session/cache-warmer.ts` (подогрев и стратегия), `tools/settings.ts` (`tools.approvalMode`, `dev.autoqaConsent`), `secrets/settings.ts` (`secrets.enabled`), `modes/controllers/event-controller.ts` (плавное появление текста и аргументов).
 
 Обновление каталога и входа: `config/model-registry.ts` (`getAvailableForProviders`, `subscribeMirror`, поле `authStorage`); в `packages/ai/src`: `auth-storage.ts` (`credentials`), `auth/pool.ts` (`onGeneration`, `bump` после записи учётных данных), `auth/types.ts` (`CredentialsApi.onGeneration`). Слои настроек: `config/settings.ts` (`mirrorState`: глобальный конфиг на Mac, `PI_CONFIG_FILES` на VDI). Выбор в сессии: `session/model-controls.ts` (`getAvailableModels`). Отдельный каталог: `cli/models-cli.ts`.

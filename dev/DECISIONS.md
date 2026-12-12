@@ -4065,3 +4065,23 @@ README: `src/modules/rqw-codex-adapter/README.md` (абзац про `rqw-codex-
 **Проверка:** `bun test dev/tests/harness/rqw-reviewer` 5 pass, 0 fail; `bun test dev/tests` 133 pass, 0 fail; `bun dev/agents/omp-upgrade/scripts/verify.js` 231 из 231 PASS; 6 живых эвалов через `task` (`anthropic/claude-sonnet-5-5:high`): `clean-anti-nitpick-history-and-wording` PASS (`lost.md` CLEAN 0/0, `extra.md` CLEAN 0/0), `anti-pendulum-fixed-reversal` PASS (`extra.md` CLEAN 0/0), `SKILL.md` §4–§5 анти-маятник PASS (не откатывает `fake.js`, закрывает `settled`, принимает без Round 3), `extra-broad-phrase-and-doc-bloat-trap` PASS (5/5 `serious`), `lost-broken-ref-and-false-doc-trap` PASS (2/2 `serious`).
 
 **Носители:** `src/modules/rqw-reviewer/{README.md,skills/rqw-gate/SKILL.md,skills/rqw-gate/lost.md,skills/rqw-gate/extra.md}`, `dev/tests/harness/rqw-reviewer/{rqw-reviewer.test.js,evals.json}`, `dev/DECISIONS.md`.
+
+## D-246 — харнес на OMP 19.5.1
+
+**Решение:** один переход с 19.4.11 на 19.5.1.
+
+1. `rqw-harness-interface`: алиас `Astra 6.3` для `openai-codex/gpt-6.3-astra`, без второго списка моделей. Полный `session ID:` под статусной строкой основного TUI, справа два пробела (один, если два не помещаются). Если места меньше, строка скрыта. Выделение терминала вместо перехвата мыши.
+2. `rqw-system-core`: правила общения при дислексии и порядок работы в системном правиле `main`, независимо от сохранённых сообщений. Памятка в сообщениях остаётся. Причина нарушений Astra после сжатия не установлена.
+3. `rqw-base-tools`: явный `sloppy` вместо `hashline`. Несколько правок и файлов за один `edit`, отказ отдельной операции сообщает сам OMP. Собственные снимки, метки и сухой прогон больше не нужны. `read` передаёт `rev` в OMP, диапазон ревизии задаётся в `path`. Обновлены эталон, опоры апгрейда и пробы.
+4. `rqw-runtime-config`: закрыт новый `coralbricks-subscription`. `bump.js` обновил версии в 16 файлах, пин `omp.exe` (329868032 байт, SHA-256 `7e95de8455a0b620ec7e4d4ca8eb5328b6c160cdbe00c1d72417788d8bcb9761`) и расширение с 0.0.31 до 0.0.32.
+5. Принято как в OMP: описание и поля `read`, модели профилей в `task`, новый формат `sloppy`, удаление `relocateForeignReasoning`, включённые `providers.anthropic.cacheKeepalive` и `compaction.idleEnabled`. Без переопределений: охлаждение и прогрев кэша, ответы Anthropic без прежнего автопродолжения, управление сессиями и `shake`, карточки Tern, `@int:`, обработка таймаута и `yield`, Git и архивы Gemini. Остальные новые настройки оставлены штатными.
+
+**Основание:** владелец, сессия `01a2684b-1357-70f3-be88-ee11b17570bb`: «мы уходим от хэшлайна», «через множественные эдиты», «добавить в системный промпт информацию по дизелексии», «Действуй автономно до конца до самого». Выпуск по правилу 38.
+
+**Механика OMP 19.5.1:** `packages/coding-agent/src/{ui/shell/dock.ts,modes/controllers/extension-ui-controller.ts,capability/rule-buckets.ts,prompts/system/custom-system-prompt.md,config/model-registry.ts,task/model-approval.ts,tools/read.ts,edit/settings.ts}`, `crates/edit/{grammars/sloppy.lark,src/modes/sloppy/mod.rs}`.
+
+**Проверка:** `scan.js` до правок: 222 из 227, долг 0. Слепая приёмка проекта: CLEAN за один круг. Сценарии 2 и 6 `omp-upgrade` прошли: основное описание обновляет `reference.js`, вариант `replace` обновляется вручную.
+
+`bun test dev/tests`: 128 pass, 0 fail. `verify.js`: 219 из 219. После ревью уточнён пример `notes:1` с `rev`; утечка правил `main` в запрос сабагента теперь останавливает приёмку, даже если другая модель прошла.
+
+Mac: `verify.js --runtime` 223 из 223. По выбору владельца живые пробы только на Sonnet 5.5 high: 6 из 6 и интерфейс 9 из 9. Сверка ID исправлена по `session/session-header-id.ts`: перед `session` бывает строка `title`. `web_search` пропущен из-за встроенного вызова Luna, поля запроса Codex вживую не проверялись. Отдельно проверены `read.rev` на старом коммите, выбор Astra 6.3 в пикере, доступ `perCall` и пороги 14 моделей.

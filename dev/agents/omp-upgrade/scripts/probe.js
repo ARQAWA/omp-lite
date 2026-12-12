@@ -1,35 +1,71 @@
 // Live probes of the installed harness on the cheap models of contract.json. bun probe.js [slug ...] [tui].
-// The judge reads the requests OMP sent (tap.js), not the words of the model. Report: $OMP_UP/probe.md. Exit 1 on FAIL.
+// The judge reads OMP requests (tap.js) and, for edits, JSON tool events. Report: $OMP_UP/probe.md. Exit 1 on FAIL.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { contract, HERE, modelsOf, read, run, TMP, wire } from "./lib.js";
+import { contract, HERE, modelsOf, read, run, systemText, TMP, wire } from "./lib.js";
 
 const wanted = process.argv.slice(2), want = slug => !wanted.length || wanted.includes(slug);
 const config = Bun.YAML.parse(read(`${process.env.HOME}/.omp/agent/config.yml`));
 const B = "`";
-const PATCH = `Read a.txt with the read tool. Then call the edit tool exactly once, with both sections in one patch: section one is the header of a.txt copied from the read result, then the lines 'PUT 2.=2:' and '+BETA'; section two is the header '[b.txt#0000]' exactly as written here (do not read b.txt, do not correct the tag), then the lines 'PUT 2.=2:' and '+TWO'. Then reply done.`;
+const PATCH = `@@:open a.txt
+@@:find
+beta
+@@:rep
+BETA
+@@:find
+gamma
+@@:rep
+GAMMA
+@@:open b.txt
+@@:find
+one
+@@:rep
+ONE
+@@:find
+three
+@@:rep
+THREE
+@@:find
+NOT_PRESENT_7319
+@@:rep
+BAD`;
+const PATCH_PROMPT = `Read a.txt and b.txt. Then call edit exactly once with this input:
+\`\`\`
+${PATCH}
+\`\`\`
+Then reply done.`;
 // `has`: a text that only the tool result carries; it must reach the next request.
 const probes = [
 	{ id: "запрос", prompt: () => "Reply with one word: ok" },
-	{ id: "grep", prompt: () => `Call the grep tool once with pattern "Probe token" and path ".". Then reply done.`, has: "[AGENTS.md#" },
+	{ id: "grep", prompt: () => `Call the grep tool once with pattern "Probe token" and path ".". Then reply done.`, has: "[AGENTS.md]" },
 	{ id: "read", prompt: () => "Read a.txt with the read tool. Then reply done.", has: "[whole file: 3 lines]" },
-	{ id: "частичный патч", hashline: true, prompt: () => PATCH, partial: true, after: dir => read(`${dir}/a.txt`) === "alpha\nBETA\ngamma\n" && read(`${dir}/b.txt`) === "one\ntwo\nthree\n" },
+	{ id: "частичный патч", prompt: () => PATCH_PROMPT, partial: true, after: dir => {
+		try { return read(`${dir}/a.txt`) === "alpha\nBETA\nGAMMA\n" && read(`${dir}/b.txt`) === "ONE\ntwo\nTHREE\n"; } catch { return false; }
+	} },
 	{ id: "сторож eval", prompt: () => `Run the eval tool once, language js, code: await agent("x"). Then reply done.`, has: "are blocked in eval" },
 	{ id: "AGENTS.md у сабагента", prompt: model => `I explicitly ask you to spawn exactly one subagent with the task tool, model "${model.model}:${model.thinking}". Its task, word for word: "Reply with the Probe token line from your AGENTS.md context. Do not read any files." Reply with what it returned.`, sub: true },
 	{ id: "web_search", prompt: () => `Use the ${B}web_search${B} tool once to find the latest release tag of the GitHub repo can1357/oh-my-pi. Reply with the tag only.`, has: "[fetch 1]" },
 ];
 
-async function ask(dir, model, prompt, log) {
+async function ask(dir, model, prompt, log, partial) {
 	rmSync(log, { force: true });
-	const child = Bun.spawn({ cmd: ["omp", "-p", "--no-session", "--model", model.model, "--thinking", model.thinking, "-e", `${HERE}/tap.js`, prompt], cwd: dir, env: { ...process.env, TAP_LOG: log }, stdout: "pipe", stderr: "pipe", timeout: 300_000 });
+	const child = Bun.spawn({ cmd: ["omp", "-p", ...(partial ? ["--mode", "json"] : []), "--no-session", "--model", model.model, "--thinking", model.thinking, "-e", `${HERE}/tap.js`, prompt], cwd: dir, env: { ...process.env, TAP_LOG: log }, stdout: "pipe", stderr: "pipe", timeout: 300_000 });
 	const answer = (await new Response(child.stdout).text()).trim();
 	await child.exited;
-	return { answer, records: existsSync(log) ? read(log).trim().split("\n").map(line => JSON.parse(line)) : [] };
+	const events = partial ? answer.split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
+	return { answer, events, records: existsSync(log) ? read(log).trim().split("\n").map(line => JSON.parse(line)) : [] };
 }
 
-function judge(probe, model, dir, { answer, records }) {
+function judge(probe, model, dir, { answer, events, records }) {
 	const fails = [], row = (id, ok, detail = "") => ok || fails.push(`${id}${detail ? `: ${detail}` : ""}`);
-	const main = records.filter(record => record.agent === "main"), sent = payloads => JSON.stringify(payloads.map(record => record.payload));
-	if (!main.length) return [`запроса нет: ${answer.slice(0, 120)}`];
+	const main = records.filter(record => record.agent === "main"), child = records.filter(record => record.agent === "sub"), sent = payloads => JSON.stringify(payloads.map(record => record.payload));
+	const childSent = sent(child), forbidden = [...contract.wire.messages, ...contract.wire.systemOnce].filter(part =>
+		childSent.includes(JSON.stringify(part).slice(1, -1)) || child.some(record => systemText(record.payload).includes(part)));
+	for (const part of forbidden) row(`запрещено в запросе сабагента «${part.split("\n")[0]}»`, false);
+	let strict = forbidden.length > 0;
+	if (!main.length) {
+		fails.push(`запроса нет: ${answer.slice(0, 120)}`);
+		if (!probe.partial) return { fails, strict };
+	}
 	if (probe.id === "запрос") {
 		wire(main[0].payload, row);
 		const lost = modelsOf(config).filter(id => !main[0].models?.includes(id));
@@ -39,26 +75,21 @@ function judge(probe, model, dir, { answer, records }) {
 	}
 	if (probe.has) row(`в запросе нет «${probe.has}»`, sent(main).includes(probe.has), `ответ: ${answer.slice(0, 80)}`);
 	if (probe.partial) {
-		const results = main.flatMap(({ payload }) => {
-			const messages = payload.messages ?? [], input = payload.input ?? [];
-			const parts = messages.flatMap(message => Array.isArray(message.content) ? message.content : []);
-			const ids = new Set(parts.filter(part => part.type === "tool_use" && /^_?edit$/.test(part.name)).map(part => part.id));
-			// Responses deltas omit the call; otherwise match the output to edit.
-			return [...parts.filter(part => part.type === "tool_result" && ids.has(part.tool_use_id)).map(part => part.content),
-				...input.filter(item => /^(?:function_call_output|custom_tool_call_output)$/.test(item.type)).filter(item => {
-					const call = input.find(call => /^(?:function_call|custom_tool_call)$/.test(call.type) && call.call_id === item.call_id);
-					return !call || /^_?edit$/.test(call.name);
-				}).map(item => item.output)];
-		});
-		row("пропущенный b.txt в результате edit", results.some(value => JSON.stringify(value ?? "").includes("Partial patch:") && JSON.stringify(value ?? "").includes("[b.txt]")));
+		const calls = events.filter(event => event.type === "tool_execution_start" && /^_?edit$/.test(event.toolName));
+		const input = calls[0]?.args?.input, exact = input === PATCH || input === `${PATCH}\n`;
+		const result = events.find(event => event.type === "tool_execution_end" && event.toolCallId === calls[0]?.toolCallId);
+		const notice = "Rejected the operations below; the payload's other operations were applied. Re-send only the rejected operations — the applied ones are already in place.", resultText = JSON.stringify(result?.result ?? "");
+		const noticeOk = resultText.includes(notice) && resultText.includes("NOT_PRESENT_7319") && sent(main).includes(notice), filesOk = probe.after(dir);
+		row("один вызов edit", calls.length === 1, `вызовов: ${calls.length}`);
+		row("точный патч", exact);
+		row("отклонённая операция в ответе edit и в следующем запросе", noticeOk);
+		row("файлы после патча", filesOk);
+		strict ||= calls.length === 1 && exact && (!noticeOk || !filesOk);
 	}
-	if (probe.after) row("файлы после патча", probe.after(dir));
 	if (probe.sub) {
-		const child = records.filter(record => record.agent === "sub");
 		row("сабагент не видит AGENTS.md", child.length && sent(child).includes(`Probe token: ${model.slug}-7319`), child.length ? "" : "сабагент не запущен");
-		row("памятка попала сабагенту", !sent(child).includes("## Workflow"));
 	}
-	return fails;
+	return { fails, strict };
 }
 
 async function model(item) {
@@ -70,12 +101,17 @@ async function model(item) {
 	writeFileSync(`${dir}/a.txt`, "alpha\nbeta\ngamma\n");
 	writeFileSync(`${dir}/b.txt`, "one\ntwo\nthree\n");
 	for (const [index, probe] of probes.entries()) {
-		if (probe.hashline && !item.hashline) continue;
-		let fails;
+		let judged;
 		// A model that did not do the step gets one more try.
 		// The log lies outside the probe folder: the `grep` probe searches it.
-		for (let attempt = 0; attempt < 2 && (attempt === 0 || fails.length); attempt++) fails = judge(probe, item, dir, await ask(dir, item, probe.prompt(item), `${TMP}/probe-${item.slug}-${index}.jsonl`));
-		out.push({ probe: probe.id, slug: item.slug, fails });
+		for (let attempt = 0; attempt < 2 && (attempt === 0 || (judged.fails.length && !judged.strict)); attempt++) {
+			if (probe.partial) {
+				writeFileSync(`${dir}/a.txt`, "alpha\nbeta\ngamma\n");
+				writeFileSync(`${dir}/b.txt`, "one\ntwo\nthree\n");
+			}
+			judged = judge(probe, item, dir, await ask(dir, item, probe.prompt(item), `${TMP}/probe-${item.slug}-${index}.jsonl`, probe.partial));
+		}
+		out.push({ probe: probe.id, slug: item.slug, ...judged });
 	}
 	return out;
 }
@@ -97,7 +133,7 @@ const lines = [], names = [...new Set(results.map(item => item.probe))];
 let failed = false;
 for (const name of names) {
 	const rows = results.filter(item => item.probe === name), bad = rows.filter(item => item.fails.length);
-	const strict = name === "запрос" || name.startsWith("интерфейс"), verdict = !bad.length ? "PASS" : !strict && bad.length < rows.length ? "PASS, сбой модели" : "FAIL";
+	const strict = rows.some(item => item.strict) || name === "запрос" || name.startsWith("интерфейс"), verdict = !bad.length ? "PASS" : !strict && bad.length < rows.length ? "PASS, сбой модели" : "FAIL";
 	failed ||= verdict === "FAIL";
 	lines.push(`- ${verdict} ${name}: ${rows.map(item => `${item.slug} ${item.fails.length ? "нет" : "да"}`).join(", ")}`, ...bad.flatMap(item => item.fails.map(fail => `  - ${item.slug}: ${fail}`)));
 }

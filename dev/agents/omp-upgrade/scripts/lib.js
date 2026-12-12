@@ -207,12 +207,19 @@ export function toolsOf(payload) {
 	}));
 }
 const count = (text, part) => text.split(part).length - 1;
+export const systemText = payload => [
+	payload.instructions,
+	...[].concat(payload.system ?? []).map(part => typeof part === "string" ? part : part.text),
+	...(payload.input ?? []).filter(item => item.role === "developer").flatMap(item => typeof item.content === "string" ? [item.content] : (item.content ?? []).map(part => part.text)),
+].filter(Boolean).join("\n");
 /** The harness lines that must be in the request and the native lines that must not come back. */
 export function wire(payload, row) {
-	const tools = toolsOf(payload), body = JSON.stringify(payload.messages ?? payload.input ?? payload.contents ?? "");
+	const tools = toolsOf(payload), messages = payload.messages ?? payload.input ?? payload.contents ?? [];
+	const body = JSON.stringify(messages.filter(message => message.role === "user"));
 	for (const name of contract.wire.tools) row(`запрос: тул ${name}`, name in tools);
 	for (const part of contract.wire.messages) row(`запрос: памятка «${part}»`, body.includes(part));
-	const sys = JSON.stringify(payload.system ?? "");
+	const sys = systemText(payload);
+	for (const part of contract.wire.systemOnce ?? []) row(`запрос: system «${part.slice(0, 40)}» один раз`, count(sys, part) === 1, `найдено ${count(sys, part)}`);
 	for (const part of contract.wire.systemNever ?? []) row(`запрос: system без «${part}»`, !sys.includes(part));
 	for (const [name, want] of Object.entries(contract.wire)) {
 		const text = tools[name]?.description;
@@ -224,11 +231,11 @@ export function wire(payload, row) {
 	}
 }
 
-// As the guard of rqw-base-tools compares: platform builtins, hashline and mode-dependent services are not a change.
+// As the guard of rqw-base-tools compares: platform builtins and mode-dependent services are not a change.
 const SERVICES = "- `o2ctl services add <name> <pid|%job>` adopts a job you intentionally backgrounded. NEVER adopt another tool's self-managed daemon.\n- `o2ctl services list`, `status <name>`, `logs <name> [--lines N]`, `restart <name>`, `stop <name>`, `detach <name>` (unregisters an adopted service without stopping it).\n";
 const SERVICE_SECTION = "Long-lived services:\n- Use `name` for a supervised server, `ready` to await startup. No command `timeout`; pty defaults true.\n- ready needs log regex or port (both if given); host defaults localhost, ready.timeout 30s.\n- `notify` (regex) sends each matching output line as a follow-up while the service runs.\n";
 export const native = text => {
-	text = String(text).replace(/^In-process builtins, ahead of PATH: .*$|^- Selected file: .*\n/m, "");
+	text = String(text).replace(/^In-process builtins, ahead of PATH: .*$/m, "");
 	return (text.startsWith("Persistent bash") ? text.replace(SERVICE_SECTION + SERVICES, SERVICE_SECTION) : text).trim();
 };
 

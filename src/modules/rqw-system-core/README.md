@@ -1,11 +1,11 @@
 # rqw-system-core
 
-Основа харнеса: системный промпт, правила общения и памятка. Версия OMP: 19.4.11.
+Основа харнеса: системный промпт, правила общения и памятка. Версия OMP: 19.5.1.
 
 **Состав:**
 
 - `SYSTEM.md` — системный промпт. Его получают все агенты: главный и сабагенты. Вход: `~/.omp/agent/SYSTEM.md`.
-- `rules/rqw-system-core-main.md` — правила главного агента: особые запросы, смешанное сообщение, новые сообщения и компакт. `alwaysApply: true`, `agents: main`. Вход: `~/.omp/agent/rules/`.
+- `rules/rqw-system-core-main.md` — правила главного агента: особые запросы, смешанное сообщение, новые сообщения, компакт, общение и workflow. Два последних блока входят в системный промпт независимо от сообщений владельца. `alwaysApply: true`, `agents: main`. Вход: `~/.omp/agent/rules/`.
 - `rules/rqw-system-core-subagent.md` — заметка об отчёте для сабагентов: `alwaysApply: true`, `agents: "!main"`. Вход: `~/.omp/agent/rules/`.
 - `index.js` — памятка: код и текст. Вход: `~/.omp/agent/extensions/rqw-system-core.js`.
 

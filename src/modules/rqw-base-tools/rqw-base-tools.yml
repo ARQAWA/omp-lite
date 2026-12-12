@@ -1,5 +1,5 @@
 edit:
-  mode: hashline
+  mode: sloppy
 grep:
   contextBefore: 3
   contextAfter: 3

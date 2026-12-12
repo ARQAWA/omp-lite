@@ -109,6 +109,12 @@ test("case-insensitive filter includes alias, ignores control text and backspace
 	data.aliases[routerId] = alias;
 });
 
+test("Astra 6.3 is found by its alias", () => {
+	const astra = model("openai-codex", "gpt-6.3-astra", "GPT-6.3", ["high"]);
+	const s = session({ models: [sol, astra] }); s.start(); s.open(up); s.type("ASTRA 6.3");
+	expect(s.rows()[5]).toBe("› Astra 6.3 hi");
+});
+
 test("edges do not wrap and efforts choose the nearest lower or minimum", async () => {
 	const s = session({ models: [opus, sol, router], level: "max" }); s.start(); s.open(up);
 	expect(s.rows()[5]).toBe("› Opus lo md hi"); expect(s.active()).toBe("hi");

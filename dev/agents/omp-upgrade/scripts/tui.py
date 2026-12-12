@@ -3,11 +3,14 @@
 import fcntl, json, os, pty, re, select, struct, sys, termios, time
 
 folder, model, thinking, want = sys.argv[1], sys.argv[2], sys.argv[3], json.loads(sys.argv[4])
+session_id = "018f0e2a-1234-7abc-8def-1234567890ab"
+session_dir = os.path.join(folder, "sessions")
+os.makedirs(session_dir, exist_ok=True)
 pid, fd = pty.fork()
 if pid == 0:
     os.chdir(folder)
     os.environ["TERM"] = "xterm-256color"
-    os.execvp("omp", ["omp", "--model", model, "--thinking", thinking])
+    os.execvp("omp", ["omp", "--model", model, "--thinking", thinking, "--session-dir", session_dir, "--session-id", session_id])
 fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 45, 160, 0, 0))
 seen = ""
 
@@ -37,8 +40,21 @@ def send(text, pause=0.0):
         os.write(fd, part.encode())
         time.sleep(pause)
 
+def has_session_id(path):
+    with open(path, "rb") as file:
+        prefix = file.read(1024 * 1024).decode("utf-8", "replace").lstrip()
+    try:
+        decoder = json.JSONDecoder()
+        header, end = decoder.raw_decode(prefix)
+        if header.get("type") == "title":
+            header, _ = decoder.raw_decode(prefix[end:].lstrip())
+        return header.get("type") == "session" and header.get("id") == session_id
+    except json.JSONDecodeError:
+        return False
+
 out = {}
 out["статуслайн"] = wait(want["status"], 40)
+out["полный ID сессии"] = wait(want["sessionId"] + session_id, 10)
 pump(3)
 send("\x1b[1;2A")
 out["пикер открылся"] = wait(want["title"], 10)
@@ -57,6 +73,10 @@ send("Read a.txt with the read tool, then reply ok.")
 time.sleep(0.5)
 send("\r")
 out["время хода"] = wait(want["turnMark"], 120, mark)
+out["ID совпадает с записью"] = any(
+    has_session_id(os.path.join(root, name))
+    for root, _, files in os.walk(session_dir) for name in files if name.endswith(".jsonl")
+)
 send("/exit", 0.4)
 time.sleep(2)
 send("\r")
