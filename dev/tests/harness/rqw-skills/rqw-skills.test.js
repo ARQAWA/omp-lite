@@ -30,8 +30,10 @@ test("rqw-skill-design SKILL.md obeys agentskills.io limits and stays offline", 
 	expect(raw).toContain("## File Tree and Lazy-Load Reference Map");
 	expect(raw).toContain("## Gotchas");
 	expect(raw).toContain("evals/evals.json");
+	expect(raw).toContain("Analyze (read-only)");
 	expect(raw).toContain("Create");
 	expect(raw).toContain("Edit / Optimize");
+	expect(raw).toContain("In **Create** and **Edit / Optimize** modes");
 	expect(raw).toContain("Bundled script precedence");
 	expect(raw).toContain("exact original prompt unchanged");
 });

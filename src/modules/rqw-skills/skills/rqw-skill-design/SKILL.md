@@ -5,7 +5,7 @@ description: "Use this skill when creating, analyzing, auditing, editing, updati
 
 # Agent Skills Workflow
 
-Create, edit, and optimize agent skills using the verbatim local Agent Skills guides in `references/`.
+Create, analyze, edit, and optimize agent skills using the verbatim local Agent Skills guides in `references/`.
 Default to editing an existing skill when one already covers the domain; create a new skill only for a distinct workflow.
 
 ## File Tree and Lazy-Load Reference Map
@@ -41,12 +41,13 @@ skill://rqw-skill-design/
 
 ## 1. Mode and Evidence Gather (1 Parallel Turn)
 
+- **Analyze (read-only)**: audit or propose optimizations for a skill when the user did NOT order file edits. Gather evidence below and reply directly with grounded findings and minimal proposed changes - skip section 2 (no file or `evals.json` writes) and section 3 (no eval runs).
 - **Create**: turn a just-completed task, or only the exact part of the session the user names, into a new skill. Ignore unrelated session steps.
 - **Edit / Optimize**: read the target `SKILL.md` plus its `references/`, `assets/`, `scripts/`, and `evals/evals.json` first. Fix mistakes, add gotchas, trim bloat, split large content, or tune triggers without breaking working rules.
 
 In **one parallel turn**, load everything missing from context:
 1. Relevant `references/*.md` file(s) or exact line ranges from the map above (`best-practices.md` whole on a full Create/Edit/Optimize; narrow slice only for a single-section fix).
-2. Target skill files (in Edit/Optimize mode).
+2. Target skill files (in Analyze and Edit/Optimize modes).
 3. `CLAUDE.md` and `AGENTS.md` (skip if already in context).
 4. `git log -n 10 --oneline` (for related project decisions and fix patterns).
 
@@ -54,7 +55,7 @@ Use ONLY steps that actually worked in this session, user corrections, observed 
 
 ## 2. Write Files (1 Parallel Turn)
 
-Write `SKILL.md`, any `references/` or `assets/` or `scripts/`, and `evals/evals.json` in **one parallel turn**:
+In **Create** and **Edit / Optimize** modes only, write `SKILL.md`, any `references/` or `assets/` or `scripts/`, and `evals/evals.json` in **one parallel turn**:
 - **Name and folder**: match `^[a-z0-9]+(-[a-z0-9]+)*$`, max 64 chars, identical to parent folder (`<name>/SKILL.md`).
 - **Description**: max 1024 chars, format `Use this skill when...` or `Используй этот скилл, когда...`, pushy, includes implicit user situations and near-miss exclusions.
 - **Size and progressive disclosure**: keep `SKILL.md` <= 500 lines and <= 5000 tokens. Move heavy reference material to `references/` (one level deep, with a map stating when to read each file or section), reusable templates to `assets/`, and fragile repeated logic to `scripts/`.
@@ -65,7 +66,7 @@ Write `SKILL.md`, any `references/` or `assets/` or `scripts/`, and `evals/evals
 
 ## 3. Run Real Evals (1 Parallel `task` Call)
 
-Running these evals is a mandatory step of this skill; do not skip it under general test-execution limits.
+In **Create** and **Edit / Optimize** modes, running these evals is a mandatory step of this skill; do not skip it under general test-execution limits (skip in **Analyze** read-only mode).
 
 Create or update 2-3 realistic scenarios in `evals/evals.json` (in the skill directory, or the repo's mirror test directory if tests live outside `src/`), each with `id`, `prompt`, and `expected_output` (include a near-miss prompt when validating triggers).
 
@@ -83,7 +84,7 @@ If `task` is unavailable, report that explicitly and run a direct structural che
 - **Paraphrasing `references/best-practices.md` from memory**: working from memory drops key patterns (`Favor procedures over declarations`, `Design coherent units`, `assets/`, validation loops). Always lazy-load the exact local reference section.
 - **Loading all 5 reference files at once**: reading `using-scripts.md` or `specification.md` when unnecessary wastes context and time. Load only the rows of the map that apply.
 - **Drafting from general knowledge**: adding advice not proven in the session creates generic filler. Ground every rule in session evidence, `CLAUDE.md`/`AGENTS.md`, or `git`.
-- **Faking evals with regex or skipping them**: static checks do not verify triggering or real instruction following. Always run all 2-3 scenarios in one parallel `task` call.
+- **Faking evals with regex or skipping them**: in Create and Edit/Optimize modes, static checks do not verify triggering or real instruction following - always run all 2-3 scenarios in one parallel `task` call. In Analyze (read-only) mode, never write `evals/evals.json`, edit `SKILL.md`, or spawn eval runs.
 - **Editing unrelated files**: creating or updating a skill must not silently edit `AGENTS.md` or `CLAUDE.md`.
 - **Bloating `SKILL.md` on edits**: appending fixes without pruning breaks the 500-line / 5000-token limit. Trim dead lines and move heavy material to `references/`.
 - **Generic CLI flags in internal scripts**: adding `--help`/`--dry-run` or duplicating repo helpers from `references/using-scripts.md` bloats internal scripts; expose only arguments the skill actually calls.

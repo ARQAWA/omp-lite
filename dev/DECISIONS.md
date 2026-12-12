@@ -4189,3 +4189,15 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 ## D-252 — grill-me из Antigravity
 
 По заказу владельца перенесён блок `<GRILL_ME>` из шага 181 сессии Antigravity `933867e8`. Внутри заменено только имя инструмента `ask_question` на `ask`. Вход `/skill:grill-me` через `rqw-skills` и манифест. OMP 19.5.1: `packages/coding-agent/src/{modes/skill-command.ts,tools/ask.ts}`.
+
+## D-253 — rqw-skill-design: ветка read-only анализа без записи файлов и прогона эвалов
+
+**Решение:** в `src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md` добавлен режим `Analyze (read-only)` синхронно с переносом скилла в `harness-mini`. При запросе только на анализ, аудит или предложения оптимизации без заказа на правки агент загружает нужные секции `references/` и целевой скилл, даёт ответ по фактам и пропускает разделы 2 и 3 (без записи файлов, без создания `evals/evals.json` и без прогона эвалов). В режимах `Create` и `Edit / Optimize` запись файлов и параллельный прогон 2–3 реальных эвалов остаются обязательными. Обновлены `src/modules/rqw-skills/README.md`, `dev/tests/harness/rqw-skills/rqw-skills.test.js` и `dev/tests/harness/rqw-skills/evals.json` (добавлен сценарий `analyze-readonly-no-writes`, всего 3 сценария).
+
+**Основание:** владелец, 2026-12-12, сессия Antigravity `933867e8` (двусторонняя синхронизация `harness-mini` и `omp-lite`). **Уточняет:** D-206 (где триггеры анализа добавлены в `description`, но тело скилла требовало запись и эвалы во всех случаях).
+
+**Механика OMP 19.5.1** (`~/ai-project/omp-src`, тег `v19.5.1`): `packages/coding-agent/src/tools/read.ts` (`#handleInternalUrl`, нативные диапазоны `:start-end` на `skill://`); карта из 13 диапазонов не менялась.
+
+**Проверка:** `bun test dev/tests` 132 pass, 0 fail (19 файлов); `bun dev/agents/omp-upgrade/scripts/verify.js --no-tests` 221 из 221 PASS (+ composer PASS); 3 живых эвала (`analyze-readonly-no-writes` PASS без записи файлов и без сабагентов, `create-from-session-part` PASS, `edit-and-optimize-skill` PASS с 3/3 параллельными эвалами); независимый аудит `claude-opus-5-5:medium` и `gpt-6.3-astra:medium` (восстановлена явная формулировка `trigger and functional evals` в `evals.json`).
+
+**Носители:** `src/modules/rqw-skills/{README.md,skills/rqw-skill-design/SKILL.md}`, `dev/tests/harness/rqw-skills/{rqw-skills.test.js,evals.json}`, `dev/DECISIONS.md`.

@@ -10,7 +10,7 @@
 
 **Состав:**
 
-- `skills/rqw-skill-design/SKILL.md` — оркестратор с древовидной картой `references/` (точные диапазоны строк и условия ленивого чтения), сбором фактов из сессии/`CLAUDE.md`/`AGENTS.md`/`git`, строгими лимитами (`<= 500` строк / `<= 5000` токенов, `description <= 1024`), аудитом строк, приоритетом минимализма для внутренних скриптов, `Gotchas` и обязательным параллельным прогоном 2–3 реальных evals через `task` (при повторе после `FAIL` — с исходным промптом без подсказок).
+- `skills/rqw-skill-design/SKILL.md` — оркестратор с древовидной картой `references/` (точные диапазоны строк и условия ленивого чтения), сбором фактов из сессии/`CLAUDE.md`/`AGENTS.md`/`git`, режимом `Analyze (read-only)` (аудит и предложения без записи файлов, `evals.json` и прогона эвалов), строгими лимитами (`<= 500` строк / `<= 5000` токенов, `description <= 1024`), аудитом строк, приоритетом минимализма для внутренних скриптов, `Gotchas` и обязательным параллельным прогоном 2–3 реальных evals через `task` в режимах `Create` и `Edit / Optimize` (при повторе после `FAIL` — с исходным промптом без подсказок).
 - `skills/rqw-skill-design/references/best-practices.md` — дословный официальный гайд `agentskills.io/skill-creation/best-practices.md`.
 - `skills/rqw-skill-design/references/specification.md` — дословная спецификация `agentskills.io/specification.md`.
 - `skills/rqw-skill-design/references/evaluating-skills.md` — дословный гайд `agentskills.io/skill-creation/evaluating-skills.md`.
