@@ -4085,3 +4085,13 @@ README: `src/modules/rqw-codex-adapter/README.md` (абзац про `rqw-codex-
 `bun test dev/tests`: 128 pass, 0 fail. `verify.js`: 219 из 219. После ревью уточнён пример `notes:1` с `rev`; утечка правил `main` в запрос сабагента теперь останавливает приёмку, даже если другая модель прошла.
 
 Mac: `verify.js --runtime` 223 из 223. По выбору владельца живые пробы только на Sonnet 5.5 high: 6 из 6 и интерфейс 9 из 9. Сверка ID исправлена по `session/session-header-id.ts`: перед `session` бывает строка `title`. `web_search` пропущен из-за встроенного вызова Luna, поля запроса Codex вживую не проверялись. Отдельно проверены `read.rev` на старом коммите, выбор Astra 6.3 в пикере, доступ `perCall` и пороги 14 моделей.
+
+## D-247 — выпуск ARQAWA OMPCLI 0.0.32
+
+**Решение:** расширение `arqawa.ompcli` 0.0.32 опубликовано в Marketplace под именем `ARQAWA OMPCLI`. В нём `omp.exe` 19.5.1 и харнес D-246.
+
+**Основание:** заказ владельца завершить выпуск и правило 38: новый `runtime.json` приходит на VDI через Marketplace.
+
+**Проверка:** ревизия payload `72fce21f6a5dd90b9f5c2da601eac1e3b02bc1e7`. VSIX 160278095 байт, sha256 `80208865f3c3f5bee349d862477b68f0e5f37d610a4d055015b6ba164c39a1af`. `omp.exe` 329868032 байта, sha256 `7e95de8455a0b620ec7e4d4ca8eb5328b6c160cdbe00c1d72417788d8bcb9761`. Ответ Marketplace: 0.0.32, `win32-x64`, `validated` (2026-12-12 05:39:32 UTC). `bun test dev/tests`: 128 pass, 0 fail, 18 файлов. `verify.js --runtime`: 223 из 223. Живые пробы Sonnet 5.5 high: 6 из 6, TUI 9 из 9.
+
+**Границы:** Windows VDI не проверено. `web_search` и поля запроса Codex вживую не проверялись из-за ограничения владельца на модели.
