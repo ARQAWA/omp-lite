@@ -107,14 +107,6 @@
 			"to": "skills/rqw-gate/SKILL.md"
 		},
 		{
-			"from": "src/modules/rqw-reviewer/skills/rqw-gate/lost.md",
-			"to": "skills/rqw-gate/lost.md"
-		},
-		{
-			"from": "src/modules/rqw-reviewer/skills/rqw-gate/extra.md",
-			"to": "skills/rqw-gate/extra.md"
-		},
-		{
 			"from": "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md",
 			"to": "skills/rqw-skill-design/SKILL.md"
 		},
@@ -288,7 +280,9 @@
 		"skills/rqw-skills/references/using-scripts.md",
 		"skills/highreview/SKILL.md",
 		"skills/rqw-contract/SKILL.md",
-		"skills/rqw-qa/SKILL.md"
+		"skills/rqw-qa/SKILL.md",
+		"skills/rqw-gate/lost.md",
+		"skills/rqw-gate/extra.md"
 	],
 	"config": [
 		{

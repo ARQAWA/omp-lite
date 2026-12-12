@@ -58,10 +58,10 @@ test("rqw-skill-design replaces the old rqw-skills skill paths", () => {
 	expect(manifest.remove).toContain("skills/rqw-skills/SKILL.md");
 });
 
-test("the retired highreview, rqw-contract and rqw-qa skills are not installed and are removed", () => {
-	for (const name of ["highreview", "rqw-contract", "rqw-qa"]) {
-		expect(manifest.files.some(entry => entry.to === `skills/${name}/SKILL.md`)).toBe(false);
-		expect(manifest.remove).toContain(`skills/${name}/SKILL.md`);
+test("the retired reviewer skills and split lenses are not installed and are removed", () => {
+	for (const path of ["skills/highreview/SKILL.md", "skills/rqw-contract/SKILL.md", "skills/rqw-qa/SKILL.md", "skills/rqw-gate/lost.md", "skills/rqw-gate/extra.md"]) {
+		expect(manifest.files.some(entry => entry.to === path)).toBe(false);
+		expect(manifest.remove).toContain(path);
 	}
 });
 
