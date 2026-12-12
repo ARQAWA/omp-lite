@@ -2,14 +2,12 @@
 
 Когда читать: этап 5 (установка на Mac) и этап 6 (merge, VSIX, всё вокруг).
 
-Установку и выпуск делает сабагент. Задание ему пиши по [task.md](task.md).
-
 ## 1. Mac (этап 5)
 
 1. коммит в worktree: `git status --short` показывает только изменённые файлы; сообщение `omp-<new>: харнес на OMP <new> (D-<номер>)`.
 2. `omp --version`, `omp update`, `omp --version`: ровно `omp/<new>`. Иначе не ставь: это блокер. `omp` на Mac это один бинарь, `omp update` заменяет его сам.
-3. `INSTALL.md` из worktree, шаги 1-5, корень репозитория это worktree. В шаге 4 сохрани `config.bak` и верни прежний `modelRoles.default`; старый `config.yml` разбирай `Bun.YAML.parse`.
-4. `bun $S/verify.js --runtime`: файлы рантайма равны worktree, удалённых путей нет, настройки равны фрагментам, версия стоит.
+3. установка из worktree скриптом: `bun $S/install.js`. Скрипт копирует `manifest.files`, удаляет `manifest.remove`, сохраняет `config.bak`, сливает фрагменты `manifest.config` с сохранением личных ключей и `modelRoles.default` и пишет `config.yml` в чистом YAML. Самодельные скрипты и воркер для установки не нужны.
+4. `bun $S/verify.js --runtime | tee /tmp/omp-up/verify.md`: файлы рантайма равны worktree, удалённых путей нет, настройки равны фрагментам, версия стоит.
 5. `bun $S/probe.js`. Пробу одной модели повторяет `bun $S/probe.js <slug>`, интерфейс `bun $S/probe.js tui`.
 
 Откат: старый бинарь лежит в `/tmp/omp-up/omp-<old>`, копия конфига в `config.bak`, `main` не тронут.
@@ -20,17 +18,19 @@
 2. рантайм из `main`: `bun dev/agents/omp-upgrade/scripts/verify.js --runtime` из основного каталога.
 3. уборка: `git worktree remove <worktree>` без `--force`, `git branch -d omp-<new>`, `git worktree prune`, `git -C ~/ai-project/omp-src worktree remove /tmp/omp-up/src-<new>`, `rm -rf /tmp/omp-up`. Живых агентов нет: `read` с путём `proc://`.
 
-## 3. VSIX (сразу после merge, без вопроса)
+## 3. VSIX (только если иначе на VDI не взлетит)
 
-Процедуру ведёт навык `release-ompcli-vsix`: сюда её не копируй. Отдай сабагенту с Contract: менять только `dev/DECISIONS.md` в конце; токен Marketplace не печатать, пустой токен это блокер выпуска; соседний репозиторий `~/ai-project/my-pi` не трогать.
+**Критерий выпуска:** выпускай VSIX **только** если без нового `omp.exe` (новый API/импорт/механика OMP в харнесе) или правок `vscode/` харнес на VDI не заработает. Если старый пин совместим и `vscode/` не менялся, `bump.js` шёл без `--vsix`, VSIX не выпускай: VDI обновится кнопкой `Update`.
 
-Проверка главным после выпуска (версию подставь):
+Когда выпуск нужен, процедуру ведёт навык `release-ompcli-vsix` (сюда её не копируй). Не держи сессию в LLM-субагенте на 15-минутном ожидании Marketplace:
+1. сразу после `merge` собери и опубликуй VSIX (`vsce publish`), не печатая токен Marketplace (пустой токен — блокер; соседний репозиторий `~/ai-project/my-pi` не трогай).
+2. сразу отдай владельцу отчёт по готовому Mac и запусти один фоновый `bash`-вотчер (`timeout: 1800`, 0 токенов на ожидание, `curl`, не Python), который выйдет только когда Marketplace вернёт `"flags":"validated"`:
 
 ```bash
-curl -fsS -X POST 'https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery' -H 'Content-Type: application/json' -H 'Accept: application/json;api-version=7.1-preview.1' -d '{"filters":[{"criteria":[{"filterType":7,"value":"arqawa.ompcli"}]}],"flags":1975}' | jq -c '.results[0].extensions[0].versions[] | select(.version=="<версия расширения>") | {version,targetPlatform,flags}'
+until curl -fsS -X POST 'https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery' -H 'Content-Type: application/json' -H 'Accept: application/json;api-version=7.1-preview.1' -d '{"filters":[{"criteria":[{"filterType":7,"value":"arqawa.ompcli"}]}],"flags":1975}' | jq -e '.results[0].extensions[0].versions[] | select(.version=="<версия расширения>" and .flags=="validated")' >/dev/null; do sleep 60; done &
 ```
 
-Ждём `"flags":"validated"`. Запрос делай `curl`: Python на этом Mac падает на сертификате. Запись выпуска: отдельная запись D по форме прошлой записи о выпуске, коммит прямо в `main`. Пока идёт выпуск, главный `main` не трогает.
+3. по пробуждению вотчера сделай один короткий финал: запись D выпуска в `dev/DECISIONS.md` прямо в `main`, `git push`, обязательное `rm -rf dist` и короткое подтверждение владельцу.
 
 Второй Mac: «обнови OMP Lite» в его клоне, это синхронизация по `INSTALL.md`. Проверка на VDI за владельцем.
 

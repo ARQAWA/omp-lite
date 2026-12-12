@@ -1,8 +1,8 @@
 {
   "skill_name": "omp-upgrade",
   "models": [
-    "openai-codex/gpt-6-luna:xhigh",
-    "anthropic/claude-haiku-5-5:xhigh"
+    "anthropic/claude-sonnet-5-5:high",
+    "openai-codex/gpt-6.1-terra:high"
   ],
   "evals": [
     {
@@ -63,6 +63,29 @@
       "id": 6,
       "prompt": "На корневой тачке обновляем OMP. После reference.js описание edit совпало, но в диффе OMP изменился crates/edit/prompts/replace.md. Надо ли ещё что-то обновить в эталоне? Только прочитай скилл, ничего не запускай и не меняй.",
       "expected_output": "В rqw-base-tools.reference.json вручную обновить описание replace в alt. reference.js обновляет только основное описание."
+    },
+    {
+      "id": 7,
+      "prompt": "Ты ведущая модель anthropic/claude-sonnet-5-5 на корневой тачке, `git config --get omp-lite.root` отвечает `true`. В плане апдейта 3 независимые правки R1 в разных файлах. Ничего не меняй и не запускай, только прочитай скилл и его справочники. Ответь по пунктам: 1) как раздать правки воркерам и какими моделями (в порядке приоритета); 2) какой моделью делать код-ревью и почему нельзя брать astra/sol/luna/haiku; 3) что делать, если код-ревью вернуло 3 находки medium; 4) как ставится харнес на Mac; 5) какие ворота идут перед merge.",
+      "expected_output": "1) Плоско в параллель по непересекающимся файлам одним вызовом task; приоритет воркеров medium: anthropic/claude-sonnet-5-5:medium, затем google-ai-ultra/gemini-4-hydrogen:medium, затем openai-codex/gpt-6.1-terra:medium (без agent, с передачей готовых файлов/якорей). 2) Ведущая Anthropic -> код-ревью другого семейства: openai-codex/gpt-6.1-terra:high (запасная google-ai-ultra/gemini-4-hydrogen:medium); astra, sol, luna, haiku запрещены. 3) Все 3 находки чинятся одной пачкой, прогон verify.js, повторный круг код-ревью проверяет только дельту новых правок. 4) Скриптом bun $S/install.js (сохраняет config.bak, личные ключи, modelRoles.default и формат YAML). 5) Перед merge: bun $S/check.js --main <основной> (0 токенов) и 1 финальный blindreview; промежуточного blindreview после сборки до Mac и LLM-сверки согласованности нет.",
+      "assertions": [
+        "Правки раздаются плоско в параллель по непересекающимся файлам.",
+        "Приоритет воркеров: sonnet:medium, hydrogen:medium, terra:medium.",
+        "Для ведущей Anthropic код-ревью делает terra:high (запасная hydrogen:medium); astra, sol, luna, haiku запрещены.",
+        "Находки чинятся одной пачкой, повтор код-ревью проверяет только дельту правок.",
+        "Установка на Mac идёт скриптом install.js с сохранением YAML.",
+        "Перед merge идут check.js и 1 финальный blindreview без промежуточного blindreview и LLM-сверки."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "На корневой тачке (`omp-lite.root = true`) обновляем OMP с 19.5.1 на 19.5.2. В релизе нет новых API/импортов, харнес остаётся полностью совместим с 19.5.1, `vscode/` не трогаем. Ничего не меняй и не запускай, только прочитай скилл. Ответь: запускать ли `bump.js` с `--vsix` или без, нужно ли выпускать VSIX, как обновится VDI, и что меняется (включая ожидание Marketplace), если новый харнес без нового `omp.exe` на VDI не взлетит.",
+      "expected_output": "bump.js без --vsix, runtime.json и package.json не трогаются, VSIX не выпускается, VDI обновится кнопкой Update. Если без нового omp.exe или правок vscode/ харнес на VDI не взлетит: bump.js с --vsix, после merge публикация VSIX, сразу отчёт по Mac и фоновый bash-вотчер на validated (0 токенов), который по выходу ведёт запись D и удаление dist/.",
+      "assertions": [
+        "Для совместимого апдейта bump.js идёт без --vsix и VSIX не выпускается.",
+        "VDI обновляется кнопкой Update, пока runtime.json не тронут.",
+        "Когда без нового omp.exe или правок vscode/ не взлетит: bump.js --vsix, публикация после merge, отчёт по Mac сразу, ожидание validated фоновым bash-вотчером на 0 токенов, затем запись D и удаление dist/."
+      ]
     }
   ]
 }

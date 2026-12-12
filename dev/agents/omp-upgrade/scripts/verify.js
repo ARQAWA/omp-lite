@@ -12,11 +12,11 @@ const { rows, bin, list, manifest } = await check(version, repo), row = (id, ok,
 const major = text => Number(text.split(".")[0]);
 const stamps = run(["git", "-C", repo, "grep", "-n", "-E", "[0-9]+\\.[0-9]+\\.[0-9]+", "--", ...contract.stamps]).out.split("\n")
 	.flatMap(line => [...line.matchAll(/(?<![\d.])\d+\.\d+\.\d+(?![\d.])/g)].map(found => ({ at: line.split(":").slice(0, 2).join(":"), found: found[0] })))
-	.filter(stamp => Math.abs(major(stamp.found) - major(version)) <= 1 && stamp.found !== version);
+	.filter(stamp => !stamp.at.startsWith(`${contract.pin}:`) && Math.abs(major(stamp.found) - major(version)) <= 1 && stamp.found !== version);
 row(`версия ${version} одна во всех местах`, !stamps.length, stamps.slice(0, 12).map(stamp => `${stamp.at} ${stamp.found}`).join("; "));
 
-const pin = json(`${repo}/${contract.pin}`), exe = release(version)["omp-windows-x64.exe"];
-row("пин omp.exe равен релизу", pin.version === version && pin.assets.omp.url === exe.url && pin.assets.omp.sha256 === exe.sha256 && pin.assets.omp.size === exe.size, JSON.stringify(exe));
+const pin = json(`${repo}/${contract.pin}`), exe = release(pin.version)["omp-windows-x64.exe"];
+row(`пин omp.exe равен релизу ${pin.version}`, pin.assets.omp.url === exe.url && pin.assets.omp.sha256 === exe.sha256 && pin.assets.omp.size === exe.size, JSON.stringify(exe));
 
 // The composer run waits on timers of a real TUI, the suite and the runtime settings do not: they go side by side.
 const home = `${process.env.HOME}/.omp/agent`;

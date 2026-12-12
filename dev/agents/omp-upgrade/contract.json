@@ -90,7 +90,7 @@
 	"extension": "src/modules/rqw-windows-pack/vscode/package.json",
 	"tui": { "status": "cmp 0", "sessionId": "session ID: ", "title": "Model / effort", "outside": "haiku-4", "noModels": "No models", "inside": "haiku-5", "turnMark": "⏱" },
 	"probes": [
-		{ "slug": "luna", "model": "openai-codex/gpt-6-luna", "thinking": "high", "codex": true },
-		{ "slug": "haiku", "model": "anthropic/claude-haiku-5-5", "thinking": "high" }
+		{ "slug": "terra", "model": "openai-codex/gpt-6.1-terra", "thinking": "medium", "codex": true },
+		{ "slug": "sonnet", "model": "anthropic/claude-sonnet-5-5", "thinking": "high" }
 	]
 }
