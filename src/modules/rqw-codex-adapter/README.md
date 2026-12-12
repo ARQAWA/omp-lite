@@ -16,7 +16,7 @@ RQW Codex Adapter: одно расширение OMP 19.4.11. Оно делае�
 - `websearch.js`: связь с Codex и цикл поиска.
 - `web-run.schema.json`: схема родного тула `web.run`.
 - `agents/task.md`, `agents/sonic.md`: профили с пустой ролью, уровень `medium`; у `sonic.md` спавн запрещён (`spawns: false`). `agents/scout.md`: роль исследователя, полный отчёт.
-- `rqw-codex-adapter.yml`: раздел настроек `task`. `maxRecursionDepth: 2` разрешает одно поколение вложенных сабагентов (`главный -> прораб -> исполнители`). `perCallModel: "on"` включает поле `model` в `task`, уровень идёт хвостом `:level`. Кавычки нужны: голое `on` YAML читает как `true`. `scout` и `sonic` закреплены на Terra. Родные `reviewer` и `security-reviewer` выключены.
+- `rqw-codex-adapter.yml`: раздел настроек `task`. `maxRecursionDepth: 2` разрешает одно поколение вложенных сабагентов (`главный -> прораб -> исполнители`). `perCallModel: "on"` включает поле `model` в `task`, уровень идёт хвостом `:level`. `enableEffort: false` задан явно: поля `effort` в `task` нет (D-243: совпадает с умолчанием OMP 19.4.11, но не зависит от него). Кавычки нужны: голое `on` YAML читает как `true`. `scout` и `sonic` закреплены на Terra. Родные `reviewer` и `security-reviewer` выключены.
   `agentIdleTtlMs: 60000`: законченный сабагент выгружается из памяти через минуту и оживает с диска, когда ему пишут.
   `completionProbe: false`: побочных запросов об оценке готовности сабагента нет.
 

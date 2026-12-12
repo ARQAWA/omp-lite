@@ -3,6 +3,7 @@ task:
   maxConcurrency: 100
   maxRecursionDepth: 2
   perCallModel: "on"
+  enableEffort: false
   agentIdleTtlMs: 60000
   completionProbe: false
   agentModelOverrides:

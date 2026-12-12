@@ -191,6 +191,7 @@ test("settings: any model per spawn, scout and sonic on Terra, the native review
 		maxConcurrency: 100,
 		maxRecursionDepth: 2,
 		perCallModel: "on",
+		enableEffort: false,
 		agentIdleTtlMs: 60000,
 		completionProbe: false,
 		agentModelOverrides: { scout: "openai-codex/gpt-6.1-terra:xhigh", sonic: "openai-codex/gpt-6.1-terra:medium" },

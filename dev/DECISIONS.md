@@ -4013,3 +4013,22 @@ Blind и high больше не различаются ни моделью, ни
 - мелкие чистки: `src/modules/rqw-harness-interface/{compaction-context.js,subscriptions.js,README.md}`, `dev/tests/harness/rqw-harness-interface/{compaction-context.test.js,subscriptions.test.js}`, `src/modules/rqw-runtime-config/config.yml`, `dev/tests/harness/rqw-runtime-config/rqw-runtime-config.test.js`, `src/modules/rqw-codex-adapter/rqw-codex-adapter.yml`, `dev/tests/harness/rqw-codex-adapter/rqw-codex-adapter.test.js`, `src/modules/rqw-system-core/rules/rqw-system-core-subagent.md`, `dev/tests/install/manifest.test.js`.
 - сторож: `dev/agents/omp-upgrade/{contract.json,scripts/lib.js,scripts/verify.js,scripts/scan.js}`.
 - `dev/DECISIONS.md`.
+
+## D-243 — Восстановлены явные настройки, снятые в D-242 как «равные умолчанию OMP 19.4.11»
+
+**Решение:** явное значение остаётся в коде и настройках, даже когда оно равно умолчанию OMP: смена умолчаний OMP в будущей версии не должна молча менять поведение харнеса. Восстановлено три явных значения (все сняты в D-242, пункт 3):
+1. `src/modules/rqw-codex-adapter/rqw-codex-adapter.yml`: `task.enableEffort: false` (после `perCallModel: "on"`). Умолчание OMP 19.4.11: `task.enableEffort` `default: false` (`task/settings.ts`, строки 366-370). Значение выбрано владельцем в D-060 и D-120 (усилие словами, хвост `:level`). Тест `dev/tests/harness/rqw-codex-adapter/rqw-codex-adapter.test.js` снова сверяет `enableEffort: false`.
+2. `src/modules/rqw-harness-interface/compaction-context.js`, `session_compact`: `pi.sendMessage({ customType: TYPE, content, display: false }, { deliverAs: "aside" })`.
+3. Там же, `before_agent_start`: `{ message: { customType: TYPE, content: kept.data, display: false, attribution: "agent" } }`. Умолчание OMP 19.4.11 для `display` у кастомного сообщения расширения: `false` (`session/transcript/messages.ts`, строка 240: `typeof payload.display === "boolean" ? payload.display : false`; нормализация в `session/agent-session.ts`, строки 11063-11075). Тест `dev/tests/harness/rqw-harness-interface/compaction-context.test.js`: оба ожидания снова содержат `display: false`.
+
+README: `src/modules/rqw-codex-adapter/README.md` (абзац про `rqw-codex-adapter.yml`) и `src/modules/rqw-harness-interface/README.md` (пункт 2 «Запись контекста») упоминают явные значения.
+
+**Не восстановлено** (проверено по `git log -p a5e36d2..HEAD -- src/`, коммиты D-231..D-242):
+- `read.defaultLimit: 4000`: родной `read` зажимает значение до `DEFAULT_MAX_LINES = 3000` (`tools/read.ts`, `tools/streaming-output.ts`, строка 13); `3000` уже стоит явно в `rqw-base-tools.yml` и `rqw-base-tools.reference.json`, это не «равное умолчанию», а исправление недействующего 4000.
+- `zai-api` в `disabledProviders` (`rqw-runtime-config/config.yml`): провайдера в OMP 19.4.11 нет.
+- Мёртвое и намеренно снятое: `llama`, `vc`, `assets.model` в `runtime.json` и `messages.json` (D-234); `eval.swap` (python-пример, D-236); три `cut`-строки в `EDITS` `rqw-codex-adapter/index.js` (D-236: OMP 19.4.11 их не выдаёт); `highreview`, `rqw-contract`, `rqw-qa` (D-235); спавн `omp usage --json` (D-236); `colors` в `model-picker.json` (снят в D-240, возвращён в D-241, чистого изменения нет); `\x1b[2m` в `turn-duration.js` (D-240, миграция на `theme.style("faint")`).
+- Не настройки: правка `findLastIndex` в `before_agent_start` (ошибка, D-242), `sessionActiveAccount` (штатный API), сокращённый текст `rqw-system-core-subagent.md`.
+
+**Основание:** поручение главного агента сессии (оператор `OperatorRestoreDefaults`, ветка `restore-explicit-defaults` от `f2b8f3f`). Слова владельца в поручении не приведены. Уточняет D-242 (пункт 3: снятие `enableEffort: false` и `display: false`). Механика: OMP 19.4.11 (тег `v19.4.11`, `~/ai-project/omp-src`, `packages/coding-agent/src`: `task/settings.ts`, `session/transcript/messages.ts`, `session/agent-session.ts`).
+
+**Носители:** `src/modules/rqw-codex-adapter/{rqw-codex-adapter.yml,README.md}`, `src/modules/rqw-harness-interface/{compaction-context.js,README.md}`, `dev/tests/harness/rqw-codex-adapter/rqw-codex-adapter.test.js`, `dev/tests/harness/rqw-harness-interface/compaction-context.test.js`, `dev/DECISIONS.md`.

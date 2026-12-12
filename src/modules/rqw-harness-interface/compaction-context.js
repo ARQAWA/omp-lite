@@ -22,7 +22,7 @@ export default function compactionContext(pi) {
 		const lines = git.code ? [data.noGit] : git.stdout.trimEnd().split("\n");
 		const fill = { session: ctx.sessionManager.getSessionId(), messages: prompts.join("\n\n"), git: lines.slice(0, data.gitLines).join("\n") + (lines.length > data.gitLines ? data.more : "") || data.clean };
 		const content = data.context.replace(/\{(session|messages|git)\}/g, (_match, key) => fill[key]);
-		if (working) return pi.sendMessage({ customType: TYPE, content }, { deliverAs: "aside" });
+		if (working) return pi.sendMessage({ customType: TYPE, content, display: false }, { deliverAs: "aside" });
 		pi.appendEntry(TYPE, content);
 	});
 	// The kept record goes out once, with the first prompt after its compaction: in this process or after any resume.
@@ -30,6 +30,6 @@ export default function compactionContext(pi) {
 	pi.on("before_agent_start", (_event, ctx) => {
 		const branch = ctx.sessionManager.getBranch(), at = branch.findLastIndex(entry => entry.type === "compaction"), tail = at < 0 ? [] : branch.slice(at);
 		const kept = tail.findLast(entry => entry.type === "custom" && entry.customType === TYPE);
-		if (kept && !tail.some(entry => entry.type === "custom_message" && entry.customType === TYPE)) return { message: { customType: TYPE, content: kept.data, attribution: "agent" } };
+		if (kept && !tail.some(entry => entry.type === "custom_message" && entry.customType === TYPE)) return { message: { customType: TYPE, content: kept.data, display: false, attribution: "agent" } };
 	});
 }
