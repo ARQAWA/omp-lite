@@ -33,6 +33,16 @@ const withReminder = content =>
 	typeof content === "string" ? `${content}\n\n${REMINDER}` : [...content, { type: "text", text: REMINDER }];
 
 export default function rqwSystemCore(pi) {
+	let orch;
+	pi.events?.on("rqw-orch:mode", value => { orch = value; });
+	pi.on("before_agent_start", ({ systemPrompt }, ctx) => {
+		if (!orch || ctx.agent.kind !== "main" || ctx.sessionManager.getSessionId() !== orch.id) return;
+		const manual = /<context_gathering>[\s\S]*?<\/context_gathering>/;
+		const blocks = [...systemPrompt], index = blocks.findIndex(text => manual.test(text));
+		if (index < 0) blocks.push(orch.role);
+		else blocks[index] = blocks[index].replace(manual, orch.role);
+		return { systemPrompt: blocks };
+	});
 	pi.on("before_provider_request", event => withoutCritical(event.payload));
 	pi.on("context", (event, ctx) => {
 		if (ctx.agent.kind !== "main") return;

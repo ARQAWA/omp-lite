@@ -448,7 +448,9 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 	const checked = new Set();
 	pi.on("before_provider_request", async (event, ctx) => {
 		const tools = toolsOf(event.payload), id = ctx.sessionManager?.getSessionId();
-		if (tools.length && !checked.has(id)) {
+		const narrow = ["orchestrator", "source"].every(name => tools.some(tool => tool.name === name))
+			&& tools.every(tool => ["orchestrator", "source", "report_issue"].includes(tool.name));
+		if (tools.length && !narrow && !checked.has(id)) {
 			checked.add(id);
 			const observed = tools.map(tool => {
 				const base = builtins?.[canon(tool.name)];

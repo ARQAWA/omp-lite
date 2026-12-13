@@ -50,6 +50,17 @@ const payload = () => ({
 	tools: Object.entries(reference.tools).map(([name, { description, fields }]) => ({ name, description, input_schema: { properties: Object.fromEntries(fields.map(field => [field, {}])) } })),
 });
 const tool = (body, name) => body.tools.find(entry => entry.name === name);
+
+test("orchestration leaves the first ordinary native check pending", async () => {
+	const { handlers, ctx, seen } = setup();
+	const tools = ["orchestrator", "source", "report_issue"].map(name => ({ name, description: name }));
+	await handlers.before_provider_request({ payload: { tools } }, ctx);
+	expect(seen).toEqual([]);
+	const body = payload();
+	body.tools.splice(body.tools.indexOf(tool(body, "read")), 1);
+	await handlers.before_provider_request({ payload: body }, ctx);
+	expect(seen).toContain("rqw-base-tools: native read is missing");
+});
 // The remaining native texts. The three wrapped tools keep their own descriptions.
 const ours = Object.entries(reference.tools).map(([name, { description }]) => texts.native[name] === undefined ? description : [].concat(texts.native[name])
 	.map(part => typeof part === "string" ? part : description.slice(description.indexOf(part.native))).join(""));

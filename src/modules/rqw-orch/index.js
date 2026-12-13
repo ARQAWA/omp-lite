@@ -1,0 +1,57 @@
+import prompts from "./prompts.json";
+
+const channels = ["orchestrator", "source"];
+const available = ctx => ctx.agent.kind === "main" && ctx.mode === "tui" && ctx.hasUI && ctx.sessionModes &&
+	Object.values(ctx.sessionModes.getState()).every(mode => mode.status === "inactive");
+
+export default function orch(pi) {
+	let active;
+	const selected = ctx => ctx.model?.provider === "openai-codex" && ctx.model.id === "gpt-6.3-astra" && pi.getThinkingLevel() === "xhigh";
+	const current = ctx => active && ctx.agent.kind === "main" && active.id === ctx.sessionManager.getSessionId();
+
+	async function close() {
+		if (!active) return;
+		const { session, enabled, mounted } = active;
+		await session.setActiveToolPresentation(enabled, mounted);
+		active = undefined;
+		pi.events.emit("rqw-orch:mode", null);
+	}
+
+	pi.registerCommand("orch", {
+		description: "/orch on | off",
+		async handler(args, ctx) {
+			if (ctx.agent.kind !== "main") return;
+			const command = args.trim();
+			if (command === "off") await close();
+			else if (command !== "on") return ctx.ui.notify("/orch on | off", "warning");
+			else if (!active) {
+				if (!available(ctx) || !ctx.isIdle() || !selected(ctx)) return ctx.ui.notify("Select Astra 6.3 xhigh in an idle, ordinary interactive session.", "warning");
+				const session = pi.pi.AgentRegistry?.global().get(ctx.agent.id)?.session;
+				if (session?.sessionManager !== ctx.sessionManager || !session.getMountedToolCommandNames || !session.setActiveToolPresentation || !ctx.startAsyncJob || !ctx.cancelAsyncJob || !ctx.sessionManager.getSessionFile()) {
+					return ctx.ui.notify("Orchestration requires a saved OMP session with jobs and tool controls.", "error");
+				}
+				const enabled = pi.getActiveTools(), mounted = session.getMountedToolCommandNames();
+				try {
+					await pi.setActiveTools(channels);
+					if (!channels.every(name => pi.getActiveTools().includes(name))) throw new Error("Orchestration tools unavailable.");
+				} catch (error) {
+					await session.setActiveToolPresentation(enabled, mounted);
+					return ctx.ui.notify(error.message, "error");
+				}
+				active = { id: ctx.sessionManager.getSessionId(), session, enabled, mounted };
+				pi.events.emit("rqw-orch:mode", { id: active.id, role: prompts.main });
+			}
+			ctx.ui.notify(`Orchestration: ${command}`, "info");
+		},
+	});
+	pi.on("before_provider_request", ({ payload }, ctx) => {
+		if (current(ctx) && Array.isArray(payload.tools)) return { ...payload, tools: payload.tools.filter(tool => channels.includes(tool.name)) };
+	});
+	pi.on("tool_call", ({ toolName }, ctx) => {
+		if (active && ctx.agent.kind === "main" && (!current(ctx) || !selected(ctx) || !channels.includes(toolName))) {
+			return { block: true, reason: "Orchestration allows only orchestrator and source on Astra 6.3 xhigh." };
+		}
+	});
+	for (const event of ["session_clear", "session_switch", "session_branch", "session_tree", "session_shutdown"]) pi.on(event, close);
+	pi.on("mode_changed", (_event, ctx) => { if (active && !available(ctx)) return close(); });
+}
