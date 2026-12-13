@@ -2,6 +2,7 @@ import prompts from "./prompts.json";
 import { requireThat, schemas, validate } from "./protocol.js";
 import { connect } from "./sdk.js";
 import { runtime } from "./runtime.js";
+import { history } from "./history.js";
 
 // Literal specifiers let OMP resolve its own bundled modules in extensions.
 async function loadSdk() {
@@ -74,7 +75,8 @@ export default function orch(pi, load = loadSdk, clock = { now: Date.now, setTim
 					await session.setActiveToolPresentation(enabled, mounted);
 					return ctx.ui.notify(error.message, "error");
 				}
-				const engine = runtime(ctx, sdk, () => current(ctx) && selected(ctx) && available(ctx), clock);
+				const journal = history(pi, ctx.sessionManager);
+				const engine = runtime(ctx, sdk, journal, () => current(ctx) && selected(ctx) && available(ctx), clock);
 				active = { id: ctx.sessionManager.getSessionId(), session, enabled, mounted, engine };
 				pi.events.emit("rqw-orch:mode", { id: active.id, role: prompts.main });
 			}

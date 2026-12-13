@@ -2,12 +2,18 @@ import { requireThat, worker } from "./protocol.js";
 
 const lifetime = 15 * 60 * 1000;
 
-export function runtime(ctx, sdk, current, clock) {
+export function runtime(ctx, sdk, journal, current, clock) {
 	let order, preparing = false, disposed = false;
+	const tokens = () => {
+		const { input, output, cacheWrite } = ctx.sessionManager.getUsageStatistics();
+		return input + output + cacheWrite;
+	};
+	let baseline = tokens();
 
 	async function stop(target) {
 		if (!target || target.closed) return;
 		target.closed = true;
+		if (target.running) target.state = "stopped";
 		clock.clearTimeout(target.timer);
 		target.controller.abort();
 		if (target.running && target.job) ctx.cancelAsyncJob(target.job);
@@ -15,10 +21,23 @@ export function runtime(ctx, sdk, current, clock) {
 		if (target.coordinatorId) await sdk.release(target.coordinatorId);
 	}
 	function create(input, options) {
-		const started = clock.now(), controller = new AbortController();
+		const started = clock.now(), controller = new AbortController(), initial = baseline;
 		const item = {
 			id: crypto.randomUUID(), input, mode: input.mode, ...options, started, controller,
-			position: 0, reports: [], usage: [], messages: [], state: "starting",
+			position: 0, reports: [], usage: [], messages: [], state: "starting", journal,
+			summary() {
+				const main = tokens() - initial;
+				let astra = main, team = main;
+				for (const call of item.usage) {
+					if (call.selector.startsWith("openai-codex/gpt-6.3-astra:")) astra += call.tokens;
+					team += call.tokens;
+				}
+				return {
+					id: item.id, mode: item.mode, state: item.state, blocker: item.blocker, message: item.conclusion,
+					reports: item.reports, changes: item.changes, closed: Boolean(item.closed),
+					metrics: { main, astra, team, calls: item.usage, elapsedMs: (item.finished ?? clock.now()) - started, clarifications: item.messages.length },
+				};
+			},
 			remaining() {
 				const left = started + lifetime - clock.now();
 				requireThat(left > 0, "Order deadline reached.");
@@ -39,6 +58,7 @@ export function runtime(ctx, sdk, current, clock) {
 	function schedule(item) {
 		item.running = true;
 		item.state = "running";
+		item.finished = undefined;
 		const runId = crypto.randomUUID();
 		item.runId = runId;
 		item.job = ctx.startAsyncJob(`orch ${item.id}`, async ({ signal }) => {
@@ -57,9 +77,10 @@ export function runtime(ctx, sdk, current, clock) {
 			} finally {
 				signal.removeEventListener("abort", cancel);
 				item.running = false;
+				item.finished = clock.now();
 			}
 			if (item.closed || order !== item || item.runId !== runId || signal.aborted || !current()) return "";
-			return JSON.stringify({ id: item.id, state: item.state, blocker: item.blocker, reports: item.reports });
+			return JSON.stringify(item.summary());
 		});
 		return { id: item.id, state: item.state };
 	}
@@ -84,9 +105,12 @@ export function runtime(ctx, sdk, current, clock) {
 				await stop(previous);
 				signal?.throwIfAborted();
 				requireThat(!disposed && current(), "Orchestration ended.");
+				if (previous) baseline = tokens();
 				order = create(input, options);
+				journal.log(order, "main", input);
 			} else {
 				order.check();
+				journal.log(order, "main", input);
 				order.pending = { input, options };
 				if (order.running) return { id: order.id, state: "queued" };
 			}
@@ -96,6 +120,7 @@ export function runtime(ctx, sdk, current, clock) {
 	}
 	return {
 		get order() { return order; }, dispatch,
+		source: input => journal.source(input, order),
 		async dispose() { disposed = true; await stop(order); },
 	};
 }

@@ -13,7 +13,7 @@ export function connect(pi, ctx, live, sdk) {
 	const methods = [sdk.runStructuredSubagent, sdk.resolveEffectiveSubagentPolicy, sdk.reserveStructuredSubagentId,
 		sdk.runSubagentFollowUpTurn, sdk.softRequestBudgetFor, sdk.cfgTaskMaxRuntimeMs?.get, sdk.taskEffortCeiling,
 		sdk.AgentLifecycleManager?.global, sdk.applyReplace, sdk.writeFileAtomically, manager.saveArtifact, manager.getArtifactPath,
-		manager.getBranch, manager.getUsageStatistics, ctx.models?.list, pi.appendEntry, ctx.ui.confirm];
+		manager.getBranch, manager.getStorage?.().readText, manager.getUsageStatistics, ctx.models?.list, pi.appendEntry, ctx.ui.confirm];
 	requireThat(settings && costGate && ctx.modelRegistry && methods.every(method => typeof method === "function"), "Required OMP 19.5.1 capabilities missing.");
 	const session = {
 		cwd: ctx.cwd, settings, costGate, sessionManager: manager, modelRegistry: ctx.modelRegistry, authStorage: ctx.modelRegistry.authStorage,

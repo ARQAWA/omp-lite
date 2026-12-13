@@ -8,9 +8,11 @@ function setup() {
 	const jobs = [], runs = [], released = [], timers = new Set(), branch = [], children = new Map();
 	let now = 0, serial = 0;
 	const clock = { now: () => now, setTimeout: fn => timers.add(fn) && fn, clearTimeout: fn => timers.delete(fn) };
+	const artifacts = new Map();
 	const sessionManager = {
 		getSessionId: () => "one", getSessionFile: () => "/session.jsonl", getBranch: () => branch, getUsageStatistics: () => ({ input: 0, output: 0, cacheWrite: 0 }),
-		async saveArtifact() {}, async getArtifactPath() {},
+		async saveArtifact(text) { const id = String(artifacts.size); artifacts.set(id, text); return id; },
+		async getArtifactPath(id) { return artifacts.has(id) ? id : null; }, getStorage: () => ({ readText: id => artifacts.get(id) }),
 	};
 	const models = ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra"].map(id => ({ provider: "openai-codex", id }));
 	const sdk = {
@@ -63,7 +65,8 @@ function setup() {
 	}
 	const call = (input, name = "orchestrator") => tools[name].execute("call", input, undefined, undefined, ctx);
 	return {
-		pi, ctx, session, notices, emit, call, mode: command => commands.orch(command, ctx), sdk, runs, jobs, released, branch,
+		pi, ctx, session, notices, emit, call, mode: command => commands.orch(command, ctx), sdk, runs, jobs, released, branch, artifacts,
+		source: async (view, id, offset) => data(await call({ view, id, offset }, "source")),
 		advance: ms => { now += ms; }, expire: () => { for (const fn of timers) fn(); },
 	};
 }
@@ -74,6 +77,16 @@ const adaptive = { action: "start", mode: "adaptive", goal: fixed.goal, scope: f
 
 const text = response => response.content[0].text;
 const data = response => JSON.parse(text(response));
+
+test("chat reads only literal conversation on this branch, without internal turns or thinking", async () => {
+	const { branch, mode, source } = setup();
+	await mode("on");
+	const message = (role, content, extra) => ({ type: "message", message: { role, content, ...extra } });
+	branch.push(message("user", "old"), { type: "reset_boundary" }, message("user", "  Exact?\n"),
+		message("user", "system", { synthetic: true }), message("user", "job", { attribution: "agent" }),
+		message("toolResult", "raw"), message("assistant", [{ type: "thinking", thinking: "x" }, { type: "text", text: "Yes." }]));
+	expect(JSON.parse((await source("chat")).text)).toEqual([{ role: "user", text: "  Exact?\n" }, { role: "assistant", text: "Yes." }]);
+});
 
 test("an unavailable later profile or a lower effort ceiling rejects the whole order before dispatch", async () => {
 	const { ctx, mode, call, jobs, sdk } = setup();
