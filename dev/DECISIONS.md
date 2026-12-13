@@ -4201,3 +4201,13 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Проверка:** `bun test dev/tests` 132 pass, 0 fail (19 файлов); `bun dev/agents/omp-upgrade/scripts/verify.js --no-tests` 221 из 221 PASS (+ composer PASS); 3 живых эвала (`analyze-readonly-no-writes` PASS без записи файлов и без сабагентов, `create-from-session-part` PASS, `edit-and-optimize-skill` PASS с 3/3 параллельными эвалами); независимый аудит `claude-opus-5-5:medium` и `gpt-6.3-astra:medium` (восстановлена явная формулировка `trigger and functional evals` в `evals.json`).
 
 **Носители:** `src/modules/rqw-skills/{README.md,skills/rqw-skill-design/SKILL.md}`, `dev/tests/harness/rqw-skills/{rqw-skills.test.js,evals.json}`, `dev/DECISIONS.md`.
+
+## D-254 — отдельный режим оркестрации Astra
+
+**Основание:** согласованный П2 и пять текстов в сессии `01a26c1f-dadf-76ca-b489-d5c0ceb09170`. Главная Astra принимает решения по карточкам и запрашивает оригиналы по необходимости. Модели не пересказывают отчёты друг другу.
+
+**Решение:** модуль `rqw-orch` выключен по умолчанию. В интерактивной сессии Astra 6.3 xhigh режим `/orch on` оставляет `orchestrator` и `source`. Известные шаги `fixed` не тратят вызов координатора. В `adaptive` один координатор Astra low (явная замена — Sol medium), N исполнителей и до N+1 ходов на раунд. Luna и Terra начинают на high, эксперт Sol на medium. Возражение останавливает работу. Только отдельный `execute` после подтверждения списка файлов может менять текст проекта. Без команд и автоматического отката. Реальная экономия требует сравнения принятых задач, токены не равны квоте.
+
+**Опоры OMP 19.5.1:** `packages/coding-agent/src/{extensibility/extensions/types.ts,session/session-tools.ts,cleanse/agent.ts,task/structured-subagent.ts,task/executor.ts,session/session-manager.ts,edit/magic-tools.ts,utils/atomic-file.ts}`. Костыль: доступ к внутренним модулям SDK из расширения. Ядро и каталог моделей не изменены.
+
+**Носители:** `src/modules/{rqw-orch,rqw-system-core,rqw-base-tools}`, `dev/tests/harness/{rqw-orch,rqw-base-tools}`, `install.manifest.json`. Карта критериев и границы измерений: [README](../src/modules/rqw-orch/README.md).

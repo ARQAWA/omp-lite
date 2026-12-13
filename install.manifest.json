@@ -145,6 +145,42 @@
 		{
 			"from": "src/modules/rqw-windows-pack/voice/keybindings.yml",
 			"to": "keybindings.yml"
+		},
+		{
+			"from": "src/modules/rqw-orch/index.js",
+			"to": "extensions/rqw-orch/index.js"
+		},
+		{
+			"from": "src/modules/rqw-orch/protocol.js",
+			"to": "extensions/rqw-orch/protocol.js"
+		},
+		{
+			"from": "src/modules/rqw-orch/sdk.js",
+			"to": "extensions/rqw-orch/sdk.js"
+		},
+		{
+			"from": "src/modules/rqw-orch/runtime.js",
+			"to": "extensions/rqw-orch/runtime.js"
+		},
+		{
+			"from": "src/modules/rqw-orch/history.js",
+			"to": "extensions/rqw-orch/history.js"
+		},
+		{
+			"from": "src/modules/rqw-orch/route.js",
+			"to": "extensions/rqw-orch/route.js"
+		},
+		{
+			"from": "src/modules/rqw-orch/execute.js",
+			"to": "extensions/rqw-orch/execute.js"
+		},
+		{
+			"from": "src/modules/rqw-orch/profiles.json",
+			"to": "extensions/rqw-orch/profiles.json"
+		},
+		{
+			"from": "src/modules/rqw-orch/prompts.json",
+			"to": "extensions/rqw-orch/prompts.json"
 		}
 	],
 	"vscode": {
