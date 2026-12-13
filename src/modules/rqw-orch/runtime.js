@@ -97,7 +97,8 @@ export function runtime(ctx, sdk, journal, current, clock) {
 		try {
 			const start = input.action === "start";
 			if (!start) order.check();
-			if (options?.coordinator) await sdk.preflight(options.coordinator, "coordinator");
+			const coordinator = options?.coordinator ?? (!start && order.coordinator);
+			if (coordinator) await sdk.preflight(coordinator, "coordinator");
 			else for (const step of (input.steps ?? order.input.steps ?? [])) {
 				await sdk.preflight(worker(step, options?.execute), options?.execute ? "execute" : "worker");
 			}
@@ -112,6 +113,7 @@ export function runtime(ctx, sdk, journal, current, clock) {
 				journal.log(order, "main", input);
 			} else {
 				order.check();
+				requireThat(order.mode === "fixed" || order.running || options?.limit, "Provide a new adaptive limit.");
 				journal.log(order, "main", input);
 				order.pending = { input, options };
 				if (order.running) return { id: order.id, state: "queued" };

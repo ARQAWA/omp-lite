@@ -81,6 +81,69 @@ const report = { status: "done", blocker: "", conflicts: [], card: "Handler foun
 const result = data => ({ exitCode: 0, output: "truncated", tokens: 17, requests: 1, durationMs: 5, structuredOutput: { status: "valid", data } });
 const chain = { ...fixed, steps: [step, { role: "terra", kind: "check", task: "Verify the evidence" }] };
 
+const next = { action: "next", role: "terra", kind: "check", task: "Check proxy", message: "Proxy?", refs: [] };
+const done = { action: "done", role: "", kind: "", task: "", message: "Complete", refs: [] };
+
+test("fixed to adaptive keeps original evidence, coordinator identity, both sides of the dialog and split usage", async () => {
+	const { ctx, mode, call, source, jobs, sdk, runs, released } = setup();
+	await mode("on");
+	const { id } = data(await call(chain));
+	const adapt = { action: "adapt", id, limit: 1, message: "Look at proxy" };
+	const reply = { action: "reply", id, message: "Which line?", limit: 1 };
+	sdk.answer = async request => {
+		if (runs.length === 1) {
+			await call(adapt);
+			return result(report);
+		}
+		if (runs.length === 2) return result({ ...next, refs: [JSON.parse(request.assignment).evidence[0].id] });
+		return result(runs.length === 3 ? report : done);
+	};
+	ctx.sessionManager.getUsageStatistics = () => ({ input: 11, output: 2, cacheWrite: 1 });
+	const first = JSON.parse(await jobs[0].run());
+	expect(first).toMatchObject({ id, state: "done", mode: "adaptive", metrics: { main: 14, astra: 48, team: 82 } });
+	expect(runs[1]).toMatchObject({ perCallModel: "openai-codex/gpt-6.3-astra:low", keepAlive: true });
+	expect(runs[1].session.getSessionAgents()[1].tools).toEqual(["yield"]);
+	expect(JSON.parse(runs[2].assignment)).toMatchObject({ task: "Check proxy", evidence: [{ id: first.reports[0].id, data: report }] });
+	expect((await call({ ...reply, coordinator: "sol" })).isError).toBe(true);
+	await call(reply);
+	await jobs[1].run();
+	expect(runs.map(request => request.identity?.id ?? request.id)).toEqual(["child1", "child2", "child3", "child2", "child2"]);
+	expect(JSON.parse(runs[4].message).clarifications).toEqual(["Look at proxy", "Which line?"]);
+	const dialog = JSON.parse((await source("dialog", id)).text);
+	expect(dialog.map(row => row.message)).toEqual([chain, adapt, first.reports[0], { ...next, refs: [first.reports[0].id] }, first.reports[1], done, reply, done]);
+	await mode("off");
+	expect(released).toEqual(["child2"]);
+});
+
+test("adaptive stops at N workers and N+1 turns; explicit Sol coordination is distinct from a fixed Sol expert", async () => {
+	const { mode, sdk, jobs, runs, call } = setup();
+	await mode("on");
+	sdk.answer = request => result(request.agent === "rqw-orch-worker" ? report : next);
+	await call({ ...adaptive, coordinator: "sol" });
+	expect(JSON.parse(await jobs[0].run())).toMatchObject({ state: "blocked", blocker: "Adaptive limit reached." });
+	expect(runs).toHaveLength(3);
+	await call({ ...fixed, steps: [{ ...step, role: "sol" }] });
+	await jobs[1].run();
+	expect(runs[0]).toMatchObject({ perCallModel: "openai-codex/gpt-6.2-sol:medium", keepAlive: true });
+	expect(runs[3]).toMatchObject({ perCallModel: runs[0].perCallModel, keepAlive: false });
+});
+
+test("the coordinator cannot authorize edits, cross orders, hide objections or replace a missing model", async () => {
+	for (const proposal of [{ ...next, kind: "execute" }, { ...next, refs: ["foreign"] }, next]) {
+		const { mode, sdk, jobs, runs, call, ctx } = setup();
+		await mode("on");
+		sdk.answer = () => result(runs.length === 1 ? proposal : { ...report, blocker: "Contradiction: app:10" });
+		await call(adaptive);
+		const response = JSON.parse(await jobs[0].run());
+		expect(response.state).toBe("blocked");
+		expect(runs.length).toBe(proposal === next ? 2 : 1);
+		if (proposal === next) expect(response.blocker).toContain("app:10");
+		ctx.models.list().pop();
+		expect((await call({ action: "reply", id: response.id, limit: 1, message: "Try again" })).isError).toBe(true);
+		expect(jobs).toHaveLength(1);
+	}
+});
+
 test("fixed sends the original to Terra, not the truncated output, and returns only cards to Astra", async () => {
 	const { call, mode, jobs, sdk, runs, source, advance, session } = setup();
 	sdk.cfgTaskMaxRuntimeMs.get = () => 5000;
