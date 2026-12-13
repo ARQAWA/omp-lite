@@ -14,8 +14,9 @@ export function connect(pi, ctx, live, sdk) {
 		sdk.runSubagentFollowUpTurn, sdk.softRequestBudgetFor, sdk.cfgTaskMaxRuntimeMs?.get, sdk.taskEffortCeiling,
 		sdk.AgentLifecycleManager?.global, sdk.applyReplace, sdk.writeFileAtomicallySync, manager.saveArtifact, manager.getArtifactPath,
 		sdk.detectLineEnding, sdk.normalizeToLF, sdk.restoreLineEndings, sdk.resolveApproval, sdk.resolveApprovalFromContext,
-		sdk.approvalRestrictions, live.getToolByName,
-		manager.getBranch, manager.getStorage?.().readText, manager.getUsageStatistics, ctx.models?.list, pi.appendEntry, ctx.ui.confirm];
+		sdk.approvalRestrictions, sdk.assertEditableFile, live.getToolByName, live.getPlanModeState,
+		manager.getBranch, manager.getStorage?.().readText, manager.getEntriesView, manager.getArtifactsDir,
+		manager.getArtifactManager, ctx.models?.list, pi.appendEntry, ctx.ui.confirm];
 	requireThat(settings && costGate && ctx.modelRegistry && methods.every(method => typeof method === "function"), "Required OMP 19.5.1 capabilities missing.");
 	const session = {
 		cwd: ctx.cwd, settings, costGate, sessionManager: manager, modelRegistry: ctx.modelRegistry, authStorage: ctx.modelRegistry.authStorage,
@@ -71,11 +72,15 @@ export function connect(pi, ctx, live, sdk) {
 				const response = await sdk.runStructuredSubagent({ ...request, ...common, assignment, identity: { id } });
 				result = response.result;
 			}
+		} catch (error) {
+			result = error.result;
+			throw error;
 		} finally {
+			// A cancelled or failed child may still have a settled usage record.
+			if (result) order.usage.push({ selector, tokens: result.tokens, requests: result.requests, ms: result.durationMs });
 			if (order.closed) await release(id);
 		}
 		order.check();
-		order.usage.push({ selector, tokens: result.tokens, requests: result.requests, ms: result.durationMs });
 		requireThat(result.exitCode === 0 && !result.error && !result.aborted, result.error || result.abortReason || "Subagent failed.");
 		requireThat(!result.resolvedModelIsFallback && (!result.resolvedModelIdentity || result.resolvedModelIdentity === selector.split(":")[0]), "Unexpected model.");
 		requireThat(result.structuredOutput?.status === "valid" && result.structuredOutput.data, "Invalid structured report.");
@@ -84,12 +89,16 @@ export function connect(pi, ctx, live, sdk) {
 	const enabled = pi.getActiveTools();
 	function permission(file) {
 		const { approvalMode, userPolicies } = sdk.resolveApprovalFromContext({ settings });
+		const prompts = [];
 		for (const name of file.hash === null ? ["write"] : ["edit", "write"]) {
 			const tool = live.getToolByName(name);
 			requireThat(tool && enabled.includes(name), `${name} unavailable.`);
 			const policy = sdk.resolveApproval(tool, { path: file.full }, approvalMode, userPolicies, undefined, sdk.approvalRestrictions(settings, ctx.cwd));
 			requireThat(policy.policy !== "deny", `OMP denied ${name}: ${file.path}`);
+			if (policy.policy === "prompt") prompts.push(`${name} (${policy.source}): ${policy.reason ?? file.path}`);
 		}
+		return prompts;
 	}
-	return { ...sdk, run, preflight, release, permission };
+	const editable = file => sdk.assertEditableFile(file.full, file.path, settings);
+	return { ...sdk, run, preflight, release, permission, editable };
 }

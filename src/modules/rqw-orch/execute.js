@@ -1,6 +1,6 @@
 import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
-import { accessSync, constants, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { accessSync, constants, linkSync, lstatSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { requireThat } from "./protocol.js";
 
@@ -28,8 +28,12 @@ export async function authorize(ctx, input, sdk, signal) {
 	const targets = input.files.map((path, index) => ({ id: String(index + 1), ...snapshot(root, path) }));
 	const keys = targets.map(({ full }) => process.platform === "linux" ? full : full.normalize().toLowerCase());
 	requireThat(new Set(keys).size === targets.length, "Duplicate targets.");
-	for (const target of targets) sdk.permission(target);
-	const list = targets.map(target => `${target.hash === null ? "create" : "edit"} ${JSON.stringify(target.path)}`);
+	const list = [];
+	for (const target of targets) {
+		target.prompts = sdk.permission(target);
+		if (target.hash !== null) await sdk.editable(target);
+		list.push(`${target.hash === null ? "create" : "edit"} ${JSON.stringify(target.path)}`, ...target.prompts);
+	}
 	const approved = await ctx.ui.confirm("Apply text edits?", [root, ...list, JSON.stringify(input.decision)].join("\n"), { signal });
 	requireThat(approved, "Changes not approved.");
 	return { root, targets };
@@ -66,7 +70,7 @@ export function apply(order, sdk, changes) {
 		order.check();
 		const current = snapshot(root, file.path);
 		requireThat(current.hash === file.hash && current.mode === file.mode, `Target changed: ${file.path}`);
-		sdk.permission(file);
+		requireThat(sdk.permission(file).every(note => file.prompts.includes(note)), `New approval required: ${file.path}`);
 	}
 	const drafts = [];
 	for (const [file, edits] of grouped) {
@@ -75,8 +79,15 @@ export function apply(order, sdk, changes) {
 	}
 	for (const { file, text } of drafts) {
 		recheck(file);
-		sdk.writeFileAtomicallySync(file.full, text, file.mode);
-		progress.unverified = progress.remaining.shift();
+		// Recheck after the slow write/fsync, immediately before publication.
+		const staged = join(dirname(file.full), `.orch-${crypto.randomUUID()}.tmp`);
+		sdk.writeFileAtomicallySync(staged, text, file.mode ?? (0o666 & ~process.umask()));
+		try {
+			recheck(file);
+			if (file.hash === null) linkSync(staged, file.full);
+			else renameSync(staged, file.full);
+			progress.unverified = progress.remaining.shift();
+		} finally { rmSync(staged, { force: true }); }
 		requireThat(snapshot(root, file.path).text === text, `Verification failed: ${file.path}`);
 		progress.applied.push(file.path);
 		delete progress.unverified;

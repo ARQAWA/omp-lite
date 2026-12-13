@@ -6,11 +6,8 @@ const lifetime = 15 * 60 * 1000;
 
 export function runtime(ctx, sdk, journal, current, clock) {
 	let order, preparing = false, disposed = false;
-	const tokens = () => {
-		const { input, output, cacheWrite } = ctx.sessionManager.getUsageStatistics();
-		return input + output + cacheWrite;
-	};
-	let baseline = tokens();
+	const entries = () => ctx.sessionManager.getEntriesView();
+	let baseline = entries().length;
 
 	async function stop(target) {
 		if (!target || target.closed) return;
@@ -28,15 +25,25 @@ export function runtime(ctx, sdk, journal, current, clock) {
 			id: crypto.randomUUID(), input, mode: input.mode, ...options, started, controller,
 			position: 0, reports: [], usage: [], messages: [], state: "starting", journal,
 			summary() {
-				const main = tokens() - initial;
-				let astra = main, team = main;
+				let main = 0, astra = 0, team = 0;
+				for (const entry of entries().slice(initial)) {
+					const assistant = entry.type === "message" && entry.message.role === "assistant";
+					if (!assistant && entry.type !== "model_usage") continue;
+					const { provider, model, usage } = assistant ? entry.message : entry;
+					const tokens = usage.input + usage.output + usage.cacheWrite;
+					team += tokens;
+					if (provider === "openai-codex" && model === "gpt-6.3-astra") {
+						astra += tokens;
+						if (assistant) main += tokens;
+					}
+				}
 				for (const call of item.usage) {
 					if (call.selector.startsWith("openai-codex/gpt-6.3-astra:")) astra += call.tokens;
 					team += call.tokens;
 				}
 				return {
 					id: item.id, mode: item.mode, state: item.state, blocker: item.blocker, message: item.conclusion,
-					reports: item.reports, changes: item.changes, closed: Boolean(item.closed),
+					reports: item.reports, changes: item.changes, closed: Boolean(item.closed), undelivered: item.undelivered,
 					metrics: { main, astra, team, calls: item.usage, elapsedMs: (item.finished ?? clock.now()) - started, clarifications: item.messages.length },
 				};
 			},
@@ -61,6 +68,7 @@ export function runtime(ctx, sdk, journal, current, clock) {
 		item.running = true;
 		item.state = "running";
 		item.finished = undefined;
+		item.undelivered = undefined;
 		const runId = crypto.randomUUID();
 		item.runId = runId;
 		item.job = ctx.startAsyncJob(`orch ${item.id}`, async ({ signal }) => {
@@ -74,15 +82,21 @@ export function runtime(ctx, sdk, journal, current, clock) {
 				item.check();
 				item.state = item.blocker ? "blocked" : "done";
 			} catch (error) {
-				item.state = "blocked";
-				item.blocker = error.message;
+				if (!item.closed) {
+					item.state = "blocked";
+					item.blocker = error.message;
+				}
 			} finally {
 				signal.removeEventListener("abort", cancel);
 				item.running = false;
 				item.finished = clock.now();
+				item.undelivered = item.pending?.input;
 				item.pending = undefined;
 			}
 			if (item.closed || order !== item || item.runId !== runId || signal.aborted || !current()) return "";
+			if (item.undelivered && item.finished < item.started + lifetime) {
+				journal.log(item, "orchestrator", { undelivered: item.undelivered });
+			}
 			return JSON.stringify(item.summary());
 		});
 		return { id: item.id, state: item.state };
@@ -110,7 +124,7 @@ export function runtime(ctx, sdk, journal, current, clock) {
 				await stop(previous);
 				signal?.throwIfAborted();
 				requireThat(!disposed && current(), "Orchestration ended.");
-				if (previous) baseline = tokens();
+				if (previous) baseline = entries().length;
 				order = create(input, options);
 				journal.log(order, "main", input);
 			} else {

@@ -13,7 +13,8 @@ function setup() {
 	const clock = { now: () => now, setTimeout: fn => timers.add(fn) && fn, clearTimeout: fn => timers.delete(fn) };
 	const artifacts = new Map();
 	const sessionManager = {
-		getSessionId: () => "one", getSessionFile: () => "/session.jsonl", getBranch: () => branch, getUsageStatistics: () => ({ input: 0, output: 0, cacheWrite: 0 }),
+		getSessionId: () => "one", getSessionFile: () => "/session.jsonl", getBranch: () => branch, getEntriesView: () => branch,
+		getArtifactsDir() {}, getArtifactManager() {},
 		async saveArtifact(text) { const id = String(artifacts.size); artifacts.set(id, text); return id; },
 		async getArtifactPath(id) { return artifacts.has(id) ? id : null; }, getStorage: () => ({ readText: id => artifacts.get(id) }),
 	};
@@ -34,14 +35,15 @@ function setup() {
 		applyReplace(text, { old_string, new_string }) {
 			return text.split(old_string).length !== 2 ? { error: "Not unique" } : { content: text.replace(old_string, new_string) };
 		},
-		writeFileAtomicallySync: (path, text) => sdk.publish(path, text), publish: writeFileSync,
+		writeFileAtomicallySync: (path, text, mode) => sdk.publish(path, text, { mode }), publish: writeFileSync,
+		async assertEditableFile() {},
 		normalizeToLF: text => text.replaceAll("\r\n", "\n"), detectLineEnding: () => "\n", restoreLineEndings: text => text,
 		resolveApproval: () => ({ policy: "allow" }), approvalRestrictions() {}, resolveApprovalFromContext: () => ({}),
 	};
 	const ctx = {
 		agent: { kind: "main", id: "Main" }, mode: "tui", hasUI: true, isIdle: () => true, sessionManager,
 		model: { provider: "openai-codex", id: "gpt-6.3-astra" }, sessionModes: { getState: () => ({ plan: { status: "inactive" } }) },
-		modelRegistry: {}, models: { list: () => models }, ui: { notify: text => notices.push(text), confirm: async () => true },
+		modelRegistry: {}, models: { list: () => models, current: () => ctx.model }, ui: { notify: text => notices.push(text), confirm: async () => true },
 		startAsyncJob(_label, run) {
 			const controller = new AbortController();
 			jobs.push({ controller, run: () => run({ signal: controller.signal }) });
@@ -51,7 +53,7 @@ function setup() {
 	};
 	let enabled = ["bash", "task", "grep", "edit", "write"], mounted = ["grep"];
 	const session = {
-		sessionManager, settings: {}, costGate: {}, getMountedToolCommandNames: () => mounted, getToolByName: name => ({ name }),
+		sessionManager, settings: {}, costGate: {}, getPlanModeState() {}, getMountedToolCommandNames: () => mounted, getToolByName: name => ({ name }),
 		setActiveToolPresentation(names, mounts) { enabled = names; mounted = mounts; },
 	};
 	const pi = {
@@ -110,6 +112,7 @@ test("execute binds the approved files to IDs, applies and reads back edits and 
 	expect(prompt).toContain('edit "a"\ncreate "b"');
 	const response = JSON.parse(await jobs[0].run());
 	expect(response.changes).toEqual({ applied: ["a", "b"], remaining: [] });
+	expect((await Bun.file(join(ctx.cwd, "b")).stat()).mode & 0o777).toBe(0o666 & ~process.umask());
 	expect([read("a"), read("b")]).toEqual(["new\n", "full text"]);
 }));
 
@@ -138,6 +141,24 @@ test("bad replacement, unknown ID or stale second target prevents the first writ
 	}
 }));
 
+test("a new OMP prompt after confirmation stops publication", () => project(async ({ sdk, call, jobs, read }) => {
+	sdk.answer = () => {
+		sdk.resolveApproval = () => ({ policy: "prompt", source: "restriction", reason: "Restricted folder" });
+		return result({ ...report, changes: [replace] });
+	};
+	await call(execute);
+	expect(JSON.parse(await jobs[0].run()).blocker).toContain("New approval required");
+	expect(read("a")).toBe("old\n");
+}));
+
+test("an external edit during the OMP write survives publication", () => project(async ({ sdk, call, jobs, path, read }) => {
+	sdk.answer = () => result({ ...report, changes: [replace] });
+	sdk.publish = (file, text) => { writeFileSync(path("a"), "other"); writeFileSync(file, text); };
+	await call(execute);
+	expect(JSON.parse(await jobs[0].run())).toMatchObject({ state: "blocked", changes: { applied: [], remaining: ["a"] } });
+	expect(read("a")).toBe("other");
+}));
+
 test("a race between writes reports the exact remainder without overwriting it", () => project(async ({ sdk, call, jobs, path, read }) => {
 	sdk.answer = () => result({ ...report, changes: [replace, create] });
 	sdk.publish = (file, text) => { writeFileSync(file, text); writeFileSync(path("b"), "other"); };
@@ -163,9 +184,13 @@ test("fixed to adaptive keeps original evidence, coordinator identity, both side
 		if (runs.length === 2) return result({ ...next, refs: [JSON.parse(request.assignment).evidence[0].id] });
 		return result(runs.length === 3 ? report : done);
 	};
-	ctx.sessionManager.getUsageStatistics = () => ({ input: 11, output: 2, cacheWrite: 1 });
+	const usage = { input: 11, output: 2, cacheWrite: 1 };
+	ctx.sessionManager.getBranch().push(
+		{ type: "message", message: { role: "assistant", provider: ctx.model.provider, model: ctx.model.id, usage } },
+		{ type: "model_usage", purpose: "task-label", model: "tiny", usage },
+	);
 	const first = JSON.parse(await jobs[0].run());
-	expect(first).toMatchObject({ id, state: "done", mode: "adaptive", metrics: { main: 14, astra: 48, team: 82 } });
+	expect(first).toMatchObject({ id, state: "done", mode: "adaptive", metrics: { main: 14, astra: 48, team: 96 } });
 	expect(runs[1]).toMatchObject({ perCallModel: "openai-codex/gpt-6.3-astra:low", keepAlive: true });
 	expect(runs[1].session.getSessionAgents()[1].tools).toEqual(["yield"]);
 	expect(JSON.parse(runs[2].assignment)).toMatchObject({ task: "Check proxy", evidence: [{ id: first.reports[0].id, data: report }] });
@@ -270,8 +295,29 @@ test("clarification versions remain addressable; corrupt and off-branch original
 	expect((await call({ view: "report", id: reports[1].id }, "source")).isError).toBe(true);
 });
 
+test("a blocked worker returns the queued clarification as undelivered", async () => {
+	const { mode, sdk, call, jobs, source } = setup();
+	await mode("on");
+	const { id } = data(await call(chain));
+	const reply = { action: "reply", id, message: "Also check headers" };
+	sdk.answer = async () => {
+		await call(reply);
+		return result({ ...report, blocker: "Missing evidence" });
+	};
+	expect(JSON.parse(await jobs[0].run())).toMatchObject({ state: "blocked", undelivered: reply });
+	expect(JSON.parse((await source("dialog", id)).text).at(-1).message).toEqual({ undelivered: reply });
+});
+
+test("a failed SDK call accounts for the settled child's reported usage", async () => {
+	const { mode, sdk, call, jobs } = setup();
+	await mode("on");
+	sdk.answer = () => { throw Object.assign(new Error("post-settle"), { result: result(report) }); };
+	await call(fixed);
+	expect(JSON.parse(await jobs[0].run())).toMatchObject({ state: "blocked", metrics: { main: 0, team: 17 } });
+});
+
 test("a late worker cannot save a report or start the next step after stop", async () => {
-	const { mode, sdk, call, jobs, runs, artifacts } = setup();
+	const { mode, sdk, call, jobs, runs, artifacts, source } = setup();
 	await mode("on");
 	const { id } = data(await call(chain));
 	sdk.answer = async request => {
@@ -282,6 +328,7 @@ test("a late worker cannot save a report or start the next step after stop", asy
 	expect(await jobs[0].run()).toBe("");
 	expect(runs).toHaveLength(1);
 	expect(artifacts.size).toBe(0);
+	expect(await source("status")).toMatchObject({ state: "stopped", metrics: { team: 17 } });
 });
 
 test("chat reads only literal conversation on this branch, without internal turns or thinking", async () => {

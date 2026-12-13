@@ -16,6 +16,7 @@ README модуля описывает:
 
 - `rqw-runtime-config` — общие настройки, автоподхват моделей и порог сжатия 400k. Тесты: `dev/tests/harness/rqw-runtime-config/`.
 - `rqw-system-core` — основа: системный промпт, правила общения, памятка внутри каждого сообщения владельца. Тест: `dev/tests/harness/rqw-system-core/`.
+- [`rqw-orch`](rqw-orch/README.md) — режим `/orch` для Astra: поручения, исходные отчёты и подтверждённые правки. Тест: `dev/tests/harness/rqw-orch/`.
 - `rqw-harness-interface` — пикер модели и усилия, статуслайн и полный ID сессии, лимиты, счётчик компакшенов, время хода, шаблон сводки и запись контекста после компакшена. Тест: `dev/tests/harness/rqw-harness-interface/`.
 - `rqw-reviewer` — приёмка: процедура `rqw-gate` с одним ревьюером по архиву и диффу (потолок `1 + 1` дельта) и вход `blindreview` (триггеры `blind review` и `high review`). Кода нет. Тест: `dev/tests/harness/rqw-reviewer/`.
 - `rqw-skills` — интервью по задаче `grill-me` и мета-скилл `rqw-skill-design` для создания, анализа, обновления и оптимизации скиллов из текущей сессии с дословными локальными гайдами `agentskills.io` и картой ленивой загрузки. Кода нет. Тест: `dev/tests/harness/rqw-skills/`.

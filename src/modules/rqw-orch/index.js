@@ -14,6 +14,7 @@ async function loadSdk() {
 		import("@oh-my-pi/pi-coding-agent/edit/magic-tools"),
 		import("@oh-my-pi/pi-coding-agent/edit/normalize"),
 		import("@oh-my-pi/pi-coding-agent/tools/approval"),
+		import("@oh-my-pi/pi-coding-agent/tools/auto-generated-guard"),
 		import("@oh-my-pi/pi-coding-agent/utils/atomic-file"),
 	]));
 }
@@ -24,16 +25,22 @@ const available = ctx => ctx.agent.kind === "main" && ctx.mode === "tui" && ctx.
 
 export default function orch(pi, load = loadSdk, clock = { now: Date.now, setTimeout, clearTimeout }) {
 	let active;
-	const selected = ctx => ctx.model?.provider === "openai-codex" && ctx.model.id === "gpt-6.3-astra" && pi.getThinkingLevel() === "xhigh";
+	const selected = ctx => {
+		// A slash command's ctx.model is a snapshot (extensions/runner.ts).
+		const model = ctx.models?.current();
+		return model?.provider === "openai-codex" && model.id === "gpt-6.3-astra" && pi.getThinkingLevel() === "xhigh";
+	};
 	const current = ctx => active && ctx.agent.kind === "main" && active.id === ctx.sessionManager.getSessionId();
 
 	async function close() {
 		if (!active) return;
 		const { session, enabled, mounted, engine } = active;
 		try { await engine.dispose(); }
-		finally { await session.setActiveToolPresentation(enabled, mounted); }
-		active = undefined;
-		pi.events.emit("rqw-orch:mode", null);
+		finally {
+			await session.setActiveToolPresentation(enabled, mounted);
+			active = undefined;
+			pi.events.emit("rqw-orch:mode", null);
+		}
 	}
 
 	const parameters = schemas(pi.zod);
@@ -48,6 +55,7 @@ export default function orch(pi, load = loadSdk, clock = { now: Date.now, setTim
 				const { engine } = active;
 				const result = name === "source" ? await engine.source(input)
 					: await engine.dispatch(input, validate(input, engine.order), signal);
+				requireThat(active?.engine === engine && current(ctx), "Orchestration ended.");
 				return { content: [{ type: "text", text: JSON.stringify(result) }] };
 			} catch (error) {
 				return { isError: true, content: [{ type: "text", text: error.message }] };

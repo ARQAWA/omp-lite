@@ -16,6 +16,8 @@
 
 **хуки:** `session_start`, `before_provider_request`, `tool_result`. Тулы: `grep`, `glob`, `read`.
 
+**оркестрация:** набор `orchestrator`, `source` с возможным `report_issue` не расходует первую проверку сторожа. После `/orch off` обычный запрос проверяется как прежде.
+
 **установка:** три файла в `~/.omp/agent/extensions/rqw-base-tools/`. `rqw-base-tools.yml` вливается в `config.yml`. записи в `install.manifest.json`.
 
 **настройки:** `rqw-base-tools.yml`, 19 значений. Восемь из них сверяет сторож. `read.defaultLimit: 3000`: родной `read` режет значение до `DEFAULT_MAX_LINES = 3000` (`tools/read.ts`, `tools/streaming-output.ts`), больше не действует. `tools.intentTracing: false`: поля `i` в вызовах тулов нет. `debug.enabled: false` и `eval.py: false`: отладчика и Python в `eval` нет. `grep.contextBefore/After: 3` действует только на родной маршрут; локальный `grep` по Cursor начинает с нуля. Четыре ключа выноса ответа в файл: `tools.artifactHeadBytes`, `tools.artifactTailBytes`, `tools.artifactTailLines`, `tools.artifactMaxBytes`. `find.enabled: "off"`, `astGrep.enabled: false`, `astEdit.enabled: false` (правка одна: `edit`) и `disassembler.backend: none`.
