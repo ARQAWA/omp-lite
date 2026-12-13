@@ -1,0 +1,101 @@
+import { requireThat, worker } from "./protocol.js";
+
+const lifetime = 15 * 60 * 1000;
+
+export function runtime(ctx, sdk, current, clock) {
+	let order, preparing = false, disposed = false;
+
+	async function stop(target) {
+		if (!target || target.closed) return;
+		target.closed = true;
+		clock.clearTimeout(target.timer);
+		target.controller.abort();
+		if (target.running && target.job) ctx.cancelAsyncJob(target.job);
+		target.running = false;
+		if (target.coordinatorId) await sdk.release(target.coordinatorId);
+	}
+	function create(input, options) {
+		const started = clock.now(), controller = new AbortController();
+		const item = {
+			id: crypto.randomUUID(), input, mode: input.mode, ...options, started, controller,
+			position: 0, reports: [], usage: [], messages: [], state: "starting",
+			remaining() {
+				const left = started + lifetime - clock.now();
+				requireThat(left > 0, "Order deadline reached.");
+				return left;
+			},
+			check() {
+				requireThat(!disposed && !item.closed && order === item && current(), "Order is no longer active.");
+				item.signal?.throwIfAborted();
+				item.remaining();
+			},
+		};
+		item.timer = clock.setTimeout(() => {
+			if (!item.closed && item.running) ctx.ui.notify(`Order ${item.id}: deadline reached.`, "warning");
+			void stop(item);
+		}, lifetime);
+		return item;
+	}
+	function schedule(item) {
+		item.running = true;
+		item.state = "running";
+		const runId = crypto.randomUUID();
+		item.runId = runId;
+		item.job = ctx.startAsyncJob(`orch ${item.id}`, async ({ signal }) => {
+			if (item.closed || item.runId !== runId) return "";
+			item.signal = AbortSignal.any([signal, item.controller.signal]);
+			const cancel = () => { void stop(item); };
+			signal.addEventListener("abort", cancel, { once: true });
+			try {
+				item.check();
+				await work(item, sdk);
+				item.check();
+				item.state = item.blocker ? "blocked" : "done";
+			} catch (error) {
+				item.state = "blocked";
+				item.blocker = error.message;
+			} finally {
+				signal.removeEventListener("abort", cancel);
+				item.running = false;
+			}
+			if (item.closed || order !== item || item.runId !== runId || signal.aborted || !current()) return "";
+			return JSON.stringify({ id: item.id, state: item.state, blocker: item.blocker, reports: item.reports });
+		});
+		return { id: item.id, state: item.state };
+	}
+	async function dispatch(input, options, signal) {
+		if (input.action === "stop") {
+			await stop(order);
+			return { id: input.id, state: "stopped" };
+		}
+		requireThat(!preparing, "A request is already being prepared.");
+		preparing = true;
+		const previous = order;
+		try {
+			const start = input.action === "start";
+			if (!start) order.check();
+			if (options?.coordinator) await sdk.preflight(options.coordinator, "coordinator");
+			else for (const step of (input.steps ?? order.input.steps ?? [])) {
+				await sdk.preflight(worker(step, options?.execute), options?.execute ? "execute" : "worker");
+			}
+			signal?.throwIfAborted();
+			requireThat(!disposed && current(), "Orchestration ended.");
+			if (start) {
+				await stop(previous);
+				signal?.throwIfAborted();
+				requireThat(!disposed && current(), "Orchestration ended.");
+				order = create(input, options);
+			} else {
+				order.check();
+				order.pending = { input, options };
+				if (order.running) return { id: order.id, state: "queued" };
+			}
+			try { return schedule(order); }
+			catch (error) { await stop(order); throw error; }
+		} finally { preparing = false; }
+	}
+	return {
+		get order() { return order; }, dispatch,
+		async dispose() { disposed = true; await stop(order); },
+	};
+}

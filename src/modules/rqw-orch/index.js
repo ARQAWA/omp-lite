@@ -1,19 +1,34 @@
 import prompts from "./prompts.json";
 import { requireThat, schemas, validate } from "./protocol.js";
+import { connect } from "./sdk.js";
+import { runtime } from "./runtime.js";
+
+// Literal specifiers let OMP resolve its own bundled modules in extensions.
+async function loadSdk() {
+	return Object.assign({}, ...await Promise.all([
+		import("@oh-my-pi/pi-coding-agent/task/structured-subagent"),
+		import("@oh-my-pi/pi-coding-agent/task/executor"),
+		import("@oh-my-pi/pi-coding-agent/task/settings"),
+		import("@oh-my-pi/pi-coding-agent/registry/agent-lifecycle"),
+		import("@oh-my-pi/pi-coding-agent/edit/magic-tools"),
+		import("@oh-my-pi/pi-coding-agent/utils/atomic-file"),
+	]));
+}
 
 const channels = ["orchestrator", "source"];
 const available = ctx => ctx.agent.kind === "main" && ctx.mode === "tui" && ctx.hasUI && ctx.sessionModes &&
 	Object.values(ctx.sessionModes.getState()).every(mode => mode.status === "inactive");
 
-export default function orch(pi) {
+export default function orch(pi, load = loadSdk, clock = { now: Date.now, setTimeout, clearTimeout }) {
 	let active;
 	const selected = ctx => ctx.model?.provider === "openai-codex" && ctx.model.id === "gpt-6.3-astra" && pi.getThinkingLevel() === "xhigh";
 	const current = ctx => active && ctx.agent.kind === "main" && active.id === ctx.sessionManager.getSessionId();
 
 	async function close() {
 		if (!active) return;
-		const { session, enabled, mounted } = active;
-		await session.setActiveToolPresentation(enabled, mounted);
+		const { session, enabled, mounted, engine } = active;
+		try { await engine.dispose(); }
+		finally { await session.setActiveToolPresentation(enabled, mounted); }
 		active = undefined;
 		pi.events.emit("rqw-orch:mode", null);
 	}
@@ -27,8 +42,9 @@ export default function orch(pi) {
 			try {
 				requireThat(current(ctx) && available(ctx) && selected(ctx), "Orchestration is not active on Astra 6.3 xhigh.");
 				signal?.throwIfAborted();
-				const result = name === "source" ? await active.source(input)
-					: await active.dispatch(input, validate(input, active.order), signal);
+				const { engine } = active;
+				const result = name === "source" ? await engine.source(input)
+					: await engine.dispatch(input, validate(input, engine.order), signal);
 				return { content: [{ type: "text", text: JSON.stringify(result) }] };
 			} catch (error) {
 				return { isError: true, content: [{ type: "text", text: error.message }] };
@@ -49,14 +65,17 @@ export default function orch(pi) {
 					return ctx.ui.notify("Orchestration requires a saved OMP session with jobs and tool controls.", "error");
 				}
 				const enabled = pi.getActiveTools(), mounted = session.getMountedToolCommandNames();
+				let sdk;
 				try {
+					sdk = connect(pi, ctx, session, await load());
 					await pi.setActiveTools(channels);
 					if (!channels.every(name => pi.getActiveTools().includes(name))) throw new Error("Orchestration tools unavailable.");
 				} catch (error) {
 					await session.setActiveToolPresentation(enabled, mounted);
 					return ctx.ui.notify(error.message, "error");
 				}
-				active = { id: ctx.sessionManager.getSessionId(), session, enabled, mounted };
+				const engine = runtime(ctx, sdk, () => current(ctx) && selected(ctx) && available(ctx), clock);
+				active = { id: ctx.sessionManager.getSessionId(), session, enabled, mounted, engine };
 				pi.events.emit("rqw-orch:mode", { id: active.id, role: prompts.main });
 			}
 			ctx.ui.notify(`Orchestration: ${command}`, "info");

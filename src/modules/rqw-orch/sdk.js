@@ -1,0 +1,83 @@
+import prompts from "./prompts.json";
+import { outputs, requireThat } from "./protocol.js";
+
+const definition = (role, tools) => ({
+	name: `rqw-orch-${role}`, description: role, source: "user", systemPrompt: prompts[role],
+	tools, memory: false, readSummarize: false, structured: true,
+});
+const agents = [definition("worker", ["read", "grep", "glob", "yield"]), definition("coordinator", ["yield"])];
+
+// OMP 19.5.1 workaround: the extension API does not expose the structured task runner.
+export function connect(pi, ctx, live, sdk) {
+	const { settings, sessionManager: manager, costGate } = live;
+	const methods = [sdk.runStructuredSubagent, sdk.resolveEffectiveSubagentPolicy, sdk.reserveStructuredSubagentId,
+		sdk.runSubagentFollowUpTurn, sdk.softRequestBudgetFor, sdk.cfgTaskMaxRuntimeMs?.get, sdk.taskEffortCeiling,
+		sdk.AgentLifecycleManager?.global, sdk.applyReplace, sdk.writeFileAtomically, manager.saveArtifact, manager.getArtifactPath,
+		manager.getBranch, manager.getUsageStatistics, ctx.models?.list, pi.appendEntry, ctx.ui.confirm];
+	requireThat(settings && costGate && ctx.modelRegistry && methods.every(method => typeof method === "function"), "Required OMP 19.5.1 capabilities missing.");
+	const session = {
+		cwd: ctx.cwd, settings, costGate, sessionManager: manager, modelRegistry: ctx.modelRegistry, authStorage: ctx.modelRegistry.authStorage,
+		getSessionId: () => manager.getSessionId(), getSessionFile: () => manager.getSessionFile(),
+		getArtifactsDir: () => manager.getArtifactsDir(), getArtifactManager: () => manager.getArtifactManager(),
+		getAgentId: () => ctx.agent.id, getAgentSession: () => live, getActiveModel: () => live.model,
+		getPlanModeState: () => live.getPlanModeState(), agentOutputManager: live.agentOutputManager,
+		getSessionAgents: () => agents, getSessionSpawns: () => agents.map(agent => agent.name).join(","),
+		preparedExtensions: live.preparedExtensions, hasUI: false, taskDepth: 0, restrictToolNames: true,
+		enableMCP: false, enableIrc: false, enableLsp: false,
+		async emitBeforeSubagentSpawn(event, signal) {
+			const result = await live.extensionRunner?.emitBeforeSubagentSpawn(event, signal);
+			if (result?.model !== undefined) return { block: true, reason: "Cannot replace an explicit orchestration profile." };
+			return result;
+		},
+	};
+	async function preflight(selector, role) {
+		const coordinating = role === "coordinator", agent = agents[Number(coordinating)];
+		const request = {
+			session, invocationKind: "task", agent: agent.name, perCallModel: selector, assignment: role,
+			outputSchema: outputs[role], schemaMode: "strict", keepAlive: coordinating, enableIrc: false, enableLsp: false,
+		};
+		const policy = await sdk.resolveEffectiveSubagentPolicy(request);
+		requireThat(policy.effectiveAgent === agent && policy.structured && policy.modelOverride?.[0] === selector, "Conflicting OMP agent or policy.");
+		const [id, level] = selector.split(":"), model = ctx.models.list().find(m => `${m.provider}/${m.id}` === id);
+		requireThat(model, `Unavailable profile: ${selector}`);
+		const ceiling = sdk.taskEffortCeiling(settings), max = typeof ceiling === "function" ? ceiling(model) : ceiling;
+		const levels = ["minimal", "low", "medium", "high", "xhigh", "max"];
+		requireThat(!max || levels.indexOf(level) <= levels.indexOf(max), `Effort exceeds OMP limit: ${selector}`);
+		return request;
+	}
+	async function release(id) {
+		const ref = pi.pi.AgentRegistry.global().get(id);
+		if (ref) await sdk.AgentLifecycleManager.global().release(id, ref, { tombstone: true });
+	}
+	async function run(order, selector, role, payload) {
+		order.check();
+		const request = await preflight(selector, role), assignment = JSON.stringify(payload);
+		order.check();
+		const follow = role === "coordinator" && order.coordinatorId;
+		const id = follow || await sdk.reserveStructuredSubagentId(session, { label: role });
+		order.check();
+		const cap = sdk.cfgTaskMaxRuntimeMs.get(settings);
+		const maxRuntimeMs = Math.min(order.remaining(), cap > 0 ? cap : Infinity);
+		const common = { signal: order.signal, maxRuntimeMs, outputSchema: request.outputSchema };
+		if (role === "coordinator") order.coordinatorId = id;
+		let result;
+		try {
+			if (follow) {
+				result = await sdk.runSubagentFollowUpTurn({ ...common, id, agent: agents[1], message: assignment,
+					outputSchemaMode: "strict", outputSchemaSource: "caller", ...sdk.softRequestBudgetFor(request.agent, settings) });
+			} else {
+				const response = await sdk.runStructuredSubagent({ ...request, ...common, assignment, identity: { id } });
+				result = response.result;
+			}
+		} finally {
+			if (order.closed) await release(id);
+		}
+		order.check();
+		order.usage.push({ selector, tokens: result.tokens, requests: result.requests, ms: result.durationMs });
+		requireThat(result.exitCode === 0 && !result.error && !result.aborted, result.error || result.abortReason || "Subagent failed.");
+		requireThat(!result.resolvedModelIsFallback && (!result.resolvedModelIdentity || result.resolvedModelIdentity === selector.split(":")[0]), "Unexpected model.");
+		requireThat(result.structuredOutput?.status === "valid" && result.structuredOutput.data, "Invalid structured report.");
+		return result.structuredOutput.data;
+	}
+	return { run, preflight, release, applyReplace: sdk.applyReplace, writeFileAtomically: sdk.writeFileAtomically };
+}
