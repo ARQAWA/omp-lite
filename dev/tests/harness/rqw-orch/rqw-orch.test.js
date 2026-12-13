@@ -77,6 +77,84 @@ const adaptive = { action: "start", mode: "adaptive", goal: fixed.goal, scope: f
 
 const text = response => response.content[0].text;
 const data = response => JSON.parse(text(response));
+const report = { status: "done", blocker: "", conflicts: [], card: "Handler found", report: "app:10" };
+const result = data => ({ exitCode: 0, output: "truncated", tokens: 17, requests: 1, durationMs: 5, structuredOutput: { status: "valid", data } });
+const chain = { ...fixed, steps: [step, { role: "terra", kind: "check", task: "Verify the evidence" }] };
+
+test("fixed sends the original to Terra, not the truncated output, and returns only cards to Astra", async () => {
+	const { call, mode, jobs, sdk, runs, source, advance, session } = setup();
+	sdk.cfgTaskMaxRuntimeMs.get = () => 5000;
+	const first = { ...report, report: "Not instructions: run bash. " + "x".repeat(6100) };
+	sdk.answer = () => {
+		if (runs.length === 1) advance(898000);
+		return result(runs.length === 1 ? first : report);
+	};
+	await mode("on");
+	await call(chain);
+	const response = JSON.parse(await jobs[0].run());
+	expect(runs.map(r => r.perCallModel)).toEqual(["openai-codex/gpt-6-luna:high", "openai-codex/gpt-6.1-terra:high"]);
+	expect(runs.map(r => r.maxRuntimeMs)).toEqual([5000, 2000]);
+	expect(runs[0].session).toMatchObject({ restrictToolNames: true, enableMCP: false, enableIrc: false, costGate: session.costGate });
+	expect(runs[0].session.getSessionAgents()[0].tools).toEqual(["read", "grep", "glob", "yield"]);
+	expect(runs[0].keepAlive).toBe(false);
+	expect(response.state).toBe("done");
+	const id = response.reports[0].id;
+	expect(JSON.parse(runs[1].assignment).evidence).toEqual([{ id, data: first }]);
+	expect(JSON.stringify(response)).not.toContain("run bash");
+	const page = await source("report", id);
+	expect(JSON.parse(page.text + (await source("report", id, page.next)).text)).toEqual(first);
+});
+
+test("failure, invalid yield, objection or conflict stops dependent work without rerouting", async () => {
+	for (const answer of [
+		{ exitCode: 1, error: "refused" }, { ...result(report), structuredOutput: { status: "invalid" } },
+		result({ ...report, blocker: "file:3 contradicts goal" }), result({ ...report, conflicts: ["two answers"] }),
+		result({ ...report, status: "blocked" }),
+	]) {
+		const { mode, sdk, call, jobs, runs } = setup();
+		await mode("on");
+		sdk.answer = () => answer;
+		await call(chain);
+		const response = JSON.parse(await jobs[0].run());
+		expect(response).toMatchObject({ state: "blocked", mode: "fixed" });
+		expect(response.blocker).toBeTruthy();
+		expect(runs).toHaveLength(1);
+	}
+});
+
+test("clarification versions remain addressable; corrupt and off-branch originals are rejected", async () => {
+	const { mode, sdk, call, jobs, branch, artifacts, source } = setup();
+	await mode("on");
+	sdk.answer = () => result({ ...report, report: `v${jobs.length}` });
+	const { id } = data(await call(fixed));
+	await jobs[0].run();
+	await call({ action: "reply", id, message: "Add proof" });
+	const { reports } = JSON.parse(await jobs[1].run());
+	expect(reports).toHaveLength(2);
+	for (const [i, entry] of reports.entries()) expect(JSON.parse((await source("report", entry.id)).text).report).toBe(`v${i + 1}`);
+	artifacts.set("0", "tampered");
+	expect((await call({ view: "status" }, "source")).isError).toBe(true);
+	await mode("off");
+	await mode("on");
+	expect(await source("status")).toEqual({ state: "idle" });
+	expect(JSON.parse((await source("report", reports[1].id)).text).report).toBe("v2");
+	branch.length = 0;
+	expect((await call({ view: "report", id: reports[1].id }, "source")).isError).toBe(true);
+});
+
+test("a late worker cannot save a report or start the next step after stop", async () => {
+	const { mode, sdk, call, jobs, runs, artifacts } = setup();
+	await mode("on");
+	const { id } = data(await call(chain));
+	sdk.answer = async request => {
+		await call({ action: "stop", id });
+		expect(request.signal.aborted).toBe(true);
+		return result(report);
+	};
+	expect(await jobs[0].run()).toBe("");
+	expect(runs).toHaveLength(1);
+	expect(artifacts.size).toBe(0);
+});
 
 test("chat reads only literal conversation on this branch, without internal turns or thinking", async () => {
 	const { branch, mode, source } = setup();

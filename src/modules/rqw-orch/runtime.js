@@ -1,4 +1,5 @@
 import { requireThat, worker } from "./protocol.js";
+import { work } from "./route.js";
 
 const lifetime = 15 * 60 * 1000;
 
@@ -78,6 +79,7 @@ export function runtime(ctx, sdk, journal, current, clock) {
 				signal.removeEventListener("abort", cancel);
 				item.running = false;
 				item.finished = clock.now();
+				item.pending = undefined;
 			}
 			if (item.closed || order !== item || item.runId !== runId || signal.aborted || !current()) return "";
 			return JSON.stringify(item.summary());
