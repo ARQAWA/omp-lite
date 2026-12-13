@@ -12,6 +12,8 @@ async function loadSdk() {
 		import("@oh-my-pi/pi-coding-agent/task/settings"),
 		import("@oh-my-pi/pi-coding-agent/registry/agent-lifecycle"),
 		import("@oh-my-pi/pi-coding-agent/edit/magic-tools"),
+		import("@oh-my-pi/pi-coding-agent/edit/normalize"),
+		import("@oh-my-pi/pi-coding-agent/tools/approval"),
 		import("@oh-my-pi/pi-coding-agent/utils/atomic-file"),
 	]));
 }

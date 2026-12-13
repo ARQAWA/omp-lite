@@ -1,4 +1,5 @@
 import { filled, requireThat, worker } from "./protocol.js";
+import { apply } from "./execute.js";
 
 function brief(order) {
 	const { goal, scope, acceptance } = order.input;
@@ -8,8 +9,14 @@ function brief(order) {
 async function assign(order, sdk, step, refs) {
 	const selector = worker(step, order.execute);
 	const evidence = await order.journal.evidence(order, refs);
-	const data = await sdk.run(order, selector, "worker", { ...brief(order), ...step, evidence });
+	const payload = { ...brief(order), ...step, evidence };
+	if (order.execute) {
+		payload.decision = order.input.decision;
+		payload.files = order.files.targets.map(({ id, path, hash }) => ({ id, path, hash }));
+	}
+	const data = await sdk.run(order, selector, order.execute ? "execute" : "worker", payload);
 	await order.journal.save(order, step, data);
+	if (order.execute && !order.blocker) apply(order, sdk, data.changes);
 }
 
 function consume(order) {

@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import orch from "../../../../src/modules/rqw-orch/index.js";
 import core from "../../../../src/modules/rqw-system-core/index.js";
 
@@ -28,7 +31,12 @@ function setup() {
 			return { result: await sdk.answer(request) };
 		},
 		async runSubagentFollowUpTurn(request) { runs.push(request); return sdk.answer(request); },
-		applyReplace() {}, writeFileAtomically() {},
+		applyReplace(text, { old_string, new_string }) {
+			return text.split(old_string).length !== 2 ? { error: "Not unique" } : { content: text.replace(old_string, new_string) };
+		},
+		writeFileAtomicallySync: (path, text) => sdk.publish(path, text), publish: writeFileSync,
+		normalizeToLF: text => text.replaceAll("\r\n", "\n"), detectLineEnding: () => "\n", restoreLineEndings: text => text,
+		resolveApproval: () => ({ policy: "allow" }), approvalRestrictions() {}, resolveApprovalFromContext: () => ({}),
 	};
 	const ctx = {
 		agent: { kind: "main", id: "Main" }, mode: "tui", hasUI: true, isIdle: () => true, sessionManager,
@@ -41,9 +49,9 @@ function setup() {
 		},
 		cancelAsyncJob(id) { jobs[Number(id) - 1].controller.abort(); },
 	};
-	let enabled = ["bash", "task", "grep"], mounted = ["grep"];
+	let enabled = ["bash", "task", "grep", "edit", "write"], mounted = ["grep"];
 	const session = {
-		sessionManager, settings: {}, costGate: {}, getMountedToolCommandNames: () => mounted,
+		sessionManager, settings: {}, costGate: {}, getMountedToolCommandNames: () => mounted, getToolByName: name => ({ name }),
 		setActiveToolPresentation(names, mounts) { enabled = names; mounted = mounts; },
 	};
 	const pi = {
@@ -80,6 +88,63 @@ const data = response => JSON.parse(text(response));
 const report = { status: "done", blocker: "", conflicts: [], card: "Handler found", report: "app:10" };
 const result = data => ({ exitCode: 0, output: "truncated", tokens: 17, requests: 1, durationMs: 5, structuredOutput: { status: "valid", data } });
 const chain = { ...fixed, steps: [step, { role: "terra", kind: "check", task: "Verify the evidence" }] };
+
+const execute = { ...fixed, steps: [{ ...step, kind: "execute", task: "Rename" }], decision: "Rename old to new", files: ["a", "b"] };
+const replace = { id: "1", old_string: "old", new_string: "new" };
+const create = { id: "2", old_string: "", new_string: "full text" };
+async function project(run) {
+	const env = setup(), root = realpathSync(mkdtempSync(join(tmpdir(), "rqw-orch-")));
+	try {
+		env.ctx.cwd = root;
+		writeFileSync(join(root, "a"), "old\n");
+		await env.mode("on");
+		await run({ ...env, path: name => join(root, name), read: name => readFileSync(join(root, name), "utf8") });
+	} finally { rmSync(root, { recursive: true }); }
+}
+
+test("execute binds the approved files to IDs, applies and reads back edits and creations", () => project(async ({ ctx, sdk, call, jobs, read }) => {
+	let prompt;
+	ctx.ui.confirm = async (_, question) => { prompt = question; return true; };
+	sdk.answer = () => result({ ...report, changes: [replace, create] });
+	await call(execute);
+	expect(prompt).toContain('edit "a"\ncreate "b"');
+	const response = JSON.parse(await jobs[0].run());
+	expect(response.changes).toEqual({ applied: ["a", "b"], remaining: [] });
+	expect([read("a"), read("b")]).toEqual(["new\n", "full text"]);
+}));
+
+test("unsafe targets, denied permission and owner refusal never reach a model", () => project(async ({ ctx, sdk, call, jobs, path }) => {
+	symlinkSync(path("a"), path("link"));
+	symlinkSync(ctx.cwd, path("dir"));
+	for (const file of ["../escape", "link", "dir/out", path("a"), "local://x", "a"]) {
+		expect((await call({ ...execute, files: ["a", file] })).isError).toBe(true);
+	}
+	ctx.ui.confirm = async () => false;
+	expect(text(await call(execute))).toContain("not approved");
+	ctx.ui.confirm = async () => true;
+	sdk.resolveApproval = () => ({ policy: "deny" });
+	expect(text(await call(execute))).toContain("denied");
+	expect(jobs).toHaveLength(0);
+}));
+
+test("bad replacement, unknown ID or stale second target prevents the first write", () => project(async ({ sdk, call, jobs, read, path }) => {
+	writeFileSync(path("b"), "old");
+	for (const change of [{ ...replace, id: "2", old_string: "missing" }, { ...replace, id: "3" }, { ...replace, id: "2" }]) {
+		sdk.answer = () => result({ ...report, changes: [replace, change] });
+		await call(execute);
+		if (jobs.length === 3) writeFileSync(path("b"), "external");
+		expect(JSON.parse(await jobs.at(-1).run()).state).toBe("blocked");
+		expect(read("a")).toBe("old\n");
+	}
+}));
+
+test("a race between writes reports the exact remainder without overwriting it", () => project(async ({ sdk, call, jobs, path, read }) => {
+	sdk.answer = () => result({ ...report, changes: [replace, create] });
+	sdk.publish = (file, text) => { writeFileSync(file, text); writeFileSync(path("b"), "other"); };
+	await call(execute);
+	expect(JSON.parse(await jobs[0].run())).toMatchObject({ state: "blocked", changes: { applied: ["a"], remaining: ["b"] } });
+	expect([read("a"), read("b")]).toEqual(["new\n", "other"]);
+}));
 
 const next = { action: "next", role: "terra", kind: "check", task: "Check proxy", message: "Proxy?", refs: [] };
 const done = { action: "done", role: "", kind: "", task: "", message: "Complete", refs: [] };
@@ -285,7 +350,7 @@ test("only the two channels reach Codex; tool calls are gated separately and off
 	ctx.model.id = "gpt-6-luna";
 	expect(await emit("tool_call", { toolName: "orchestrator" })).toMatchObject({ block: true });
 	await mode("off");
-	expect(pi.getActiveTools()).toEqual(["bash", "task", "grep"]);
+	expect(pi.getActiveTools()).toEqual(["bash", "task", "grep", "edit", "write"]);
 	expect(session.getMountedToolCommandNames()).toEqual(["grep"]);
 	expect(await emit("before_agent_start", { systemPrompt })).toBeUndefined();
 	expect(await emit("tool_call", { toolName: "read" })).toBeUndefined();

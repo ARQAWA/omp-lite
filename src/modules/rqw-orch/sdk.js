@@ -12,7 +12,9 @@ export function connect(pi, ctx, live, sdk) {
 	const { settings, sessionManager: manager, costGate } = live;
 	const methods = [sdk.runStructuredSubagent, sdk.resolveEffectiveSubagentPolicy, sdk.reserveStructuredSubagentId,
 		sdk.runSubagentFollowUpTurn, sdk.softRequestBudgetFor, sdk.cfgTaskMaxRuntimeMs?.get, sdk.taskEffortCeiling,
-		sdk.AgentLifecycleManager?.global, sdk.applyReplace, sdk.writeFileAtomically, manager.saveArtifact, manager.getArtifactPath,
+		sdk.AgentLifecycleManager?.global, sdk.applyReplace, sdk.writeFileAtomicallySync, manager.saveArtifact, manager.getArtifactPath,
+		sdk.detectLineEnding, sdk.normalizeToLF, sdk.restoreLineEndings, sdk.resolveApproval, sdk.resolveApprovalFromContext,
+		sdk.approvalRestrictions, live.getToolByName,
 		manager.getBranch, manager.getStorage?.().readText, manager.getUsageStatistics, ctx.models?.list, pi.appendEntry, ctx.ui.confirm];
 	requireThat(settings && costGate && ctx.modelRegistry && methods.every(method => typeof method === "function"), "Required OMP 19.5.1 capabilities missing.");
 	const session = {
@@ -79,5 +81,15 @@ export function connect(pi, ctx, live, sdk) {
 		requireThat(result.structuredOutput?.status === "valid" && result.structuredOutput.data, "Invalid structured report.");
 		return result.structuredOutput.data;
 	}
-	return { run, preflight, release, applyReplace: sdk.applyReplace, writeFileAtomically: sdk.writeFileAtomically };
+	const enabled = pi.getActiveTools();
+	function permission(file) {
+		const { approvalMode, userPolicies } = sdk.resolveApprovalFromContext({ settings });
+		for (const name of file.hash === null ? ["write"] : ["edit", "write"]) {
+			const tool = live.getToolByName(name);
+			requireThat(tool && enabled.includes(name), `${name} unavailable.`);
+			const policy = sdk.resolveApproval(tool, { path: file.full }, approvalMode, userPolicies, undefined, sdk.approvalRestrictions(settings, ctx.cwd));
+			requireThat(policy.policy !== "deny", `OMP denied ${name}: ${file.path}`);
+		}
+	}
+	return { ...sdk, run, preflight, release, permission };
 }

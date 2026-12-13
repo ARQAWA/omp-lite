@@ -1,5 +1,6 @@
 import { requireThat, worker } from "./protocol.js";
 import { work } from "./route.js";
+import { authorize } from "./execute.js";
 
 const lifetime = 15 * 60 * 1000;
 
@@ -104,6 +105,7 @@ export function runtime(ctx, sdk, journal, current, clock) {
 			}
 			signal?.throwIfAborted();
 			requireThat(!disposed && current(), "Orchestration ended.");
+			if (options?.execute) options.files = await authorize(ctx, input, sdk, signal);
 			if (start) {
 				await stop(previous);
 				signal?.throwIfAborted();
