@@ -1,4 +1,5 @@
 import prompts from "./prompts.json";
+import { requireThat, schemas, validate } from "./protocol.js";
 
 const channels = ["orchestrator", "source"];
 const available = ctx => ctx.agent.kind === "main" && ctx.mode === "tui" && ctx.hasUI && ctx.sessionModes &&
@@ -17,6 +18,23 @@ export default function orch(pi) {
 		pi.events.emit("rqw-orch:mode", null);
 	}
 
+	const parameters = schemas(pi.zod);
+	for (const name of channels) pi.registerTool({
+		name, label: name, description: prompts[name], parameters: parameters[name],
+		strict: false, loadMode: "essential", defaultInactive: true,
+		approval: input => input.steps?.some(step => step.kind === "execute") ? "write" : "read",
+		async execute(_id, input, signal, _update, ctx) {
+			try {
+				requireThat(current(ctx) && available(ctx) && selected(ctx), "Orchestration is not active on Astra 6.3 xhigh.");
+				signal?.throwIfAborted();
+				const result = name === "source" ? await active.source(input)
+					: await active.dispatch(input, validate(input, active.order), signal);
+				return { content: [{ type: "text", text: JSON.stringify(result) }] };
+			} catch (error) {
+				return { isError: true, content: [{ type: "text", text: error.message }] };
+			}
+		},
+	});
 	pi.registerCommand("orch", {
 		description: "/orch on | off",
 		async handler(args, ctx) {
