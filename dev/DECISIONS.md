@@ -4211,3 +4211,11 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Опоры OMP 19.5.1:** `packages/coding-agent/src/{extensibility/extensions/types.ts,session/session-tools.ts,cleanse/agent.ts,task/structured-subagent.ts,task/executor.ts,session/session-manager.ts,edit/magic-tools.ts,utils/atomic-file.ts}`. Костыль: доступ к внутренним модулям SDK из расширения. Ядро и каталог моделей не изменены.
 
 **Носители:** `src/modules/{rqw-orch,rqw-system-core,rqw-base-tools}`, `dev/tests/harness/{rqw-orch,rqw-base-tools}`, `install.manifest.json`. Карта критериев и границы измерений: [README](../src/modules/rqw-orch/README.md).
+
+## D-255 — независимое согласование правок промптов
+
+**Основание:** владелец, сессия `01a26c1f-dadf-76ca-b489-d5c0ceb09170`: получать разные мнения в рамках единого замысла OMP, не отвлекая владельца на согласование текстов.
+
+**Решение:** [PROCESS.md, пункт 2](PROCESS.md) передаёт согласование промптов Neon medium и Fable medium. Обе модели независимо одобрили изменение с одинаковым контекстом и принципами разработки.
+
+**Уточняет D-003:** исключение по выбору моделей и обязательному участию проверяющих касается только этой процедуры. Манифест остаётся ориентиром. Права на запись в продукте не меняются.
