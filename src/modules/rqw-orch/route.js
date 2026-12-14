@@ -1,73 +1,75 @@
-import { filled, requireThat, worker } from "./protocol.js";
+import { requireThat, validateBatch } from "./protocol.js";
 import { apply } from "./execute.js";
 
-function brief(order) {
-	const { goal, scope, acceptance } = order.input;
-	return { goal, scope, acceptance, clarifications: order.messages };
-}
-
-async function assign(order, sdk, step, refs) {
-	const selector = worker(step, order.execute);
-	const evidence = await order.journal.evidence(order, refs);
-	const payload = { ...brief(order), ...step, evidence };
-	if (order.execute) {
-		payload.decision = order.input.decision;
-		payload.files = order.files.targets.map(({ id, path, hash }) => ({ id, path, hash }));
-	}
-	const data = await sdk.run(order, selector, order.execute ? "execute" : "worker", payload);
-	await order.journal.save(order, step, data);
-	if (order.execute && !order.blocker) apply(order, sdk, data.changes);
-}
-
-function consume(order) {
-	const { input, options } = order.pending;
-	order.pending = undefined;
-	if (input.message) order.messages.push(input.message);
-	if (options?.coordinator) Object.assign(order, options, { mode: "adaptive" });
-	else if (order.mode === "fixed" && order.position === order.input.steps.length) order.position--;
-}
-
-async function adaptive(order, sdk) {
-	let remaining = order.limit;
-	for (let turn = 0; turn <= order.limit; turn++) {
+export async function work(order, sdk, previousFailure) {
+	const { profiles, files, journal } = order;
+	const ownerApprovedFiles = files?.targets.map(({ id, path, hash }) => ({ id, path, operation: hash === null ? "create" : "edit" }));
+	const kind = files ? "execute" : "worker";
+	let evidence;
+	while (true) {
 		order.check();
-		if (order.pending) consume(order);
-		const ids = order.reports.slice(order.delivered ?? 0).map(report => report.id);
-		const evidence = await order.journal.evidence(order, ids);
-		const payload = { ...brief(order), remaining, evidence };
-		const answer = await sdk.run(order, order.coordinator, "coordinator", payload);
-		order.delivered = order.reports.length;
-		order.journal.log(order, "coordinator", answer);
-		const { action, message, role, kind, task, refs } = answer;
-		if (action === "blocked") {
-			order.blocker = message || "Coordinator blocked.";
+		const pending = order.pending;
+		const currentMessage = pending?.message ?? order.messages.at(-1);
+		const previousMessages = pending ? [...order.messages] : order.messages.slice(0, -1);
+		const fresh = !order.coordinatorId;
+		let decision;
+		try {
+			decision = await sdk.run(order, order.coordinator, {
+				delegate: fresh || pending || !evidence ? { currentMessage, previousMessages: fresh ? previousMessages : undefined, kind, ownerApprovedFiles } : undefined,
+				workerProfiles: fresh ? profiles.workers : undefined, progressAtReply: order.progressAtReply,
+				reportIds: evidence ? undefined : order.reports.map(r => r.id), evidence, previousFailure,
+			});
+		} catch (error) {
+			order.error = `Dispatcher failed before assigning any worker in this step: ${error.message}`;
 			return;
 		}
-		if (action === "done" && !order.pending) {
-			requireThat(filled(message), "Missing coordinator conclusion.");
-			order.conclusion = message;
+		validateBatch(decision, order);
+		const originals = await journal.evidence(order, decision.refs, evidence);
+		previousFailure = undefined;
+		evidence = undefined;
+		if (pending) {
+			order.messages.push(pending.message);
+			order.pending = order.progressAtReply = undefined;
+		}
+		const { to, tasks, message } = decision;
+		const requests = new Map();
+		for (const { role } of tasks) {
+			if (!requests.has(role)) requests.set(role, sdk.preflight(profiles.workers[role], kind));
+		}
+		await Promise.all(requests.values());
+		order.check();
+		if (order.pending) {
+			requireThat(!files, "Clarification invalidated approval.");
+			continue;
+		}
+		if (to === "blocked") { order.blocker = message; return; }
+		if (to === "ask") { order.question = message; return; }
+		const errors = [];
+		let completed = originals;
+		if (tasks.length) {
+			const { results } = await sdk.parallel(tasks, async step => {
+				const request = await requests.get(step.role);
+				const data = await sdk.run(order, request, {
+					previousMessages, currentMessage, kind, ownerApprovedFiles, ...step, assignedProfile: request.perCallModel, evidence: originals,
+				});
+				return journal.save(order, step, data);
+			}, order.signal);
+			order.check();
+			completed = results.filter(r => r.status === "fulfilled").map(r => r.value);
+			for (const r of results) if (r.status === "rejected") errors.push("Worker failed: " + r.reason.message);
+		}
+		const reasons = order.reports.filter(r => r.blocker && completed.some(c => c.id === r.id)).map(r => r.blocker);
+		if (errors.length || reasons.length || files || (to === "main" && !order.pending)) {
+			order.outgoing = completed;
+			if (errors.length || reasons.length) order.blocker = [...reasons, ...errors].join("; ");
+			else if (files) {
+				requireThat(!order.pending, "Clarification invalidated approval.");
+				const { changes, ...report } = completed[0].data;
+				apply(order, sdk, changes);
+				order.outgoing = [{ ...completed[0], data: report }];
+			}
 			return;
 		}
-		requireThat(remaining > 0, "Adaptive limit reached.");
-		if (order.pending) continue;
-		requireThat(action === "next" && Array.isArray(refs), "Invalid coordinator action.");
-		remaining--;
-		await assign(order, sdk, { role, kind, task }, refs);
-		if (order.blocker) return;
-	}
-	order.blocker = "Coordinator turn limit reached.";
-}
-
-export async function work(order, sdk) {
-	order.blocker = undefined;
-	order.conclusion = undefined;
-	while (!order.blocker) {
-		order.check();
-		if (order.pending) consume(order);
-		if (order.mode === "adaptive") return adaptive(order, sdk);
-		const step = order.input.steps[order.position];
-		if (!step) return;
-		await assign(order, sdk, step, order.reports.slice(-1).map(report => report.id));
-		if (!order.blocker) order.position++;
+		evidence = completed;
 	}
 }

@@ -35,17 +35,18 @@ const withReminder = content =>
 export default function rqwSystemCore(pi) {
 	let orch;
 	pi.events?.on("rqw-orch:mode", value => { orch = value; });
+	const active = ctx => orch && ctx.agent.kind === "main" && ctx.sessionManager.getSessionId() === orch.id;
 	pi.on("before_agent_start", ({ systemPrompt }, ctx) => {
-		if (!orch || ctx.agent.kind !== "main" || ctx.sessionManager.getSessionId() !== orch.id) return;
+		const main = active(ctx);
+		if (!main && !(ctx.agent.kind === "sub" && ["rqw-orch-coordinator", "rqw-orch-worker"].includes(ctx.agent.name))) return;
 		const manual = /<context_gathering>[\s\S]*?<\/context_gathering>/;
-		const blocks = [...systemPrompt], index = blocks.findIndex(text => manual.test(text));
-		if (index < 0) blocks.push(orch.role);
-		else blocks[index] = blocks[index].replace(manual, orch.role);
+		const blocks = systemPrompt.map(text => text.replace(manual, ""));
+		if (main) blocks.push(orch.role, REMINDER.replace(": read as much code as `<context_gathering>` orders", ""));
 		return { systemPrompt: blocks };
 	});
 	pi.on("before_provider_request", event => withoutCritical(event.payload));
 	pi.on("context", (event, ctx) => {
-		if (ctx.agent.kind !== "main") return;
+		if (ctx.agent.kind !== "main" || active(ctx)) return;
 		const patch = message => ({
 			...message,
 			content: withReminder(message.content),

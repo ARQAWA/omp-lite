@@ -20,11 +20,11 @@
 
 **Ожидание внешнего события:** работа упёрлась в ревью, апрув, CI или деплой. Агент сам фоновый вотчер не ставит: заканчивает ход, говорит, чего ждём, и предлагает подождать. Вотчер ставит после согласия или просьбы. Основному агенту то же говорит строка в описании `wait`: её ставит `rqw-base-tools`. Живые эвалы: `dev/acceptance/wait-offer/`.
 
-**Памятка:** константа `REMINDER`, два блока: `## Communication` и `## Workflow`. Она дописывается последним блоком в каждое сообщение владельца по пути к модели. Модель видит одно сообщение: текст владельца и памятку. История и экран не меняются. Сабагенты памятку не получают. Если у сообщения есть `richText`, памятка дописывается и в него (`packages/coding-agent/src/session/messages.ts`, `packages/coding-agent/src/atoms/format.ts`), иначе проекция TUI отбрасывает текст из `content`.
+**Памятка:** константа `REMINDER`, два блока: `## Communication` и `## Workflow`. В обычном режиме она дописывается последним блоком в каждое сообщение владельца по пути к модели. Модель видит одно сообщение: текст владельца и памятку. История и экран не меняются. Сабагенты памятку не получают. Если у сообщения есть `richText`, памятка дописывается и в него (`packages/coding-agent/src/session/messages.ts`, `packages/coding-agent/src/atoms/format.ts`), иначе проекция TUI отбрасывает текст из `content`.
 
 **Хуки:** `context`, перед каждым запросом (`extensibility/extensions/runner.ts`, `emitContext`). `before_provider_request`, перед отправкой каждого запроса (`emitBeforeProviderRequest`).
 
-**Оркестрация:** по событию `rqw-orch:mode` хук `before_agent_start` заменяет `<context_gathering>` инструкцией главной Astra только в активной сессии `/orch`. Исполнители сохраняют обычные инструкции чтения. Тест связки: `dev/tests/harness/rqw-orch/`.
+**Оркестрация:** по событию `rqw-orch:mode` главная в активной сессии получает роль и памятку один раз в системном промпте, без вставок в сообщения. Хук `before_agent_start` убирает `<context_gathering>` у неё, диспетчера и исполнителей `/orch`. Тест связки: `dev/tests/harness/rqw-orch/`.
 
 **Блок `<critical>` OMP:** OMP всегда дописывает его после `SYSTEM.md` (`prompts/system/project-prompt.md`, `system-prompt.ts`, `buildSystemPrompt`), выключателя нет. Главному агенту блок велит запускать проверку перед сдачей: это спорит с `SYSTEM.md`. Хук `before_provider_request` вырезает блок из запроса у главного агента и у сабагентов. Другие блоки `<critical>` остаются. Хук отдаёт копию запроса: OMP сравнивает свой запрос со следующим (`packages/ai/src/providers/openai-codex-responses.ts`, `buildCodexChainedRequestBody`). После обновления OMP сверь текст блока с регуляркой `CRITICAL`.
 

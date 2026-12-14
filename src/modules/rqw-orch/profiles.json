@@ -1,11 +1,11 @@
 {
+	"dispatcher": "openai-codex/gpt-6.3-astra:low",
 	"workers": {
-		"luna": { "model": "openai-codex/gpt-6-luna", "effort": "high", "levels": ["medium", "high", "xhigh"] },
-		"terra": { "model": "openai-codex/gpt-6.1-terra", "effort": "high", "levels": ["medium", "high", "xhigh", "max"] },
-		"sol": { "model": "openai-codex/gpt-6.2-sol", "effort": "medium", "levels": ["low", "medium"] }
-	},
-	"coordinators": {
-		"astra": "openai-codex/gpt-6.3-astra:low",
-		"sol": "openai-codex/gpt-6.2-sol:medium"
+		"research": "openai-codex/gpt-6.1-terra:medium",
+		"engineering": "openai-codex/gpt-6.1-terra:high",
+		"deep": "openai-codex/gpt-6.1-terra:xhigh",
+		"extended": "openai-codex/gpt-6.1-terra:max",
+		"review": "openai-codex/gpt-6.2-sol:low",
+		"expert": "openai-codex/gpt-6.2-sol:medium"
 	}
 }

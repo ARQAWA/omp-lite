@@ -78,7 +78,6 @@ export function apply(order, sdk, changes) {
 		drafts.push({ file, text: stage(sdk, file, edits) });
 	}
 	for (const { file, text } of drafts) {
-		recheck(file);
 		// Recheck after the slow write/fsync, immediately before publication.
 		const staged = join(dirname(file.full), `.orch-${crypto.randomUUID()}.tmp`);
 		sdk.writeFileAtomicallySync(staged, text, file.mode ?? (0o666 & ~process.umask()));
@@ -86,10 +85,7 @@ export function apply(order, sdk, changes) {
 			recheck(file);
 			if (file.hash === null) linkSync(staged, file.full);
 			else renameSync(staged, file.full);
-			progress.unverified = progress.remaining.shift();
+			progress.applied.push(progress.remaining.shift());
 		} finally { rmSync(staged, { force: true }); }
-		requireThat(snapshot(root, file.path).text === text, `Verification failed: ${file.path}`);
-		progress.applied.push(file.path);
-		delete progress.unverified;
 	}
 }

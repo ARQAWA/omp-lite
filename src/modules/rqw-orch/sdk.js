@@ -11,11 +11,12 @@ const agents = [definition("worker", ["read", "grep", "glob", "yield"]), definit
 export function connect(pi, ctx, live, sdk) {
 	const { settings, sessionManager: manager, costGate } = live;
 	const methods = [sdk.runStructuredSubagent, sdk.resolveEffectiveSubagentPolicy, sdk.reserveStructuredSubagentId,
-		sdk.runSubagentFollowUpTurn, sdk.softRequestBudgetFor, sdk.cfgTaskMaxRuntimeMs?.get, sdk.taskEffortCeiling,
+		sdk.mapWithConcurrencyLimitAllSettled, sdk.cfgTaskMaxConcurrency?.get,
+		sdk.runSubagentFollowUpTurn, sdk.softRequestBudgetFor, sdk.taskEffortCeiling,
 		sdk.AgentLifecycleManager?.global, sdk.applyReplace, sdk.writeFileAtomicallySync, manager.saveArtifact, manager.getArtifactPath,
 		sdk.detectLineEnding, sdk.normalizeToLF, sdk.restoreLineEndings, sdk.resolveApproval, sdk.resolveApprovalFromContext,
 		sdk.approvalRestrictions, sdk.assertEditableFile, live.getToolByName, live.getPlanModeState,
-		manager.getBranch, manager.getStorage?.().readText, manager.getEntriesView, manager.getArtifactsDir,
+		manager.getBranch, manager.getStorage?.().readText, manager.getArtifactsDir,
 		manager.getArtifactManager, ctx.models?.list, pi.appendEntry, ctx.ui.confirm];
 	requireThat(settings && costGate && ctx.modelRegistry && methods.every(method => typeof method === "function"), "Required OMP 19.5.1 capabilities missing.");
 	const session = {
@@ -34,6 +35,7 @@ export function connect(pi, ctx, live, sdk) {
 		},
 	};
 	async function preflight(selector, role) {
+		requireThat(typeof selector === "string" && /^openai-codex\/[^/:\s]+:(low|medium|high|xhigh|max)$/.test(selector), `Invalid ${role} selector: ${selector}`);
 		const coordinating = role === "coordinator", agent = agents[Number(coordinating)];
 		const request = {
 			session, invocationKind: "task", agent: agent.name, perCallModel: selector, assignment: role,
@@ -43,6 +45,7 @@ export function connect(pi, ctx, live, sdk) {
 		requireThat(policy.effectiveAgent === agent && policy.structured && policy.modelOverride?.[0] === selector, "Conflicting OMP agent or policy.");
 		const [id, level] = selector.split(":"), model = ctx.models.list().find(m => `${m.provider}/${m.id}` === id);
 		requireThat(model, `Unavailable profile: ${selector}`);
+		requireThat(model.thinking?.efforts?.includes(level), `Unsupported effort: ${selector}`);
 		const ceiling = sdk.taskEffortCeiling(settings), max = typeof ceiling === "function" ? ceiling(model) : ceiling;
 		const levels = ["minimal", "low", "medium", "high", "xhigh", "max"];
 		requireThat(!max || levels.indexOf(level) <= levels.indexOf(max), `Effort exceeds OMP limit: ${selector}`);
@@ -52,17 +55,16 @@ export function connect(pi, ctx, live, sdk) {
 		const ref = pi.pi.AgentRegistry.global().get(id);
 		if (ref) await sdk.AgentLifecycleManager.global().release(id, ref, { tombstone: true });
 	}
-	async function run(order, selector, role, payload) {
-		order.check();
-		const request = await preflight(selector, role), assignment = JSON.stringify(payload);
+	async function run(order, request, payload) {
+		const { assignment: role, perCallModel: selector } = request;
+		const assignment = JSON.stringify(payload);
 		order.check();
 		const follow = role === "coordinator" && order.coordinatorId;
 		const id = follow || await sdk.reserveStructuredSubagentId(session, { label: role });
 		order.check();
-		const cap = sdk.cfgTaskMaxRuntimeMs.get(settings);
-		const maxRuntimeMs = Math.min(order.remaining(), cap > 0 ? cap : Infinity);
-		const common = { signal: order.signal, maxRuntimeMs, outputSchema: request.outputSchema };
+		const common = { signal: order.signal, maxRuntimeMs: 0, outputSchema: request.outputSchema };
 		if (role === "coordinator") order.coordinatorId = id;
+		else common.onProgress = order.onProgress;
 		let result;
 		try {
 			if (follow) {
@@ -72,17 +74,14 @@ export function connect(pi, ctx, live, sdk) {
 				const response = await sdk.runStructuredSubagent({ ...request, ...common, assignment, identity: { id } });
 				result = response.result;
 			}
-		} catch (error) {
-			result = error.result;
-			throw error;
 		} finally {
-			// A cancelled or failed child may still have a settled usage record.
-			if (result) order.usage.push({ selector, tokens: result.tokens, requests: result.requests, ms: result.durationMs });
 			if (order.closed) await release(id);
+			else if (role === "coordinator" && !pi.pi.AgentRegistry.global().get(id)) order.coordinatorId = undefined;
 		}
 		order.check();
 		requireThat(result.exitCode === 0 && !result.error && !result.aborted, result.error || result.abortReason || "Subagent failed.");
-		requireThat(!result.resolvedModelIsFallback && (!result.resolvedModelIdentity || result.resolvedModelIdentity === selector.split(":")[0]), "Unexpected model.");
+		const actual = `${result.resolvedModelIdentity}:${result.resolvedThinkingLevel}`;
+		requireThat(!result.resolvedModelIsFallback && actual === selector, `Expected ${selector}, received ${actual}.`);
 		requireThat(result.structuredOutput?.status === "valid" && result.structuredOutput.data, "Invalid structured report.");
 		return result.structuredOutput.data;
 	}
@@ -100,5 +99,6 @@ export function connect(pi, ctx, live, sdk) {
 		return prompts;
 	}
 	const editable = file => sdk.assertEditableFile(file.full, file.path, settings);
-	return { ...sdk, run, preflight, release, permission, editable };
+	const parallel = (tasks, run, signal) => sdk.mapWithConcurrencyLimitAllSettled(tasks, sdk.cfgTaskMaxConcurrency.get(settings), run, signal);
+	return { ...sdk, run, preflight, parallel, release, permission, editable };
 }

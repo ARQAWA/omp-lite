@@ -19,6 +19,7 @@ RQW Codex Adapter: одно расширение OMP 19.5.1. Оно делает
 - `rqw-codex-adapter.yml`: раздел настроек `task`. `maxRecursionDepth: 2` разрешает одно поколение вложенных сабагентов (`главный -> прораб -> исполнители`). `perCallModel: "on"` включает поле `model` в `task`, уровень идёт хвостом `:level`. `enableEffort: false` задан явно: поля `effort` в `task` нет (D-243: совпадает с умолчанием OMP 19.5.1, но не зависит от него). Кавычки нужны: голое `on` YAML читает как `true`. `scout` и `sonic` закреплены на Terra. Родные `reviewer` и `security-reviewer` выключены.
   `agentIdleTtlMs: 60000`: законченный сабагент выгружается из памяти через минуту и оживает с диска, когда ему пишут.
   `completionProbe: false`: побочных запросов об оценке готовности сабагента нет.
+  `agentSoftRequestBudget`: только для `rqw-orch-worker` и `rqw-orch-coordinator` ноль снимает лимит запросов на длинных задачах.
 
 ## Вход
 
