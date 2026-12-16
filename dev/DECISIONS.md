@@ -4280,3 +4280,16 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 - Второе мнение `Astra 6.3 Medium`: 1 P1 (read-only обходил сверку) + 3 P2 (`verbatim`, протокол дельты + `order` в fallback, `DECISIONS.md` + фикстура кейса 5) исправлены и перепроверены.
 
 **Носители:** `src/modules/rqw-reviewer/{README.md,skills/blindreview/SKILL.md,skills/rqw-gate/SKILL.md}`, `dev/tests/harness/rqw-reviewer/{evals.json,rqw-reviewer.test.js,fixtures/auth.js}`, `dev/DECISIONS.md`.
+
+## D-260 — skills/run.js: изоляция цели от установленной копии, разделитель блоков OMP и стейджинг скрытых скиллов
+
+**Решение:** в `dev/acceptance/skills/run.js` устранены три дефекта раннера живых эвалов без правок `src/` и без новых файлов:
+1. **Защита от подмены цели (P1):** `collectNeighbors` предзаполняет `seen` именем проверяемого скилла (`targetName`) и считает порог `< 4` только по видимым (`!hide`) скиллам, поэтому установленная копия в `~/.omp/agent/skills` не попадает в `neighbors` и не перезаписывает `cat/<target>`.
+2. **Разделитель блоков в `parseTraceEvents`:** для `omp` текстовые блоки соединяются через `"\n"` (убирает склейку `TRIGGER:` со следующим ходом и ложные `FAIL`/`PASS`), для `agy` сохранена склейка `""` с переводом строки перед `tool`-вызовом.
+3. **Стейджинг скрытых скиллов репо (`hide: true`):** `stageEvalSkills` копирует скрытые зависимости (`rqw-gate`) в `cat/<name>` и из `HEAD` в `old/<name>` (с фолбэком на `cat/<name>`, если скрытого скилла ещё нет в `HEAD`), оставляя их вне слепого каталога `buildBlindCatalog`, и переписывает `skill://<name>/` в staged-копиях `SKILL.md` на локальный staged-путь (работает в `agy` и `omp --no-skills`).
+
+**Основание:** единогласный консенсус 4-модельного консилиума (`Neon XHigh`, `Carbon High`, `Fable 5.2 Medium`, `Astra 6.3 Medium`, сессия `a0527e64-0999-41f9-b22c-b3e226427470`) и разрешение владельца на автономную реализацию и доставку. **Уточняет:** `D-258`, `D-259`.
+
+**Проверка:** `bun test dev/tests/repository/omp-upgrade-scripts.test.js` 5 pass, 0 fail (28 expects, включая регрессии порога `!hide` и фолбэка `old_skill`); `bun test dev/tests` 174 pass, 0 fail (20 файлов); живой прогон `bun dev/acceptance/skills/run.js dev/tests/harness/rqw-reviewer/evals.json src/modules/rqw-reviewer/skills/blindreview/SKILL.md` — `agy` (`gemini-4-hydrogen-low`) 6/6 PASS и `omp` (`anthropic/claude-sonnet-5-5:medium`) 6/6 PASS; независимые ревью `Carbon Medium` и `Neon Medium` (оба закрыли 2 P2 по полноте теста, код и `D-260` чисты) и `blindreview`.
+
+**Носители:** `dev/acceptance/skills/run.js`, `dev/tests/repository/omp-upgrade-scripts.test.js`, `dev/DECISIONS.md`.

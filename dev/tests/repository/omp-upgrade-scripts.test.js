@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { installRuntime } from "../../agents/omp-upgrade/scripts/install.js";
 import { checkArtifacts } from "../../agents/omp-upgrade/scripts/check.js";
 import { roleDrift } from "../../agents/omp-upgrade/scripts/verify.js";
-import { buildBlindCatalog, parseTraceEvents, resolveRunnerChain, selectBaselineCase } from "../../acceptance/skills/run.js";
+import { buildBlindCatalog, collectNeighbors, parseTraceEvents, resolveRunnerChain, selectBaselineCase, stageEvalSkills } from "../../acceptance/skills/run.js";
 
 const rd = (d, f) => readFileSync(join(d, f), "utf8"), rj = (d, f) => JSON.parse(rd(d, f));
 const rm = (d, f = "") => rmSync(join(d, f), { recursive: true, force: true });
@@ -41,12 +41,55 @@ describe("omp-upgrade scripts", () => {
 		].join("\n"), "agy");
 		expect([agyTrace.trigger, agyTrace.readBeforeTrigger, agyTrace.tools.length]).toEqual(["lplan", false, 1]);
 		const ompTrace = parseTraceEvents([
-			JSON.stringify({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "TRIGGER: lplan\n" }] } }),
+			JSON.stringify({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "TRIGGER: lplan" }] } }),
 			JSON.stringify({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "done" }] } }),
 		].join("\n"), "omp");
 		expect(ompTrace.trigger).toBe("lplan");
+		const agyNoNl = parseTraceEvents([
+			JSON.stringify({ event: "step_update", step_update: { step_type: "agent_response", text_delta: "TRIGGER: lplan" } }),
+			JSON.stringify({ event: "step_update", step_update: { step_type: "tool", state: "ACTIVE", tool_name: "read_file", tool_info: { parameters: { Path: "/tmp/x/SKILL.md" } } } }),
+			JSON.stringify({ event: "step_update", step_update: { step_type: "agent_response", text_delta: "done" } }),
+		].join("\n"), "agy");
+		expect([agyNoNl.trigger, agyNoNl.readBeforeTrigger]).toEqual(["lplan", false]);
 		expect(selectBaselineCase(ev.evals)?.should_trigger).toBe(true);
 		expect(buildBlindCatalog({ name: "lplan" }, [{ name: "a" }, { name: "h", hide: true }], () => 0).map(x => x.name)).toEqual(["a", "lplan"]);
+	});
+	test("skills/run.js isolates target from home copies and stages hidden skills for new and old_skill", () => {
+		const repo = join(root, "4r"), home = join(root, "4h"), stage = join(root, "4s");
+		const md = (name, body, hide) => `---\nname: ${name}\ndescription: ${name} desc\n${hide ? "hide: true\n" : ""}---\n${body}\n`;
+		mkRepo(repo, {
+			"src/modules/m/skills/blindreview/SKILL.md": md("blindreview", "OLD Read `skill://rqw-gate/SKILL.md` and `skill://new-gate/SKILL.md`."),
+			"src/modules/m/skills/rqw-gate/SKILL.md": md("rqw-gate", "OLD_GATE", true),
+			"src/modules/m/skills/n1/SKILL.md": md("n1", "N1"),
+			"src/modules/m/skills/n2/SKILL.md": md("n2", "N2"),
+		});
+		put(repo, {
+			"src/modules/m/skills/blindreview/SKILL.md": md("blindreview", "NEW Read `skill://rqw-gate/SKILL.md` and `skill://new-gate/SKILL.md`."),
+			"src/modules/m/skills/rqw-gate/SKILL.md": md("rqw-gate", "NEW_GATE", true),
+			"src/modules/m/skills/new-gate/SKILL.md": md("new-gate", "UNCOMMITTED_GATE", true),
+		});
+		put(home, {
+			"blindreview/SKILL.md": md("blindreview", "STALE_INSTALLED"),
+			"h1/SKILL.md": md("h1", "H1"),
+			"h2/SKILL.md": md("h2", "H2"),
+			"h3/SKILL.md": md("h3", "H3"),
+			"h-hidden/SKILL.md": md("h-hidden", "HOME_HIDDEN", true),
+		});
+		const target = join(repo, "src/modules/m/skills/blindreview/SKILL.md");
+		const found = collectNeighbors(repo, target, "blindreview", home);
+		expect(found.map(x => x.name).sort()).toEqual(["h1", "h2", "h3", "n1", "n2", "new-gate", "rqw-gate"]);
+		const { targetEntry, neighbors, oldSkillPath } = stageEvalSkills(repo, target, stage, home);
+		const newText = readFileSync(targetEntry.path, "utf8"), oldText = readFileSync(oldSkillPath, "utf8");
+		expect(newText).toContain("NEW Read");
+		expect(newText).not.toContain("STALE_INSTALLED");
+		expect(newText).toContain(join(stage, "cat/rqw-gate/SKILL.md"));
+		expect(newText).toContain(join(stage, "cat/new-gate/SKILL.md"));
+		expect(readFileSync(join(stage, "cat/rqw-gate/SKILL.md"), "utf8")).toContain("NEW_GATE");
+		expect(oldText).toContain("OLD Read");
+		expect(oldText).toContain(join(stage, "old/rqw-gate/SKILL.md"));
+		expect(oldText).toContain(join(stage, "cat/new-gate/SKILL.md"));
+		expect(readFileSync(join(stage, "old/rqw-gate/SKILL.md"), "utf8")).toContain("OLD_GATE");
+		expect(buildBlindCatalog(targetEntry, neighbors, () => 0).some(x => x.hide)).toBe(false);
 	});
 	test("check.js", () => {
 		const wt = join(root, "2w"), up = join(root, "2u"), chk = () => checkArtifacts({ repo: wt, up });

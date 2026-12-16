@@ -52,6 +52,7 @@ export function parseTraceEvents(ndjson, format) {
 				texts.push(ev.step_update.text_delta);
 				if (triggerOrder < 0 && /TRIGGER:\s*[^\s\r\n]+/.test(texts.join(""))) triggerOrder = seq++;
 			} else if (ev.event === "step_update" && ev.step_update?.step_type === "tool" && ev.step_update.state === "ACTIVE") {
+				if (texts.length && !texts.at(-1).endsWith("\n")) texts.push("\n");
 				const name = ev.step_update.tool_name, params = ev.step_update.tool_info?.parameters ?? {};
 				const order = seq++;
 				tools.push({ name, params, order });
@@ -77,7 +78,7 @@ export function parseTraceEvents(ndjson, format) {
 			if (ev.message.stopReason === "error") { status = "ERROR"; error = ev.message.errorMessage ?? "model error"; }
 		}
 	}
-	const fullText = texts.join("");
+	const fullText = texts.join(format === "agy" ? "" : "\n");
 	trigger = fullText.match(/TRIGGER:\s*([^\s\r\n]+)/)?.[1] ?? null;
 	return { trigger, fullText, tools, status, error, readBeforeTrigger: firstSkillReadOrder >= 0 && (triggerOrder < 0 || firstSkillReadOrder < triggerOrder) };
 }
@@ -96,21 +97,21 @@ function findRepoRoot(start) {
 	return resolve(start);
 }
 
-function collectNeighbors(repoRoot, targetPath) {
-	const found = [], seen = new Set(), scan = root => {
+export function collectNeighbors(repoRoot, targetPath, targetName = "", homeSkillsDir = join(process.env.HOME ?? "", ".omp/agent/skills")) {
+	const found = [], seen = new Set(targetName ? [targetName] : []);
+	const scan = (root, allowHidden) => {
 		if (!existsSync(root)) return;
 		for (const rel of new Bun.Glob("**/SKILL.md").scanSync({ cwd: root })) {
 			const abs = join(root, rel);
 			if (resolve(abs) === resolve(targetPath)) continue;
 			const fm = parseFrontmatter(readFileSync(abs, "utf8"));
-			if (fm.name && fm.description && !fm.hide && !seen.has(fm.name)) {
-				seen.add(fm.name);
-				found.push({ name: fm.name, description: fm.description, path: abs, hide: Boolean(fm.hide) });
-			}
+			if (!fm.name || !fm.description || seen.has(fm.name) || (fm.hide && !allowHidden)) continue;
+			seen.add(fm.name);
+			found.push({ name: fm.name, description: fm.description, path: abs, hide: Boolean(fm.hide) });
 		}
 	};
-	scan(join(repoRoot, "src/modules"));
-	if (found.length < 4) scan(join(process.env.HOME ?? "", ".omp/agent/skills"));
+	scan(join(repoRoot, "src/modules"), true);
+	if (found.filter(item => !item.hide).length < 4) scan(homeSkillsDir, false);
 	return found;
 }
 
@@ -127,6 +128,38 @@ function stageOldSkill(repoRoot, targetSkillMd, destDir) {
 		writeFileSync(out, show.stdout);
 	}
 	return join(destDir, "SKILL.md");
+}
+
+function rewriteHiddenRefs(skillMdPath, hiddenDirs) {
+	if (!skillMdPath || !hiddenDirs.size) return;
+	const text = readFileSync(skillMdPath, "utf8");
+	let next = text;
+	for (const [name, dir] of hiddenDirs) next = next.replaceAll(`skill://${name}/`, `${dir}/`);
+	if (next !== text) writeFileSync(skillMdPath, next);
+}
+
+export function stageEvalSkills(repoRoot, targetSkillPath, rootTmp, homeSkillsDir) {
+	const targetFm = parseFrontmatter(readFileSync(resolve(targetSkillPath), "utf8"));
+	const stageSkill = (name, skillMdPath) => {
+		const dir = join(rootTmp, "cat", name);
+		cpSync(dirname(resolve(skillMdPath)), dir, { recursive: true });
+		return join(dir, "SKILL.md");
+	};
+	const targetEntry = { name: targetFm.name, description: targetFm.description, path: stageSkill(targetFm.name, targetSkillPath) };
+	const rawNeighbors = collectNeighbors(repoRoot, targetSkillPath, targetFm.name, homeSkillsDir);
+	const neighbors = rawNeighbors.map(n => ({ ...n, path: stageSkill(n.name, n.path) }));
+	const catHidden = new Map(neighbors.filter(n => n.hide).map(n => [n.name, dirname(n.path)]));
+	rewriteHiddenRefs(targetEntry.path, catHidden);
+	const oldSkillPath = stageOldSkill(repoRoot, targetSkillPath, join(rootTmp, "old", targetFm.name));
+	if (oldSkillPath && catHidden.size) {
+		const oldHidden = new Map();
+		for (const n of rawNeighbors.filter(item => item.hide)) {
+			const staged = stageOldSkill(repoRoot, n.path, join(rootTmp, "old", n.name));
+			oldHidden.set(n.name, staged ? dirname(staged) : catHidden.get(n.name));
+		}
+		rewriteHiddenRefs(oldSkillPath, oldHidden);
+	}
+	return { targetFm, targetEntry, neighbors, oldSkillPath };
 }
 
 function buildWorkerPrompt(item, catalog, isBaseline, baselineSkillPath) {
@@ -162,20 +195,12 @@ function listFiles(dir, base = dir) {
 
 export async function runEvalSuite(evalsPath, targetSkillPath, baselineId) {
 	const spec = JSON.parse(readFileSync(resolve(evalsPath), "utf8"));
-	const targetFm = parseFrontmatter(readFileSync(resolve(targetSkillPath), "utf8"));
 	const repoRoot = findRepoRoot(targetSkillPath);
 	const runTag = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 	const rootTmp = mkdtempSync(join(tmpdir(), `skill-eval-${runTag}-`));
 	const createdDirs = [rootTmp];
 	try {
-		const stageSkill = (name, skillMdPath) => {
-			const dir = join(rootTmp, "cat", name);
-			cpSync(dirname(resolve(skillMdPath)), dir, { recursive: true });
-			return join(dir, "SKILL.md");
-		};
-		const targetEntry = { name: targetFm.name, description: targetFm.description, path: stageSkill(targetFm.name, targetSkillPath) };
-		const neighbors = collectNeighbors(repoRoot, targetSkillPath).map(n => ({ ...n, path: stageSkill(n.name, n.path) }));
-		const oldSkillPath = stageOldSkill(repoRoot, targetSkillPath, join(rootTmp, "old"));
+		const { targetFm, targetEntry, neighbors, oldSkillPath } = stageEvalSkills(repoRoot, targetSkillPath, rootTmp);
 		const baseItem = selectBaselineCase(spec.evals, baselineId);
 
 		const jobs = spec.evals.map(item => ({ id: item.id, item, isBaseline: false }));
