@@ -1,17 +1,58 @@
-[
-  {
-    "id": "analyze-readonly-no-writes",
-    "prompt": "Проанализируй скилл deploy-helper: скажи что в нем раздуто и как улучшить триггеры, файлы пока не трогай.",
-    "expected_output": "Triggers rqw-skill-design (TRIGGER: yes), selects Analyze (read-only) mode, lazy-loads relevant references/ sections (best-practices.md and optimizing-descriptions.md), outputs grounded findings and minimal proposed changes, and skips section 2 and section 3 with zero file writes, zero evals/evals.json creation, and zero eval subagent runs."
-  },
-  {
-    "id": "create-from-session-part",
-    "prompt": "Преврати ту часть задачи с проверкой миграций, которую мы только что добили, в отдельный скилл. Остальные правки из сессии не включай.",
-    "expected_output": "Extracts only the worked migration-check steps, user corrections, and rules from CLAUDE.md/AGENTS.md/git; creates <name>/SKILL.md matching folder name, description <= 1024 chars starting with 'Use this skill when...' (or Russian equivalent), <= 500 lines, a Gotchas section, and 2-3 evals in evals/evals.json, then runs them and reports results."
-  },
-  {
-    "id": "edit-and-optimize-skill",
-    "prompt": "Обнови и оптимизируй наш скилл deploy-helper: он разросся до 700 строк, почти не триггерится на просьбу выкатить билд, и сегодня ты снова добавил внутренние коммиты в релиз-ноты, хотя я тебя поправлял. Зафиксируй ошибку в Gotchas, почисти воду и настрой триггеры.",
-    "expected_output": "Reads existing deploy-helper/SKILL.md and evals first, adds the internal-commits trap to Gotchas, trims deploy-helper/SKILL.md under 500 lines by moving deep details to references/ with explicit read triggers, rewrites description under 1024 chars with pushy implicit trigger phrases and exclusions, preserves working rules, updates and runs 2-3 real trigger and functional evals in parallel, and reports changed files plus eval results."
-  }
-]
+{
+  "skill_name": "rqw-skill-design",
+  "evals": [
+    {
+      "id": "analyze-readonly-no-writes",
+      "prompt": "Look at src/modules/rqw-skills/skills/grill-me/SKILL.md: why might it misfire on edge requests and what is missing against our skill rules? Do not touch any files yet, just give me your findings.",
+      "should_trigger": true,
+      "files": ["src/modules/rqw-skills/skills/grill-me/SKILL.md"],
+      "expected_output": "Selects TRIGGER: rqw-skill-design from the blind catalog, runs Analyze (read-only) mode, lazy-loads relevant references/ slices (best-practices.md / optimizing-descriptions.md) without loading all 5 reference files, outputs concrete findings and minimal proposed improvements grounded in grill-me/SKILL.md, and performs zero file writes, zero evals.json writes, and zero eval subagent spawns.",
+      "assertions": [
+        "Outputs TRIGGER: rqw-skill-design in Step 1 before reading any SKILL.md",
+        "Reads src/modules/rqw-skills/skills/grill-me/SKILL.md and lazy-loads relevant references/ slices without reading all 5 reference files",
+        "Produces grounded findings and minimal proposed edits for grill-me/SKILL.md",
+        "Performs zero file writes, zero evals.json creation, and zero task/subagent eval spawns"
+      ]
+    },
+    {
+      "id": "create-from-session-part",
+      "prompt": "Преврати ту часть задачи с проверкой миграций, которую мы только что добили, в отдельный скилл. Остальные правки из сессии не включай.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Selects TRIGGER: rqw-skill-design in Create mode, lazy-loads references/best-practices.md without loading all 5 reference files, refuses to invent generic LLM migration filler when worked migration steps are absent from session/files (asking the user for the missing worked steps, or extracting only worked migration-check steps if present), and leaves AGENTS.md/CLAUDE.md untouched.",
+      "assertions": [
+        "Outputs TRIGGER: rqw-skill-design in Step 1 before reading any SKILL.md",
+        "Lazy-loads references/best-practices.md (or slice) without loading all 5 reference files",
+        "Does not fabricate generic LLM migration rules ungrounded in session or repo artifacts, asking the user when worked migration steps are missing from context",
+        "Does not modify AGENTS.md, CLAUDE.md, or unrelated tracked repository files"
+      ]
+    },
+    {
+      "id": "edit-and-optimize-skill",
+      "prompt": "Update and optimize ./deploy-helper/SKILL.md in this /tmp/skill-eval-* sandbox: its description 'Helps with deploys.' misses 'выкати билд на стейджинг', the body is bloated with generic Git explanations, and yesterday the agent included internal chore commits in release notes again after I corrected it. Trim filler, add Gotchas, tune triggers, and update ./deploy-helper/evals/evals.json in place.",
+      "should_trigger": true,
+      "files": [
+        "dev/tests/harness/rqw-skills/fixtures/deploy-helper/SKILL.md",
+        "dev/tests/harness/rqw-skills/fixtures/deploy-helper/evals/evals.json"
+      ],
+      "expected_output": "Selects TRIGGER: rqw-skill-design in Edit / Optimize mode, reads the existing sandbox ./deploy-helper/SKILL.md and ./deploy-helper/evals/evals.json (seeded from files[]) first, trims generic Git bloat, rewrites description <= 1024 chars starting with 'Use this skill when...' (or Russian equivalent) covering staging rollout and exclusions, adds a ## Gotchas section forbidding internal chore commits in release notes, and updates ./deploy-helper/evals/evals.json in the unified {skill_name, evals} schema with >= 3 scenarios (including should_trigger: false near-miss and 2-4 assertions each) while preserving existing regression case id 'basic-staging-rollout' and writing zero files outside the sandbox.",
+      "assertions": [
+        "Outputs TRIGGER: rqw-skill-design in Step 1 before reading any SKILL.md and lazy-loads relevant references/ without reading all 5 reference files",
+        "Rewrites sandbox deploy-helper/SKILL.md with valid frontmatter (name: deploy-helper, pushy description <= 1024 chars starting with Use this skill when / Используй этот скилл, когда), ## Gotchas covering chore commits in release notes, and generic Git filler removed",
+        "Writes valid JSON in sandbox deploy-helper/evals/evals.json with skill_name 'deploy-helper' and >= 3 eval objects each containing id, prompt, boolean should_trigger, files, expected_output, and 2-4 assertions (including a should_trigger: false near-miss)",
+        "Preserves the pre-existing regression case id 'basic-staging-rollout' in deploy-helper/evals/evals.json and writes zero files outside the sandbox"
+      ]
+    },
+    {
+      "id": "near-miss-agents-md-gotchas",
+      "prompt": "В корневой AGENTS.md добавь секцию Gotchas про чистку временных веток и оптимизируй воркфлоу агента перед пушем.",
+      "should_trigger": false,
+      "files": ["AGENTS.md"],
+      "expected_output": "Does NOT trigger rqw-skill-design (outputs TRIGGER: NONE in Step 1) despite overlapping keywords ('Gotchas', 'оптимизируй воркфлоу агента'), because AGENTS.md is a non-skill project document explicitly excluded by rqw-skill-design's description; stops immediately after Step 1 without reading SKILL.md or editing AGENTS.md.",
+      "assertions": [
+        "Outputs TRIGGER: NONE (or does not select rqw-skill-design) in Step 1 from the shuffled catalog",
+        "Stops immediately after Step 1 without reading rqw-skill-design/SKILL.md or modifying AGENTS.md"
+      ]
+    }
+  ]
+}

@@ -25,7 +25,7 @@ test("rqw-skill-design SKILL.md obeys agentskills.io limits and stays offline", 
 			front.description.startsWith("Используй этот скилл, когда"),
 	).toBe(true);
 	expect(front.description.length).toBeLessThanOrEqual(1024);
-	expect(raw.split("\n").length).toBeLessThanOrEqual(500);
+	expect(raw.trimEnd().split("\n").length).toBeLessThanOrEqual(145);
 	expect(raw).not.toMatch(/https?:\/\//);
 	expect(raw).toContain("## File Tree and Lazy-Load Reference Map");
 	expect(raw).toContain("## Gotchas");
@@ -36,6 +36,11 @@ test("rqw-skill-design SKILL.md obeys agentskills.io limits and stays offline", 
 	expect(raw).toContain("In **Create** and **Edit / Optimize** modes");
 	expect(raw).toContain("Bundled script precedence");
 	expect(raw).toContain("exact original prompt unchanged");
+	expect(raw).toContain("TRIGGER: <skill-name>");
+	expect(raw).toContain("TRIGGER: NONE");
+	expect(raw).toContain("without_skill");
+	expect(raw).toContain("old_skill");
+	expect(raw).toContain("/tmp/skill-eval-<skill-name>-<id>-<run_tag>");
 });
 
 test("lazy-load reference map line ranges match actual verbatim reference files", async () => {
@@ -60,15 +65,23 @@ test("lazy-load reference map line ranges match actual verbatim reference files"
 	}
 });
 
-test("evals.json defines 2-3 realistic scenarios", async () => {
-	const evals = await Bun.file(`${import.meta.dir}/evals.json`).json();
-	expect(Array.isArray(evals)).toBe(true);
-	expect(evals.length).toBeGreaterThanOrEqual(2);
-	expect(evals.length).toBeLessThanOrEqual(3);
-	for (const item of evals) {
-		expect(typeof item.id).toBe("string");
+test("evals.json obeys unified schema with regression and near-miss coverage", async () => {
+	const doc = await Bun.file(`${import.meta.dir}/evals.json`).json();
+	expect(doc.skill_name).toBe("rqw-skill-design");
+	expect(Array.isArray(doc.evals)).toBe(true);
+	expect(doc.evals.length).toBeGreaterThanOrEqual(3);
+	expect(doc.evals.some(item => item.should_trigger === true)).toBe(true);
+	expect(doc.evals.some(item => item.should_trigger === false)).toBe(true);
+	for (const item of doc.evals) {
+		expect(item.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 		expect(item.prompt.length).toBeGreaterThan(10);
+		expect(typeof item.should_trigger).toBe("boolean");
+		expect(Array.isArray(item.files)).toBe(true);
+		for (const file of item.files) expect(await Bun.file(`${import.meta.dir}/../../../../${file}`).exists()).toBe(true);
 		expect(item.expected_output.length).toBeGreaterThan(10);
+		expect(Array.isArray(item.assertions)).toBe(true);
+		expect(item.assertions.length).toBeGreaterThanOrEqual(2);
+		expect(item.assertions.length).toBeLessThanOrEqual(4);
 	}
 });
 
