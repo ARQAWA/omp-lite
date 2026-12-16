@@ -4229,3 +4229,20 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **История:** главная получает результат без пересказа. После сжатия доступны переписка, входящие ответы и оригиналы, включая ссылки из D-254. Вне режима остаётся обычная памятка. [Описание и проверка](../src/modules/rqw-orch/README.md).
 
 **Опоры OMP 19.5.1:** `packages/coding-agent/src/{task/structured-subagent.ts,task/executor.ts,task/settings.ts,session/session-manager.ts}`, `packages/agent/src/agent-loop.ts`. Ядро и каталог не меняются.
+
+## D-257 — rqw-skill-design: единая схема эвалов, слепой каталог триггеров, baseline-дельта и изоляция песочниц
+
+**Решение:** обновлён `src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md` (94 строки при лимите `<= 145`; `references/*.md` и таблица `skill://...:start-end` не тронуты):
+
+1. **Единая схема `evals/evals.json` и регрессия:** `{ skill_name, evals: [{ id, prompt, should_trigger, files, expected_output, assertions }] }` (`2–4` ассерта на каждый кейс, включая `should_trigger: false`), минимум 3 сценария (основной позитивный, изолированный исполняемый при правке скриптов/контрактов иначе граничный/файловый, сильный доменный near-miss) с сохранением рабочих регрессионных кейсов.
+2. **Слепой каталог и ранний стоп:** выбор триггера из перемешанного каталога 4–6 скиллов + `NONE` без раскрытия целевого скилла в промпте; при `should_trigger: false` ранний стоп после Шага 1, при `should_trigger: true` — ленивая загрузка нужных срезов `references/` и реальное выполнение в песочнице.
+3. **Baseline-дельта, аудит трейса и перезапуск:** `+1` воркер (`without_skill` в Create или Phase-1 `old_skill` до хода записи в Edit/Optimize) в том же параллельном вызове `task`; программная проверка + строгий скоринг `assertions` по `evidence` + аудит трейса; песочницы `/tmp/skill-eval-<skill-name>-<id>-<run_tag>` с `rm -rf` до и после; при `FAIL` — обобщение причины и полный перезапуск всего набора с неизменным промптом (максимум 1–2 круга).
+4. **Автономные эвалы и граница модуля:** в `dev/tests/harness/rqw-skills/evals.json` добавлены 4 сценария и автономная фикстура `dev/tests/harness/rqw-skills/fixtures/deploy-helper/` (`src/modules/rqw-skills/` по `AGENTS.md` хранит только `.md`); обновлены `rqw-skills.test.js` и `src/modules/rqw-skills/README.md`.
+
+**Основание:** поручение владельца, сессия Antigravity `76c41726-3d98-41f5-9df7-0580451c7114`. **Уточняет:** `D-203`, `D-249`, `D-253` (заменяет вакуумный `TRIGGER: yes/no` и «2–3 эвала» на единую схему `>= 3` эвалов со слепым каталогом и baseline-дельтой).
+
+**Механика OMP 19.5.1:** `packages/coding-agent/src/{tools/read.ts,prompts/tools/task.md,cli/flag-tables.ts}`.
+
+**Проверка:** `bun test dev/tests` 170 pass, 0 fail (20 файлов); `verify.js --no-tests` 225 из 225 PASS (+ composer PASS); финальный параллельный прогон 5 воркеров (`analyze-readonly-no-writes` PASS, `create-from-session-part` PASS, `near-miss-agents-md-gotchas` PASS `TRIGGER: NONE`, `edit-and-optimize-skill` PASS 4/3/2 ассертов против `HEAD` `old_skill` 0/0/0); независимое ревью и согласование `Carbon 4 medium` (`agy` APPROVED), `Neon 4 medium` (`agy` APPROVED), `Fable 5.2 medium` (`omp` 1 блокер `DECISIONS.md` закрыт этой записью).
+
+**Носители:** `src/modules/rqw-skills/{README.md,skills/rqw-skill-design/SKILL.md}`, `dev/tests/harness/rqw-skills/{evals.json,rqw-skills.test.js,fixtures/deploy-helper/{SKILL.md,evals/evals.json}}`, `dev/DECISIONS.md`.
