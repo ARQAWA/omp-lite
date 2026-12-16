@@ -14,7 +14,7 @@ Freeze edits. Remove task scratch files (`/tmp` and repo), unordered edits, and 
 
 ## 2. Pass 1 (one fresh subagent)
 Run `echo "$PI_SESSION_FILE"` (`none` if unset).
-Call `task` with `context: "acceptance review"`, one item (omit `agent`, `solutionSpace: "fixed procedure"`, `model: "anthropic/claude-sonnet-5-5:medium"`; on preflight refusal or provider/model failure, retry in order with `model: "google-ai-ultra/gemini-4-hydrogen:medium"`, then `model: "openai-codex/gpt-6.1-terra:medium"`), and this `task` prompt filled in:
+Call `task` with `context: "acceptance review"`, one item (omit `agent`, `solutionSpace: "fixed procedure"`, `model: "anthropic/claude-sonnet-5-5:medium"`; on preflight refusal or provider/model failure, retry in order with `model: "openai-codex/gpt-6.1-terra:medium"`, then `model: "google-ai-ultra/gemini-4-hydrogen:medium"`), and this `task` prompt filled in:
 
 ```text
 Read-only acceptance review: do not edit files, call memory tools, or run tests, builds, scripts, or apps.

@@ -3,12 +3,12 @@ import { expect, test } from "bun:test";
 const dir = `${import.meta.dir}/../../../../src/modules/rqw-reviewer`;
 const front = async file => Bun.YAML.parse((await Bun.file(`${dir}/${file}`).text()).split("---")[1]);
 
-test("rqw-gate uses one reviewer on Sonnet Medium with Hydrogen and Terra Medium fallbacks and archive extraction", async () => {
+test("rqw-gate uses one reviewer on Sonnet Medium with Terra and Hydrogen Medium fallbacks and archive extraction", async () => {
 	const gate = await Bun.file(`${dir}/skills/rqw-gate/SKILL.md`).text();
 	const at = model => gate.indexOf(`model: "${model}"`);
 	expect(at("anthropic/claude-sonnet-5-5:medium")).toBeGreaterThan(-1);
-	expect(at("google-ai-ultra/gemini-4-hydrogen:medium")).toBeGreaterThan(at("anthropic/claude-sonnet-5-5:medium"));
-	expect(at("openai-codex/gpt-6.1-terra:medium")).toBeGreaterThan(at("google-ai-ultra/gemini-4-hydrogen:medium"));
+	expect(at("openai-codex/gpt-6.1-terra:medium")).toBeGreaterThan(at("anthropic/claude-sonnet-5-5:medium"));
+	expect(at("google-ai-ultra/gemini-4-hydrogen:medium")).toBeGreaterThan(at("openai-codex/gpt-6.1-terra:medium"));
 	expect(gate).toContain('omit `agent`');
 	expect(gate).toContain('const rows = await archive.messages(session, { kinds: ["user", "assistant", "call", "result"], limit: 10000, silent: true })');
 	expect(gate).not.toMatch(/lost\.md|extra\.md|highreview|rqw-contract|## Owner words|## Claims/);
@@ -45,4 +45,19 @@ test("the module holds only README and the two SKILL.md texts", async () => {
 		"skills/blindreview/SKILL.md",
 		"skills/rqw-gate/SKILL.md",
 	]);
+});
+
+test("rqw-reviewer evals.json obeys unified D-257 schema", async () => {
+	const doc = await Bun.file(`${import.meta.dir}/evals.json`).json();
+	expect(doc.skill_name).toBe("blindreview");
+	expect(doc.evals.length).toBeGreaterThanOrEqual(3);
+	expect(doc.evals.some(item => item.should_trigger === true)).toBe(true);
+	expect(doc.evals.some(item => item.should_trigger === false)).toBe(true);
+	for (const item of doc.evals) {
+		expect(item.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+		expect(typeof item.should_trigger).toBe("boolean");
+		expect(Array.isArray(item.files)).toBe(true);
+		expect(item.assertions.length).toBeGreaterThanOrEqual(2);
+		expect(item.assertions.length).toBeLessThanOrEqual(4);
+	}
 });

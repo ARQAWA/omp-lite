@@ -27,9 +27,9 @@ description: "Используй этот скилл, когда нужно пе
 |роль|модель и порядок приоритета|
 |---|---|
 |Ведущая|текущая разрешённая модель сессии (R0, `contract.json`, `DECISIONS.md`, `verify`, `install`, `probe`, `manage_skill`)|
-|Воркеры R1 (плоско в параллель)|`anthropic/claude-sonnet-5-5:medium` -> `google-ai-ultra/gemini-4-hydrogen:medium` -> `openai-codex/gpt-6.1-terra:medium`|
+|Воркеры R1 (плоско в параллель)|`anthropic/claude-sonnet-5-5:medium` -> `openai-codex/gpt-6.1-terra:medium` -> `google-ai-ultra/gemini-4-hydrogen:medium`|
 |Код-ревью (другое семейство от ведущей)|первая модель вне семейства ведущей из списка: `anthropic/claude-sonnet-5-5:high` -> `openai-codex/gpt-6.1-terra:high` -> `google-ai-ultra/gemini-4-hydrogen:medium` (ведущая Anthropic берёт `terra:high`, иначе `sonnet:high`)|
-|`rqw-gate` / Живые пробы|`rqw-gate`: `anthropic/claude-sonnet-5-5:medium` -> `google-ai-ultra/gemini-4-hydrogen:medium` -> `openai-codex/gpt-6.1-terra:medium`; пробы: `sonnet-5-5:high` + `terra:medium` (`web_search` = `SKIP: Luna`)|
+|`rqw-gate` / Живые пробы|`rqw-gate`: `anthropic/claude-sonnet-5-5:medium` -> `openai-codex/gpt-6.1-terra:medium` -> `google-ai-ultra/gemini-4-hydrogen:medium`; пробы: `sonnet-5-5:high` + `terra:medium` (`web_search` = `SKIP: Luna`)|
 Отработавшего агента гаси: `write`, `path: proc://<id>/kill`, `content: ""`.
 
 ## Скрипты (`S=dev/agents/omp-upgrade/scripts`, `export OMP_UP=$(mktemp -d /tmp/omp-up-XXXXXX)`)
@@ -48,7 +48,7 @@ description: "Используй этот скилл, когда нужно пе
 - [ ] 2. Разбор: `bun $S/scan.js <old> <new>`, прочитать `$OMP_UP/scan.md`, `CHANGELOG.md` между тегами, отличия и `$OMP_UP/src-<new>`.
 - [ ] 3. План и Ворота 1: `$OMP_UP/PLAN.md` (`vsix: yes|no` + таблица) -> `blindreview` только при R1/R2.
 - [ ] 4. Сборка: `bump.js`, `reference.js`, параллельные воркеры R1, запись `D-<n>`, `verify.js` на отслеживаемом кандидате, Ворота 2 код-ревью R1 -> пачка фиксов -> дельта-ревью до 0 находок, коммит.
-- [ ] 5. Заморозка и Ворота 3: `verify.js` + `check.js --main <main>` + 1 финальный `blindreview` ДО merge и установки на Mac.
+- [ ] 5. Заморозка и Ворота 3: если дерево менялось после Ворот 2 — `verify.js`, затем `check.js --main <main>` + 1 финальный `blindreview` ДО merge и установки на Mac.
 - [ ] 6. Доставка: локальный `git merge --ff-only` -> Mac `omp update` + `install.js` -> параллельно `verify.js --runtime --no-tests` и `probe.js` -> обновление чисел в `D-<n>` и `check.js --repo <основной> --main <основной>` (автопроверка `verify-runtime.json` и `probe.json`) -> `git push origin main` -> условный VSIX через `release-ompcli-vsix` с вотчером -> уборка своего worktree и `$OMP_UP` + правило 38 -> квитанция (`PROCESS.md` п.27).
 
 ## Gotchas

@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const dir = `${import.meta.dir}/../../../../src/modules/rqw-skills`;
 const skillDir = `${dir}/skills/rqw-skill-design`;
@@ -40,7 +43,7 @@ test("rqw-skill-design SKILL.md obeys agentskills.io limits and stays offline", 
 	expect(raw).toContain("TRIGGER: NONE");
 	expect(raw).toContain("without_skill");
 	expect(raw).toContain("old_skill");
-	expect(raw).toContain("/tmp/skill-eval-<skill-name>-<id>-<run_tag>");
+	expect(raw).toContain("/tmp/skill-eval-<run_tag>-<id>");
 });
 
 test("lazy-load reference map line ranges match actual verbatim reference files", async () => {
@@ -85,6 +88,50 @@ test("evals.json obeys unified schema with regression and near-miss coverage", a
 	}
 });
 
-test("the module holds markdown texts only", async () => {
-	expect((await Array.fromAsync(new Bun.Glob("**").scan(dir))).filter(file => !file.endsWith(".md"))).toEqual([]);
+test("lplan SKILL.md, render.js, and evals.json obey contract", async () => {
+	const lplanDir = `${dir}/skills/lplan`;
+	const raw = await Bun.file(`${lplanDir}/SKILL.md`).text();
+	const front = Bun.YAML.parse(raw.split("---")[1]);
+	expect(front.name).toBe("lplan");
+	expect(front.description).toContain("прожарь задачу");
+	expect(raw).not.toContain("reminder.md");
+	const doc = await Bun.file(`${import.meta.dir}/lplan/evals.json`).json();
+	expect(doc.skill_name).toBe("lplan");
+	expect(doc.evals.length).toBeGreaterThanOrEqual(3);
+	expect(doc.evals.some(item => item.should_trigger === true)).toBe(true);
+	expect(doc.evals.some(item => item.should_trigger === false)).toBe(true);
+	for (const item of doc.evals) {
+		expect(item.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+		expect(item.assertions.length).toBeGreaterThanOrEqual(2);
+		expect(item.assertions.length).toBeLessThanOrEqual(4);
+	}
+	const tmp = mkdtempSync(join(tmpdir(), "lplan-test-"));
+	try {
+		const out = join(tmp, "round-1.html");
+		const payload = JSON.stringify({
+			round: 1,
+			task: "тест",
+			context: "контекст",
+			proposals: [
+				{ proposal: "первый", title: "почему?", rationale: "причина", alternatives: ["вариант А", "вариант Б"] },
+				{ proposal: "второй", title: "зачем?", rationale: "основа", alternatives: ["вариант В"] },
+			],
+		});
+		const run = Bun.spawnSync(["bun", `${lplanDir}/scripts/render.js`, out], { stdin: new TextEncoder().encode(payload) });
+		expect(run.exitCode).toBe(0);
+		const html = readFileSync(out, "utf8");
+		expect(html).toContain('id="p1"');
+		expect(html).toContain('id="p2"');
+		expect(html).not.toMatch(/<details\b[^>]*\bopen\b/i);
+		expect(html).toContain("function openTarget()");
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
+});
+
+test("the module holds only markdown texts plus lplan renderer", async () => {
+	expect((await Array.fromAsync(new Bun.Glob("**").scan(dir))).filter(file => !file.endsWith(".md")).sort()).toEqual([
+		"skills/lplan/fallback-render.html",
+		"skills/lplan/scripts/render.js",
+	]);
 });

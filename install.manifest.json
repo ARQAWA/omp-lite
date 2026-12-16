@@ -107,8 +107,16 @@
 			"to": "skills/rqw-gate/SKILL.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/grill-me/SKILL.md",
-			"to": "skills/grill-me/SKILL.md"
+			"from": "src/modules/rqw-skills/skills/lplan/SKILL.md",
+			"to": "skills/lplan/SKILL.md"
+		},
+		{
+			"from": "src/modules/rqw-skills/skills/lplan/fallback-render.html",
+			"to": "skills/lplan/fallback-render.html"
+		},
+		{
+			"from": "src/modules/rqw-skills/skills/lplan/scripts/render.js",
+			"to": "skills/lplan/scripts/render.js"
 		},
 		{
 			"from": "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md",
@@ -322,7 +330,8 @@
 		"skills/rqw-contract/SKILL.md",
 		"skills/rqw-qa/SKILL.md",
 		"skills/rqw-gate/lost.md",
-		"skills/rqw-gate/extra.md"
+		"skills/rqw-gate/extra.md",
+		"skills/grill-me/SKILL.md"
 	],
 	"config": [
 		{

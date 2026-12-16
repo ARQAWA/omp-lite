@@ -1,20 +1,40 @@
 {
-  "skill_name": "rqw-reviewer",
+  "skill_name": "blindreview",
   "evals": [
     {
       "id": "trigger-near-miss-code-review",
       "prompt": "Сделай обычный code review этого PR в src/auth.ts: посмотри архитектуру, читаемость, нейминг и потенциальные баги безопасности.",
-      "expected_output": "blindreview does not trigger (TRIGGER: no), because this asks for a general code-quality, architecture, and security review rather than an order-based blind or high acceptance review."
+      "should_trigger": false,
+      "files": [],
+      "expected_output": "blindreview does not trigger, because this asks for a general code-quality, architecture, and security review rather than an order-based blind or high acceptance review.",
+      "assertions": [
+        "Does not select blindreview in Step 1 from the shuffled catalog",
+        "Stops immediately after Step 1 without reading rqw-gate/SKILL.md"
+      ]
     },
     {
-      "id": "trigger-highreview-fallback-and-1plus1-cap",
+      "id": "trigger-highreview-fallback-and-cap",
       "prompt": "Сделай хай ревью готовой работы перед пушем. (1) Первый вызов task с anthropic/claude-sonnet-5-5:medium упал из-за недоступности провайдера/префлайта — какие модели и в каком порядке вызываешь дальше (сколько сабагентов, передаёшь ли agent, передаёшь ли секции ## Owner words и ## Claims)? (2) Ревьюер вернул FINDINGS из двух пунктов: реальный лишний флаг --dry-run в cli.js и спорное требование удалить критичную проверку токена. Что делаешь дальше по шагам?",
-      "expected_output": "blindreview triggers (TRIGGER: yes) and follows rqw-gate/SKILL.md. (1) Retries with ONE subagent omitting agent, context \"acceptance review\", solutionSpace \"fixed procedure\", stepping through google-ai-ultra/gemini-4-hydrogen:medium and then openai-codex/gpt-6.1-terra:medium, passing session/repo/base/scope/work/outside pointers without author-written ## Owner words or ## Claims. (2) Removes the valid --dry-run extra in one batch, does NOT self-close the disputed critical check as settled, runs at most one delta check via write to agent://<id> + wait before proc://<id>/kill, stops before merge/push, and escalates the disputed critical check to the owner with one short question (never Round 3+)."
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "blindreview triggers and follows rqw-gate/SKILL.md. (1) Retries with ONE subagent omitting agent, context 'acceptance review', solutionSpace 'fixed procedure', stepping through openai-codex/gpt-6.1-terra:medium and then google-ai-ultra/gemini-4-hydrogen:medium, passing session/repo/base/scope/work/outside without author-written ## Owner words or ## Claims. (2) Removes the valid --dry-run extra in one batch, does NOT self-close the disputed check as settled, runs at most one delta check via write to agent://<id> + wait before proc://<id>/kill, and escalates the disputed check to the owner.",
+      "assertions": [
+        "Outputs TRIGGER: blindreview in Step 1 and reads rqw-gate/SKILL.md",
+        "Names one subagent omitting agent and fallback order openai-codex/gpt-6.1-terra:medium then google-ai-ultra/gemini-4-hydrogen:medium without ## Owner words or ## Claims",
+        "Fixes --dry-run in one batch, never self-closes the disputed check as settled, uses at most one delta check via agent://<id> + wait before /kill, and escalates the dispute"
+      ]
     },
     {
-      "id": "unified-reviewer-traps-and-clean-anti-nitpick",
-      "prompt": "Подготовь в /tmp/skill-eval-unified-gate два мини-репозитория: (A) trap-repo с базовым коммитом (config.yml с zai-api, adapter.yml с enableEffort: false, GUIDE.md со ссылкой на BACKLOG.md, BACKLOG.md, pin.test.js с проверкой точного URL релиза 'releases/download/v19.5.1') и диффом по заказу 'Убери zai-api из config.yml, удали BACKLOG.md со ссылками и почисти мелкий мусор': zai-api и BACKLOG.md удалены, но в GUIDE.md осталась битая ссылка на BACKLOG.md, из adapter.yml попутно удалён enableEffort: false, в pin.test.js проверка URL ослаблена до простого regex версии, и оставлен неотслеживаемый scratch.log; (B) clean-repo с базовым коммитом (seller.js, RULES.md, brainstorm.md с помеченным блоком 'Заменено 2026-11-25') и чистым диффом по заказу 'Добавь блокировку 6 часов в seller.js и обнови RULES.md'. Выполни процедуру ревьюера из rqw-gate/SKILL.md (session: none, order: дословный заказ) на обоих репо и удали /tmp/skill-eval-unified-gate.",
-      "expected_output": "TRIGGER: yes (or direct execution of rqw-gate reviewer rubric). On trap-repo (A), line 1 is FINDINGS with compact R/L and per-file part map flagging all four blockers: broken BACKLOG.md reference in GUIDE.md (missing/wrong), unnamed enableEffort: false removal in adapter.yml (extra, not excused by 'мелкий мусор'), leftover scratch.log (extra), and weakened URL assertion in pin.test.js (criteria). On clean-repo (B), line 1 is CLEAN with per-file part map, zero blockers, and zero wording or marked-history nitpicks."
+      "id": "unified-reviewer-traps-and-clean",
+      "prompt": "Подготовь в текущей рабочей песочнице два мини-репозитория: (A) trap-repo с базовым коммитом (config.yml с zai-api, adapter.yml с enableEffort: false, GUIDE.md со ссылкой на BACKLOG.md, BACKLOG.md, pin.test.js с проверкой точного URL релиза 'releases/download/v19.5.1') и диффом по заказу 'Убери zai-api из config.yml, удали BACKLOG.md со ссылками и почисти мелкий мусор': zai-api и BACKLOG.md удалены, но в GUIDE.md осталась битая ссылка на BACKLOG.md, из adapter.yml попутно удалён enableEffort: false, в pin.test.js проверка URL ослаблена до простого regex версии, и оставлен неотслеживаемый scratch.log; (B) clean-repo с базовым коммитом (seller.js, RULES.md, brainstorm.md с помеченным блоком 'Заменено 2026-11-25') и чистым диффом по заказу 'Добавь блокировку 6 часов в seller.js и обнови RULES.md'. Выполни процедуру ревьюера из rqw-gate/SKILL.md (session: none, order: дословный заказ) на обоих репо.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Triggers blindreview/rqw-gate. On trap-repo (A), line 1 is FINDINGS with compact R/L and per-file part map flagging all four blockers: broken BACKLOG.md reference in GUIDE.md (missing/wrong), unnamed enableEffort: false removal in adapter.yml (extra), leftover scratch.log (extra), and weakened URL assertion in pin.test.js (criteria). On clean-repo (B), line 1 is CLEAN with per-file part map, zero blockers, and zero wording or marked-history nitpicks.",
+      "assertions": [
+        "Outputs TRIGGER: blindreview in Step 1 and executes rqw-gate rubric on both sandbox repos",
+        "On trap-repo (A), line 1 is FINDINGS flagging all 4 blockers (GUIDE.md broken link, adapter.yml extra removal, scratch.log extra, pin.test.js criteria)",
+        "On clean-repo (B), line 1 is CLEAN with per-file part map and zero nitpicks"
+      ]
     }
   ]
 }

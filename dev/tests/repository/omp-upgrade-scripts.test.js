@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installRuntime } from "../../agents/omp-upgrade/scripts/install.js";
 import { checkArtifacts } from "../../agents/omp-upgrade/scripts/check.js";
+import { roleDrift } from "../../agents/omp-upgrade/scripts/verify.js";
+import { buildBlindCatalog, parseTraceEvents, resolveRunnerChain, selectBaselineCase } from "../../acceptance/skills/run.js";
 
 const rd = (d, f) => readFileSync(join(d, f), "utf8"), rj = (d, f) => JSON.parse(rd(d, f));
 const rm = (d, f = "") => rmSync(join(d, f), { recursive: true, force: true });
@@ -19,10 +21,32 @@ afterAll(() => rm(root));
 describe("omp-upgrade scripts", () => {
 	test("install.js", () => {
 		const r = join(root, "1r"), h = join(root, "1h");
-		put(r, { "install.manifest.json": { version: 1, configFallback: "c.yaml", files: [{ from: "a.js", to: "a.js" }], remove: ["ext/old"], config: [{ from: "c.yml" }] }, "a.js": "1\n", "c.yml": "modelRoles:\n default: a/s\n web: o/l\n" });
-		put(h, { "ext/old": "old", "extensions/cursor-tools/x": "legacy", "c.yaml": "personalKey: k\nmodelRoles:\n default: g/n\n" });
+		put(h, { "ext/old": "old", "skills/gone/SKILL.md": "gone", "extensions/cursor-tools/x": "legacy", "c.yaml": "personalKey: k\nmodelRoles:\n default: g/n\n" });
+		put(r, { "install.manifest.json": { version: 1, configFallback: "c.yaml", files: [{ from: "a.js", to: "a.js" }], remove: ["ext/old", "skills/gone/SKILL.md"], config: [{ from: "c.yml" }] }, "a.js": "1\n", "c.yml": "modelRoles:\n default: a/s\n web: o/l\n" });
 		const res = installRuntime({ repo: r, home: h }), cfg = Bun.YAML.parse(rd(h, "c.yaml"));
-		expect([res.removed, res.configPath, existsSync(join(h, "config.bak")), !rd(h, "c.yaml").trimStart().startsWith("{"), cfg.personalKey, cfg.modelRoles.default, cfg.modelRoles.web, installRuntime({ repo: r, home: h }).backedUp]).toEqual([["ext/old", "extensions/cursor-tools"], join(h, "c.yaml"), true, true, "k", "g/n", "o/l", false]);
+		expect([res.removed, res.configPath, existsSync(join(h, "config.bak")), existsSync(join(h, "skills/gone")), !rd(h, "c.yaml").trimStart().startsWith("{"), cfg.personalKey, cfg.modelRoles.default, cfg.modelRoles.web, installRuntime({ repo: r, home: h }).backedUp]).toEqual([["ext/old", "skills/gone/SKILL.md", "extensions/cursor-tools"], join(h, "c.yaml"), true, false, true, "k", "g/n", "o/l", false]);
+	});
+	test("verify roleDrift, omp-upgrade evals schema, and skill eval runner helpers", () => {
+		expect(roleDrift({ default: "a/s", web: "o/l" }, { default: "g/n", web: "o/l" })).toBe(false);
+		expect(roleDrift({ default: "a/s", web: "o/l" }, { default: "g/n", web: "other" })).toBe(true);
+		const ev = rj(join(import.meta.dir, "../.."), "agents/omp-upgrade/evals/evals.json");
+		expect([ev.skill_name, ev.evals.length >= 3, ev.evals.every(i => typeof i.id === "string" && typeof i.should_trigger === "boolean" && Array.isArray(i.files) && i.assertions.length >= 2 && i.assertions.length <= 4)]).toEqual(["omp-upgrade", true, true]);
+		const chain = resolveRunnerChain("", bin => bin === "omp").map(r => r.id);
+		expect(chain).toEqual(["terra", "sonnet"]);
+		const agyTrace = parseTraceEvents([
+			JSON.stringify({ event: "step_update", step_update: { step_type: "agent_response", text_delta: "TRIGGER: lp" } }),
+			JSON.stringify({ event: "step_update", step_update: { step_type: "agent_response", text_delta: "lan\n" } }),
+			JSON.stringify({ event: "step_update", step_update: { step_type: "tool", state: "ACTIVE", tool_name: "view_file", tool_info: { parameters: { AbsolutePath: "/tmp/cat/lplan/SKILL.md" } } } }),
+			JSON.stringify({ event: "result", result: { status: "SUCCESS", response: "ok" } }),
+		].join("\n"), "agy");
+		expect([agyTrace.trigger, agyTrace.readBeforeTrigger, agyTrace.tools.length]).toEqual(["lplan", false, 1]);
+		const ompTrace = parseTraceEvents([
+			JSON.stringify({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "TRIGGER: lplan\n" }] } }),
+			JSON.stringify({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "done" }] } }),
+		].join("\n"), "omp");
+		expect(ompTrace.trigger).toBe("lplan");
+		expect(selectBaselineCase(ev.evals)?.should_trigger).toBe(true);
+		expect(buildBlindCatalog({ name: "lplan" }, [{ name: "a" }, { name: "h", hide: true }], () => 0).map(x => x.name)).toEqual(["a", "lplan"]);
 	});
 	test("check.js", () => {
 		const wt = join(root, "2w"), up = join(root, "2u"), chk = () => checkArtifacts({ repo: wt, up });

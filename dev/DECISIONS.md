@@ -4105,7 +4105,7 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 3. **Два скрипта автоматизации:** добавлены `dev/agents/omp-upgrade/scripts/install.js` (установка рантайма на Mac по `install.manifest.json`, сохранение `config.bak`, личных ключей, `modelRoles.default` и формата YAML через `Bun.YAML.stringify`) и `dev/agents/omp-upgrade/scripts/check.js` (сверка чистоты git/`dist`, `scan.md -> PLAN.md`, диффа, записи D, `verify.md`/`probe.md` и `ROADMAP.md`).
 4. **Условный выпуск VSIX:** в `SKILL.md`, `references/delivery.md`, `references/risk.md` и `dev/PROCESS.md` п. 38 выпуск VSIX ограничен случаями, когда без нового `omp.exe` или правок `vscode/` харнес на VDI не взлетит. `bump.js` без `--vsix` не трогает `runtime.json` и `vscode/package.json` (кнопка `Update` на VDI продолжает работать); `verify.js` проверяет пин по `pin.version`; тест `dev/tests/repository/rqw-windows-pack.test.js` отвязан от зашитой версии `19.5.1`. Когда VSIX нужен, после `merge` идёт публикация + сразу отчёт по Mac, а ожидание `validated`, запись D и удаление `dist/` ведёт фоновый bash-вотчер на 0 токенов.
 
-**Основание:** владелец, прожарка `grill-me` по итогам анализа сессий `01a262d0` (14 коммитов Неона) и `01a2684b` (88 мин Астры), уточнения по полному исключению `astra`, `sol`, `luna`, `haiku` и условию выпуска VSIX. Переделка механики кнопки `Update` в `vscode/index.js` оставлена отдельной задачей вне этого изменения.
+**Основание:** владелец, прожарка по итогам анализа сессий `01a262d0` (14 коммитов Неона) и `01a2684b` (88 мин Астры), уточнения по полному исключению `astra`, `sol`, `luna`, `haiku` и условию выпуска VSIX. Переделка механики кнопки `Update` в `vscode/index.js` оставлена отдельной задачей вне этого изменения.
 
 **Механика OMP 19.5.1** (`~/ai-project/omp-src`, тег `v19.5.1`): продуктовый код `src/` не менялся; правки только в `dev/agents/omp-upgrade/`, `dev/PROCESS.md` (п. 38) и `dev/tests/repository/`.
 
@@ -4186,10 +4186,6 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 
 **Носители:** `src/modules/rqw-reviewer/{README.md,skills/rqw-gate/SKILL.md}` (удалены `skills/rqw-gate/{lost,extra}.md`), `src/modules/README.md`, `install.manifest.json`, `dev/tests/install/manifest.test.js`, `dev/tests/harness/rqw-reviewer/{rqw-reviewer.test.js,evals.json}`, `dev/agents/omp-upgrade/{SKILL.md,references/reviews.md}`, `dev/DECISIONS.md`.
 
-## D-252 — grill-me из Antigravity
-
-По заказу владельца перенесён блок `<GRILL_ME>` из шага 181 сессии Antigravity `933867e8`. Внутри заменено только имя инструмента `ask_question` на `ask`. Вход `/skill:grill-me` через `rqw-skills` и манифест. OMP 19.5.1: `packages/coding-agent/src/{modes/skill-command.ts,tools/ask.ts}`.
-
 ## D-253 — rqw-skill-design: ветка read-only анализа без записи файлов и прогона эвалов
 
 **Решение:** в `src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md` добавлен режим `Analyze (read-only)` синхронно с переносом скилла в `harness-mini`. При запросе только на анализ, аудит или предложения оптимизации без заказа на правки агент загружает нужные секции `references/` и целевой скилл, даёт ответ по фактам и пропускает разделы 2 и 3 (без записи файлов, без создания `evals/evals.json` и без прогона эвалов). В режимах `Create` и `Edit / Optimize` запись файлов и параллельный прогон 2–3 реальных эвалов остаются обязательными. Обновлены `src/modules/rqw-skills/README.md`, `dev/tests/harness/rqw-skills/rqw-skills.test.js` и `dev/tests/harness/rqw-skills/evals.json` (добавлен сценарий `analyze-readonly-no-writes`, всего 3 сценария).
@@ -4246,3 +4242,21 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Проверка:** `bun test dev/tests` 170 pass, 0 fail (20 файлов); `verify.js --no-tests` 225 из 225 PASS (+ composer PASS); финальный параллельный прогон 5 воркеров (`analyze-readonly-no-writes` PASS, `create-from-session-part` PASS, `near-miss-agents-md-gotchas` PASS `TRIGGER: NONE`, `edit-and-optimize-skill` PASS 4/3/2 ассертов против `HEAD` `old_skill` 0/0/0); независимое ревью и согласование `Carbon 4 medium` (`agy` APPROVED), `Neon 4 medium` (`agy` APPROVED), `Fable 5.2 medium` (`omp` 1 блокер `DECISIONS.md` закрыт этой записью).
 
 **Носители:** `src/modules/rqw-skills/{README.md,skills/rqw-skill-design/SKILL.md}`, `dev/tests/harness/rqw-skills/{evals.json,rqw-skills.test.js,fixtures/deploy-helper/{SKILL.md,evals/evals.json}}`, `dev/DECISIONS.md`.
+
+## D-258 — Встроенный lplan, раннер эвалов и оптимизация правил разработки
+
+**Решение:**
+1. **`lplan` в `rqw-skills`:** прежнее интервью полностью вычищено из `src/modules/rqw-skills/`, `dev/tests/harness/rqw-skills/`, `README.md`, `DECISIONS.md` и добавлено в `remove` (`skills/grill-me/SKILL.md`) в `install.manifest.json` для зачистки установленных машин. В `src/modules/rqw-skills/skills/lplan/` встроены `SKILL.md`, `fallback-render.html` и `scripts/render.js` (рендер HTML-карточек в системную временную папку, `dev/tests/harness/rqw-skills/lplan/evals.json`).
+2. **Раннер живых эвалов скиллов (`dev/acceptance/skills/run.js`):** переносимый раннер `evals.json` со слепым перемешанным каталогом, нейтральной песочницей `/tmp/skill-eval-<run_tag>-*` (имя скилла убрано из пути в `rqw-skill-design` и копии `~/.gemini/config/skills/rqw-skill-design/SKILL.md`), `+1` baseline (`old_skill` из `HEAD` / `without_skill`), парсингом всех сообщений и проверкой чтения до `TRIGGER:`. Цепочка моделей по доступности: `agy` `gemini-4-hydrogen-low` -> `omp` `openai-codex/gpt-6.1-terra:medium` -> `omp` `anthropic/claude-sonnet-5-5:medium`.
+3. **Правила и маршруты (`dev/PROCESS.md`, `INSTALL.md`, `dev/agents/README.md`, `dev/README.md`):**
+   - `PROCESS.md`: согласование промптов/скиллов после правок и локальных проверок с `Neon medium` и `Astra 6.3 medium` (фолбэк `Opus 5.5 medium`) вместо `Fable`; записи `DECISIONS`/`README`/`INSTALL`/манифеста по задаче едут в ветке задачи до ревью; `verify.js` только для `omp-upgrade` и правок манифеста; установка на Mac через `install.js`; разделение проверок документации и скиллов в п. 17–18.
+   - Фолбэки `omp` `task` (`rqw-gate/SKILL.md`, `omp-upgrade/SKILL.md`, `task.md`): `anthropic/claude-sonnet-5-5:medium -> openai-codex/gpt-6.1-terra:medium -> google-ai-ultra/gemini-4-hydrogen:medium`.
+   - Фиксы `omp-upgrade`: удаление пустых директорий в `install.js`, проверка `modelRoles` (`web`/`dictation`, кроме `default`) через `roleDrift` в `verify.js`, поддержка `config.yaml` в `probe.js`, дельта-ревью по рабочему дереву и пропуск повторного `verify.js` в `reviews.md`, миграция `rqw-reviewer/evals.json` и `omp-upgrade/evals/evals.json` на схему `D-257`.
+
+**Основание:** сессия Antigravity `76c41726-3d98-41f5-9df7-0580451c7114` (раунды 1–2 `lplan`, ревью `Astra 6.3 medium` и `Opus 5.5 medium`). **Уточняет:** `D-251`, `D-255`, `D-257`.
+
+**Механика OMP 19.5.1:** `packages/coding-agent/src/{config/model-settings.ts,prompts/skills/user-invocation.md,internal-urls/skill-protocol.ts,modes/print-mode.ts}`.
+
+**Проверка:** `bun test dev/tests` 173 pass, 0 fail (20 файлов); `verify.js --no-tests` 225 из 225 PASS (+ composer PASS); живой прогон `dev/acceptance/skills/run.js` на `lplan/evals.json` через `agy` (`gemini-4-hydrogen-low`) 4/4 PASS (`round-1-proposals-html-no-edits`, `round-2-terse-cyrillic-choice`, `near-miss-blindreview-finished-work`, `baseline-without_skill`).
+
+**Носители:** `install.manifest.json`, `INSTALL.md`, `src/modules/README.md`, `src/modules/rqw-skills/{README.md,skills/lplan/{SKILL.md,fallback-render.html,scripts/render.js},skills/rqw-skill-design/SKILL.md}`, `src/modules/rqw-reviewer/{README.md,skills/rqw-gate/SKILL.md}`, `dev/{README.md,PROCESS.md,DECISIONS.md,agents/README.md}`, `dev/acceptance/{README.md,skills/{run.js,README.md}}`, `dev/agents/omp-upgrade/{SKILL.md,evals/evals.json,references/{reviews,task}.md,scripts/{install,probe,verify}.js}`, `dev/tests/{install/manifest.test.js,repository/omp-upgrade-scripts.test.js,harness/rqw-reviewer/{evals.json,rqw-reviewer.test.js},harness/rqw-skills/{evals.json,rqw-skills.test.js,lplan/evals.json}}`.

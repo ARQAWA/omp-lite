@@ -4,6 +4,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { arg, check, composer, contract, json, read, release, report, run, runAsync, settingsOfAsync, TMP } from "./lib.js";
 
+export const roleDrift = (want = {}, got = {}) => Object.entries(want ?? {}).some(([k, v]) => k !== "default" && JSON.stringify(got?.[k]) !== JSON.stringify(v));
+
+if (import.meta.main) {
 const repo = resolve(arg("--repo", process.cwd())), flag = name => process.argv.includes(name);
 const version = read(`${repo}/INSTALL.md`).match(/omp\/(\d+\.\d+\.\d+)/)[1];
 const { rows, bin, list, manifest } = await check(version, repo), row = (id, ok, detail = "") => rows.push({ id, ok: Boolean(ok), detail: ok ? "" : String(detail) });
@@ -40,7 +43,7 @@ if (flag("--runtime")) {
 	const left = manifest.remove.filter(path => existsSync(`${home}/${path}`));
 	row("удалённых путей в рантайме нет", !left.length, left.join(", "));
 	// Effective values of the installed config against the staged one (the list of check); the default model belongs to the machine.
-	const drift = Object.keys(list).filter(id => id !== "modelRoles" && JSON.stringify(live[id]?.value) !== JSON.stringify(list[id].value));
+	const drift = Object.keys(list).filter(id => (id === "modelRoles" ? roleDrift(list[id]?.value, live[id]?.value) : JSON.stringify(live[id]?.value) !== JSON.stringify(list[id].value)));
 	row("настройки рантайма равны фрагментам", !drift.length, drift.join(", "));
 }
 
@@ -51,3 +54,4 @@ writeFileSync(`${TMP}/${flag("--runtime") ? "verify-runtime.json" : "verify.json
 console.log(report(`ворота, OMP ${version}, ${repo}`, rows));
 if (composerRow.ok) console.log(`- PASS ${composerRow.id}`);
 process.exit(code);
+}

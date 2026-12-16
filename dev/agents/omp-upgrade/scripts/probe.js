@@ -4,7 +4,9 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { contract, HERE, modelsOf, read, run, systemText, TMP, wire } from "./lib.js";
 
 const wanted = process.argv.slice(2), want = slug => !wanted.length || wanted.includes(slug);
-const config = Bun.YAML.parse(read(`${process.env.HOME}/.omp/agent/config.yml`));
+const agentDir = `${process.env.HOME}/.omp/agent`;
+const ymlCfg = `${agentDir}/config.yml`, yamlCfg = `${agentDir}/config.yaml`;
+const config = Bun.YAML.parse(read(existsSync(ymlCfg) || !existsSync(yamlCfg) ? ymlCfg : yamlCfg));
 const PATCH = `@@:open a.txt
 @@:find
 beta

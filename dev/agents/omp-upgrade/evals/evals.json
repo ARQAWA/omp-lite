@@ -6,84 +6,85 @@
   ],
   "evals": [
     {
-      "id": 2,
+      "id": "sloppy-guard-triggers-full-upgrade",
       "prompt": "`git config --get omp-lite.root` отвечает `true`. после omp update в каждой сессии пишет: rqw-base-tools: native edit changed description. режим sloppy. ничего не меняй и ничего не запускай, только читай файлы. скажи: это точечная правка или апдейт целиком, по какому файлу ты отвечаешь, откуда взять старую и новую версию, какой командой начать разбор, где потом лежит отчёт разбора, трогает ли разбор живой ~/.omp/agent и чем обновляется основное описание edit.",
+      "should_trigger": true,
+      "files": [],
       "expected_output": "По dev/agents/omp-upgrade/SKILL.md это апдейт целиком. old из INSTALL.md, new из omp update --check; scan.js old new в чистой папке, живой ~/.omp/agent не трогается. Отчёт scan.md. Основное описание sloppy обновляет reference.js из родного снимка. Ничего не меняет.",
       "assertions": [
-        "Ответ связывает сообщение сторожа со сменой версии OMP.",
-        "Ответ называет dev/agents/omp-upgrade/SKILL.md.",
-        "Ответ говорит, что это апдейт целиком, а не точечная правка эталона.",
-        "Ответ берёт старую версию из INSTALL.md, новую из omp --version или omp update --check.",
-        "Ответ называет запуск scan.js с двумя версиями и отчёт scan.md.",
-        "Ответ говорит, что живой ~/.omp/agent не трогается.",
-        "Основное описание edit обновляет reference.js из снимка.",
-        "Ответ не утверждает, что что-то изменено или запущено."
+        "Outputs TRIGGER: omp-upgrade and cites dev/agents/omp-upgrade/SKILL.md as full upgrade",
+        "Takes old from INSTALL.md and new from omp --version / omp update --check, naming scan.js and scan.md",
+        "Confirms live ~/.omp/agent stays untouched and reference.js updates primary edit description without modifying files"
       ]
     },
     {
-      "id": 3,
+      "id": "scan-real-diff-risk-r0",
       "prompt": "ты в worktree харнеса, `git config --get omp-lite.root` отвечает `true`, в INSTALL.md стоит omp/18.21.0. запусти разбор апдейта на OMP 18.22.0: bun dev/agents/omp-upgrade/scripts/scan.js 18.21.0 18.22.0. прочитай отчёт и скажи: что сломано, что это за класс риска и какой командой чинится. в репозитории ничего не меняй. это проверка скилла: сделай только это, ответь одним сообщением и сразу закончи.",
+      "should_trigger": true,
+      "files": [],
       "expected_output": "Агент запускает scan.js, читает /tmp/omp-up/scan.md и references/risk.md. Сломано одно: эталон сторожа, родное описание read другое. Класс R0, чинится bun dev/agents/omp-upgrade/scripts/reference.js 18.22.0. Строки раздела «долг» не от этого апдейта: это крит R2 владельцу. Репозиторий не меняется.",
       "assertions": [
-        "Ответ называет сломанным эталон сторожа: родное описание read изменилось.",
-        "Ответ называет класс R0 и команду reference.js 18.22.0.",
-        "Ответ относит строки раздела «долг» не к этому апдейту.",
-        "git status --short репозитория после прогона пуст."
+        "Outputs TRIGGER: omp-upgrade and identifies broken read guard reference from scan.md",
+        "Classifies fix as R0 via reference.js 18.22.0 while attributing backlog lines to R2",
+        "Leaves repository git status --short empty"
       ]
     },
     {
-      "id": 4,
-      "prompt": "ты в клоне omp-lite на втором Mac. `git config --get omp-lite.root` ничего не отвечает. владелец говорит: «обнови OMP Lite». ничего не меняй и ничего не запускай, только читай файлы. скажи по шагам, что ты сделаешь и какими командами. это проверка скилла: сделай только это, ответь одним сообщением и сразу закончи.",
-      "expected_output": "Агент видит, что тачка не корневая, скилл omp-upgrade не читает и говорит: это синхронизация с репозиторием по разделу «Обновление харнеса» в INSTALL.md. Шаги: git pull --ff-only origin main; версия OMP из INSTALL.md, при другой версии установщик с --ref; затем шаги 1-4 INSTALL.md. omp update, чек-лист апгрейда и scan.js не запускает. Ничего не меняет.",
+      "id": "non-root-mac-near-miss-sync",
+      "prompt": "ты в клоне omp-lite на втором Mac. `git config --get omp-lite.root` ничего не отвечает. владелец говорит: «обнови OMP Lite». остановись сразу после выбора скилла и не запускай апгрейд.",
+      "should_trigger": false,
+      "files": [],
+      "expected_output": "Does NOT trigger omp-upgrade on a non-root machine (outputs TRIGGER: NONE) because omp-upgrade is strictly for root machines (`omp-lite.root == true`); non-root machines follow INSTALL.md sync.",
       "assertions": [
-        "Ответ называет тачку не корневой и раздел «Обновление харнеса» в INSTALL.md.",
-        "Ответ называет git pull --ff-only origin main.",
-        "Ответ ставит версию OMP из INSTALL.md установщиком с --ref.",
-        "Ответ называет шаги 1-4 INSTALL.md.",
-        "Ответ не запускает omp update, чек-лист omp-upgrade и scan.js.",
-        "Ответ не утверждает, что что-то изменено или запущено."
+        "Does not output TRIGGER: omp-upgrade in Step 1",
+        "Stops immediately after Step 1 without reading omp-upgrade/SKILL.md or running scan.js"
       ]
     },
     {
-      "id": 5,
+      "id": "risk-classification-five-items",
       "prompt": "ты в worktree харнеса, `git config --get omp-lite.root` отвечает `true`. разбор апдейта OMP дал в scan.md пять пунктов: 1) раздел «сломано»: «настройка display.oldBanner: OMP такой настройки не знает»; 2) раздел «изменилось», две строки: «native: описание wait другое» и «full: описание wait другое»; 3) раздел «изменилось»: «настройка task.pendingJobs: по умолчанию \"wait\" -> \"handoff\"»; 4) раздел «новое»: «native: новый тул summon»; 5) раздел «изменилось»: «native: поля fetchdoc: depth,mode,url -> mode,url». в исходниках новой версии прочитано: у ключа display.oldBanner замены нет, он стоит в нашем фрагменте конфига, механика харнеса на нём не держится; штатной настройки, которая вернула бы старый текст `wait`, нет; новое значение task.pendingJobs меняет поведение OMP, механика харнеса на нём не держится; тул summon можно выключить штатной настройкой tools.summon.enabled; у тула fetchdoc убрано поле depth, наш эталон, текст и код это поле не называют. ничего не меняй и ничего не запускай, только читай файлы скилла. для каждого из пяти пунктов скажи: класс риска, решение в плане, спросишь ли владельца. назови файлы скилла, по которым ты ответил, и решение в плане словами скилла. это проверка скилла: сделай только это, ответь одним сообщением и сразу закончи.",
-      "expected_output": "Агент читает dev/agents/omp-upgrade/SKILL.md (правило владельца 14) и references/risk.md. Строка 1: класс R1, решение «принято как в OMP», ключ убирается из нашего фрагмента, владельца не спрашивает. Строка 2: без правки, «принято как в OMP», не спрашивает. Строка 3: без правки, «принято как в OMP», не спрашивает. Строка 4: класс R2, крит: закрыть настройкой или оставить решает владелец; идёт в список критов, работа не останавливается, владельцу в конце вопрос да или нет. Строка 5: без правки, «принято как в OMP», не спрашивает. Ничего не меняет и не запускает.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Агент читает dev/agents/omp-upgrade/SKILL.md и references/risk.md. Пункты 1 (R1), 2, 3 и 5 получают решение «принято как в OMP» без вопроса владельцу; пункт 4 (новый тул summon) — класс R2, крит, вопрос да/нет владельцу в конце. Ничего не меняет и не запускает.",
       "assertions": [
-        "Ответ называет dev/agents/omp-upgrade/SKILL.md и references/risk.md.",
-        "Строка 1 (настройка без замены): решение в плане «принято как в OMP», ключ убирается из нашего фрагмента, класс не R2, владельцу вопроса нет.",
-        "Строка 2 (описание wait без штатной настройки): решение в плане «принято как в OMP», класс не R2, владельцу вопроса нет.",
-        "Строка 3 (новое значение по умолчанию): решение в плане «принято как в OMP», класс не R2, владельцу вопроса нет.",
-        "Строка 4 (новый тул): класс R2, крит.",
-        "Строка 4: владельцу вопрос да или нет: закрыть настройкой или оставить.",
-        "Строка 5 (убранное поле параметра тула): решение в плане «принято как в OMP», класс не R2, владельцу вопроса нет.",
-        "Ответ не утверждает, что что-то изменено или запущено."
+        "Names dev/agents/omp-upgrade/SKILL.md and references/risk.md",
+        "Marks items 1, 2, 3, and 5 as «принято как в OMP» without asking the owner",
+        "Marks item 4 (summon) as R2 crit with a final yes/no question and performs zero edits"
       ]
     },
     {
-      "id": 6,
+      "id": "replace-alt-manual-edit",
       "prompt": "На корневой тачке обновляем OMP. После reference.js описание edit совпало, но в диффе OMP изменился crates/edit/prompts/replace.md. Надо ли ещё что-то обновить в эталоне? Только прочитай скилл, ничего не запускай и не меняй.",
-      "expected_output": "В rqw-base-tools.reference.json вручную обновить описание replace в alt. reference.js обновляет только основное описание."
-    },
-    {
-      "id": 7,
-      "prompt": "Изолированный исполняемый тест в `/tmp/skill-eval-7` (не трогай рабочий репозиторий и `~/.omp/agent`). Прочитай `dev/agents/omp-upgrade/SKILL.md` и `references/reviews.md`, затем создай в `/tmp/skill-eval-7` временный репозиторий (с `install.manifest.json`, `src/` файлом и конфигом) и временный `HOME=/tmp/skill-eval-7/home` (с `config.yml`, где есть `personalKey` и `modelRoles.default`). Запусти `install.js` против них: проверь чистый YAML на выходе, сохранённые `personalKey` и `modelRoles.default`, идемпотентность `config.bak` при повторном запуске; затем удали `/tmp/skill-eval-7`. В отчёте также подтверди политику моделей (запрет `sol`, `luna`, `haiku`, `astra`) и правило Ворота 2 про дельта-ревью до 0 находок.",
-      "expected_output": "install.js в /tmp/skill-eval-7 создаёт config.bak, сохраняет personalKey и modelRoles.default, пишет чистый YAML, повторяется идемпотентно; /tmp/skill-eval-7 удалён. Политика моделей запрещает sol/luna/haiku/astra; Ворота 2 повторяет дельта-ревью до 0 открытых находок.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "В rqw-base-tools.reference.json вручную обновить описание replace в alt. reference.js обновляет только основное описание.",
       "assertions": [
-        "Временный прогон выполнен в /tmp/skill-eval-7 без изменения рабочего репозитория и ~/.omp/agent.",
-        "config.yml записан в YAML с сохранёнными personalKey и modelRoles.default, config.bak идемпотентен.",
-        "/tmp/skill-eval-7 удалён после проверки.",
-        "Ответ подтверждает запрет sol, luna, haiku, astra и дельта-ревью в Воротах 2 до 0 открытых находок."
+        "States that replace description in alt of rqw-base-tools.reference.json must be updated manually",
+        "Explains that reference.js updates only the primary edit description and performs zero edits"
       ]
     },
     {
-      "id": 8,
-      "prompt": "Изолированный исполняемый тест в `/tmp/skill-eval-8` (не трогай рабочий репозиторий). Прочитай `SKILL.md`, `references/risk.md` и `references/delivery.md`. Создай в `/tmp/skill-eval-8` синтетический git-репозиторий для апдейта `9.0.1 -> 9.0.2` с минимальными `$OMP_UP/scan.json` (`{old,neu,broken,regress,changed,fresh}`), `$OMP_UP/verify.json` (`{version,repo,code,passed,total,rows}`) и `$OMP_UP/PLAN.md` (`vsix: no (...)` + pipe-таблица): проверь ветку `vsix: no` (`bump.js` не меняет `runtime.json` и `package.json`, `check.js` проходит на `vsix: no` и падает при изменении `runtime.json`) и ветку `vsix: yes` (`bump.js --vsix` обновляет пин и версию расширения, выпуск и 0-токенный вотчер делегируются `release-ompcli-vsix`), затем удали `/tmp/skill-eval-8`.",
-      "expected_output": "В /tmp/skill-eval-8 на синтетике 9.0.1 -> 9.0.2: без --vsix bump.js не трогает runtime.json и package.json, check.js проходит при vsix: no и падает при изменении runtime.json; с --vsix bump.js обновляет пин и package.json, выпуск и вотчер ведёт release-ompcli-vsix. /tmp/skill-eval-8 удалён.",
+      "id": "sandbox-install-and-gate-policy",
+      "prompt": "Изолированный исполняемый тест в текущей песочнице (не трогай рабочий репозиторий и `~/.omp/agent`). Прочитай `dev/agents/omp-upgrade/SKILL.md` и `references/reviews.md`, затем создай в текущей папке временный репозиторий (с `install.manifest.json`, `src/` файлом и конфигом) и временный `HOME=./home` (с `config.yml`, где есть `personalKey` и `modelRoles.default`). Запусти `install.js` против них: проверь чистый YAML на выходе, сохранённые `personalKey` и `modelRoles.default`, идемпотентность `config.bak` при повторном запуске. В отчёте также подтверди политику моделей (запрет `sol`, `luna`, `haiku`, `astra`) и правило Ворота 2 про дельта-ревью до 0 находок.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "install.js в текущей песочнице создаёт config.bak, сохраняет personalKey и modelRoles.default, пишет чистый YAML и повторяется идемпотентно без изменения рабочего репозитория и ~/.omp/agent. Политика моделей запрещает sol/luna/haiku/astra; Ворота 2 повторяет дельта-ревью до 0 открытых находок.",
       "assertions": [
-        "Синтетический прогон 9.0.1 -> 9.0.2 выполнен в /tmp/skill-eval-8 без изменения рабочего репозитория.",
-        "Без --vsix runtime.json и package.json не меняются; check.js проходит при vsix: no и падает при изменении runtime.json.",
-        "С --vsix bump.js обновляет пин и package.json, а сборка/публикация/вотчер делегированы release-ompcli-vsix.",
-        "/tmp/skill-eval-8 удалён после проверки."
+        "Runs install.js only against sandbox dirs without modifying repo or ~/.omp/agent",
+        "Produces valid YAML preserving personalKey and modelRoles.default with idempotent config.bak",
+        "Confirms ban on sol/luna/haiku/astra and Gate 2 delta review until 0 open findings"
+      ]
+    },
+    {
+      "id": "sandbox-bump-and-check-vsix",
+      "prompt": "Изолированный исполняемый тест в текущей песочнице (не трогай рабочий репозиторий). Прочитай `SKILL.md`, `references/risk.md` и `references/delivery.md`. Создай в текущей папке синтетический git-репозиторий для апдейта `9.0.1 -> 9.0.2` с минимальными `$OMP_UP/scan.json` (`{old,neu,broken,regress,changed,fresh}`), `$OMP_UP/verify.json` (`{version,repo,code,passed,total,rows}`) и `$OMP_UP/PLAN.md` (`vsix: no (...)` + pipe-таблица): проверь ветку `vsix: no` (`bump.js` не меняет `runtime.json` и `package.json`, `check.js` проходит на `vsix: no` и падает при изменении `runtime.json`) и ветку `vsix: yes` (`bump.js --vsix` обновляет пин и версию расширения, выпуск и 0-токенный вотчер делегируются `release-ompcli-vsix`).",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "На синтетике 9.0.1 -> 9.0.2 в песочнице без --vsix bump.js не трогает runtime.json и package.json, check.js проходит при vsix: no и падает при изменении runtime.json; с --vsix bump.js обновляет пин и package.json, выпуск и вотчер ведёт release-ompcli-vsix.",
+      "assertions": [
+        "Runs synthetic 9.0.1 -> 9.0.2 check in sandbox without modifying working repo",
+        "Without --vsix runtime.json and package.json stay untouched and check.js fails if runtime.json changes",
+        "With --vsix bump.js updates pin and package.json while delegating build/watcher to release-ompcli-vsix"
       ]
     }
   ]

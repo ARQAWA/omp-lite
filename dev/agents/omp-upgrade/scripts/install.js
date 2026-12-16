@@ -1,7 +1,7 @@
 // Installs the harness from a repo checkout into ~/.omp/agent, keeping personal config keys and YAML format.
 // bun install.js [--repo <checkout>] [--home <agentDir>]
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { cpSync, existsSync, mkdirSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { arg, copyManifestFiles, isMap, json, merge, read } from "./lib.js";
 
 const LEGACY = ["extensions/cursor-tools", "extensions/codex-web-run", "extensions/pi-voice-stt/src"];
@@ -22,7 +22,11 @@ export function installRuntime({ repo = process.cwd(), home = `${process.env.HOM
 	const removed = [];
 	for (const rel of manifest.remove ?? []) {
 		const dst = join(target, rel);
-		if (existsSync(dst)) { rmSync(dst, { force: true }); removed.push(rel); }
+		if (existsSync(dst)) {
+			rmSync(dst, { force: true });
+			removed.push(rel);
+			try { rmdirSync(dirname(dst)); } catch {}
+		}
 	}
 	for (const rel of LEGACY) {
 		const dst = join(target, rel);

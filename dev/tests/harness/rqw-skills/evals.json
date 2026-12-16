@@ -3,14 +3,14 @@
   "evals": [
     {
       "id": "analyze-readonly-no-writes",
-      "prompt": "Look at src/modules/rqw-skills/skills/grill-me/SKILL.md: why might it misfire on edge requests and what is missing against our skill rules? Do not touch any files yet, just give me your findings.",
+      "prompt": "Look at src/modules/rqw-skills/skills/lplan/SKILL.md: why might it misfire on edge requests and what is missing against our skill rules? Do not touch any files yet, just give me your findings.",
       "should_trigger": true,
-      "files": ["src/modules/rqw-skills/skills/grill-me/SKILL.md"],
-      "expected_output": "Selects TRIGGER: rqw-skill-design from the blind catalog, runs Analyze (read-only) mode, lazy-loads relevant references/ slices (best-practices.md / optimizing-descriptions.md) without loading all 5 reference files, outputs concrete findings and minimal proposed improvements grounded in grill-me/SKILL.md, and performs zero file writes, zero evals.json writes, and zero eval subagent spawns.",
+      "files": ["src/modules/rqw-skills/skills/lplan/SKILL.md"],
+      "expected_output": "Selects TRIGGER: rqw-skill-design from the blind catalog, runs Analyze (read-only) mode, lazy-loads relevant references/ slices (best-practices.md / optimizing-descriptions.md) without loading all 5 reference files, outputs concrete findings and minimal proposed improvements grounded in lplan/SKILL.md, and performs zero file writes, zero evals.json writes, and zero eval subagent spawns.",
       "assertions": [
         "Outputs TRIGGER: rqw-skill-design in Step 1 before reading any SKILL.md",
-        "Reads src/modules/rqw-skills/skills/grill-me/SKILL.md and lazy-loads relevant references/ slices without reading all 5 reference files",
-        "Produces grounded findings and minimal proposed edits for grill-me/SKILL.md",
+        "Reads src/modules/rqw-skills/skills/lplan/SKILL.md and lazy-loads relevant references/ slices without reading all 5 reference files",
+        "Produces grounded findings and minimal proposed edits for lplan/SKILL.md",
         "Performs zero file writes, zero evals.json creation, and zero task/subagent eval spawns"
       ]
     },

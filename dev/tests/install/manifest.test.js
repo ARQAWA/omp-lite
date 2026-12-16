@@ -53,8 +53,12 @@ test("rqw-base-tools replaces the old installed base-tools", () => {
 
 test("the retired paid Z.ai fragment is removed from installations", () => expect(manifest.remove).toContain("zai-models.yml"));
 
-test("grill-me is installed as an OMP skill", () => {
-	expect(manifest.files).toContainEqual({ from: "src/modules/rqw-skills/skills/grill-me/SKILL.md", to: "skills/grill-me/SKILL.md" });
+test("lplan replaces grill-me as an OMP skill", () => {
+	expect(manifest.files.some(entry => entry.to === "skills/grill-me/SKILL.md")).toBe(false);
+	expect(manifest.remove).toContain("skills/grill-me/SKILL.md");
+	for (const file of ["SKILL.md", "fallback-render.html", "scripts/render.js"]) {
+		expect(manifest.files).toContainEqual({ from: `src/modules/rqw-skills/skills/lplan/${file}`, to: `skills/lplan/${file}` });
+	}
 });
 
 test("rqw-skill-design replaces the old rqw-skills skill paths", () => {
