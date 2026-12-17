@@ -17,4 +17,4 @@
 
 **Выключить:** удалить оба файла из `~/.omp/agent`.
 
-**Тест:** `bun test dev/tests/harness/rqw-reviewer`.
+**Тест:** `bun test dev/tests/harness/rqw-skills/blindreview`.

@@ -99,12 +99,16 @@
 			"to": "extensions/rqw-runtime-config/blocked-models.json"
 		},
 		{
-			"from": "src/modules/rqw-reviewer/skills/blindreview/SKILL.md",
+			"from": "src/modules/rqw-skills/skills/blindreview/SKILL.md",
 			"to": "skills/blindreview/SKILL.md"
 		},
 		{
-			"from": "src/modules/rqw-reviewer/skills/rqw-gate/SKILL.md",
+			"from": "src/modules/rqw-skills/skills/rqw-gate/SKILL.md",
 			"to": "skills/rqw-gate/SKILL.md"
+		},
+		{
+			"from": "src/modules/rqw-skills/skills/inline-procedure/SKILL.md",
+			"to": "skills/inline-procedure/SKILL.md"
 		},
 		{
 			"from": "src/modules/rqw-skills/skills/lplan/SKILL.md",

@@ -4293,3 +4293,11 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Проверка:** `bun test dev/tests/repository/omp-upgrade-scripts.test.js` 5 pass, 0 fail (28 expects, включая регрессии порога `!hide` и фолбэка `old_skill`); `bun test dev/tests` 174 pass, 0 fail (20 файлов); живой прогон `bun dev/acceptance/skills/run.js dev/tests/harness/rqw-reviewer/evals.json src/modules/rqw-reviewer/skills/blindreview/SKILL.md` — `agy` (`gemini-4-hydrogen-low`) 6/6 PASS и `omp` (`anthropic/claude-sonnet-5-5:medium`) 6/6 PASS; независимые ревью `Carbon Medium` и `Neon Medium` (оба закрыли 2 P2 по полноте теста, код и `D-260` чисты) и `blindreview`.
 
 **Носители:** `dev/acceptance/skills/run.js`, `dev/tests/repository/omp-upgrade-scripts.test.js`, `dev/DECISIONS.md`.
+
+## D-261 — приёмка и описательные процедуры в rqw-skills
+
+**Решение владельца:** `blindreview` и скрытый `rqw-gate` переехали в `src/modules/rqw-skills/skills/` без изменения текстов и путей установки. Тесты и сценарии приёмки теперь в `dev/tests/harness/rqw-skills/blindreview/`. Заменяет разделение модулей D-113, сохраняет поведение D-259.
+
+`inline-procedure` объясняет процессы, бизнес-логику, движение данных, алгоритмы и план работы фичи в блоке `text` по образцу владельца. Не применяется к мелким правкам, сырым диффам и коротким фактам. Выбор по `description` штатный, без новых хуков.
+
+**Опоры OMP 19.5.1:** `packages/coding-agent/src/extensibility/{skills,skill-descriptions}.ts`, `packages/coding-agent/src/system-prompt.ts`.

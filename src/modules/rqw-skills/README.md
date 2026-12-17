@@ -1,5 +1,9 @@
 # RQW Skills
 
+**Приёмка:** `/skill:blindreview` сверяет готовую работу с заказом через скрытый `rqw-gate`. [Процедура и модели](blindreview.md). Сценарии: `dev/tests/harness/rqw-skills/blindreview/evals.json`.
+
+**Объяснение процессов:** `/skill:inline-procedure` или вопрос «как это работает». Агент показывает бизнес-логику, движение данных, алгоритм или план работы фичи в блоке `text`. Не для мелких правок, сырых диффов и коротких фактов. Сценарии: `dev/tests/harness/rqw-skills/inline-procedure/evals.json`.
+
 **Планирование:** `/skill:lplan <задача>` («спланируй», «планерка», «прожарь задачу»). Агент исследует код, строит нумерованные предложения с альтернативами A/B/C и рендерит HTML-карточки через `skills/lplan/scripts/render.js` во временную папку. Установка по манифесту: `skills/lplan/{SKILL.md,fallback-render.html,scripts/render.js}`. Для отключения удали каталог `~/.omp/agent/skills/lplan`. Сценарии: `dev/tests/harness/rqw-skills/lplan/evals.json`.
 
 ## RQW Skill Design
@@ -19,8 +23,10 @@
 
 **Границы:** `rqw-skill-design` содержит только markdown-файлы, `lplan` включает шаблон `fallback-render.html` и stdlib-скрипт `scripts/render.js`, без сетевых обращений во время работы. Тесты и `evals.json` самого модуля лежат вне продуктового дерева в `dev/tests/harness/rqw-skills/` по контракту `AGENTS.md`.
 
-**Установка:** девять записей в `install.manifest.json` (`skills/lplan/{SKILL.md,fallback-render.html,scripts/render.js}`, `skills/rqw-skill-design/SKILL.md` и пять файлов `skills/rqw-skill-design/references/*.md`); старые пути `skills/rqw-skills/*` удаляются блоком `remove`. Зависимостей нет. Нужна новая сессия.
+## Установка и проверка
 
-**Выключить:** удалить каталоги `~/.omp/agent/skills/rqw-skill-design` и `~/.omp/agent/skills/lplan`.
+`install.manifest.json` копирует `skills/<имя>/SKILL.md` каждого скилла, шаблон и скрипт `lplan`, пять справочников `rqw-skill-design`. Старые пути `skills/rqw-skills/*` удаляются блоком `remove`. Зависимостей нет. Нужна новая сессия.
+
+**Выключить:** удалить `~/.omp/agent/skills/<имя>` (для ревьюера оба каталога: `blindreview` и `rqw-gate`).
 
 **Тест:** `bun test dev/tests/harness/rqw-skills`.

@@ -88,6 +88,16 @@ test("evals.json obeys unified schema with regression and near-miss coverage", a
 	}
 });
 
+test("inline-procedure is visible for process explanations", async () => {
+	const raw = await Bun.file(`${dir}/skills/inline-procedure/SKILL.md`).text();
+	const front = Bun.YAML.parse(raw.split("---")[1]);
+	expect(front.name).toBe("inline-procedure");
+	expect(front.hide).not.toBe(true);
+	expect(front.description).toStartWith("Используй этот скилл, когда");
+	expect(front.description.length).toBeLessThanOrEqual(1024);
+	expect(raw).toContain("```text\n▸");
+});
+
 test("lplan SKILL.md, render.js, and evals.json obey contract", async () => {
 	const lplanDir = `${dir}/skills/lplan`;
 	const raw = await Bun.file(`${lplanDir}/SKILL.md`).text();
@@ -130,6 +140,8 @@ test("lplan SKILL.md, render.js, and evals.json obey contract", async () => {
 });
 
 test("the module holds only markdown texts plus lplan renderer", async () => {
+	const skills = new Bun.Glob("*").scan({ cwd: `${dir}/skills`, onlyFiles: false });
+	expect((await Array.fromAsync(skills)).sort()).toEqual(["blindreview", "inline-procedure", "lplan", "rqw-gate", "rqw-skill-design"]);
 	expect((await Array.fromAsync(new Bun.Glob("**").scan(dir))).filter(file => !file.endsWith(".md")).sort()).toEqual([
 		"skills/lplan/fallback-render.html",
 		"skills/lplan/scripts/render.js",

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-const dir = `${import.meta.dir}/../../../../src/modules/rqw-reviewer`;
+const dir = `${import.meta.dir}/../../../../../src/modules/rqw-skills`;
 const front = async file => Bun.YAML.parse((await Bun.file(`${dir}/${file}`).text()).split("---")[1]);
 
 test("rqw-gate uses one reviewer on Sonnet Medium with Terra and Hydrogen Medium fallbacks and archive extraction", async () => {
@@ -15,14 +15,13 @@ test("rqw-gate uses one reviewer on Sonnet Medium with Terra and Hydrogen Medium
 	for (const name of ["lost", "extra"]) expect(await Bun.file(`${dir}/skills/rqw-gate/${name}.md`).exists()).toBe(false);
 });
 
-test("skills: the entry and the hidden procedure, the retired ones are gone", async () => {
+test("blindreview is visible and rqw-gate is hidden", async () => {
 	for (const name of ["blindreview", "rqw-gate"]) {
 		const s = await front(`skills/${name}/SKILL.md`);
 		expect([s.name, typeof s.description, s.hide]).toEqual([name, "string", name === "rqw-gate" || undefined]);
 		expect(s.description.startsWith("Use this skill when")).toBe(true);
 		expect(s.description.length).toBeLessThanOrEqual(1024);
 	}
-	expect((await Array.fromAsync(new Bun.Glob("*").scan({ cwd: `${dir}/skills`, onlyFiles: false }))).sort()).toEqual(["blindreview", "rqw-gate"]);
 });
 
 test("blindreview takes the highreview triggers and rqw-gate enforces part coverage and 1+1 delta cap without settled", async () => {
@@ -55,15 +54,12 @@ test("blindreview takes the highreview triggers and rqw-gate enforces part cover
 	expect(gotchas).not.toMatch(/50 KB|history:\/\/<caller>|Spinning Round 3\+/);
 });
 
-test("the module holds only README and the two SKILL.md texts", async () => {
-	expect((await Array.fromAsync(new Bun.Glob("**").scan(dir))).sort()).toEqual([
-		"README.md",
-		"skills/blindreview/SKILL.md",
-		"skills/rqw-gate/SKILL.md",
-	]);
+test("reviewer ships only the two SKILL.md texts", async () => {
+	const files = new Bun.Glob("skills/{blindreview,rqw-gate}/**");
+	expect((await Array.fromAsync(files.scan(dir))).sort()).toEqual(["skills/blindreview/SKILL.md", "skills/rqw-gate/SKILL.md"]);
 });
 
-test("rqw-reviewer evals.json obeys unified D-257 schema", async () => {
+test("blindreview evals.json obeys unified D-257 schema", async () => {
 	const doc = await Bun.file(`${import.meta.dir}/evals.json`).json();
 	expect(doc.skill_name).toBe("blindreview");
 	expect(doc.evals.length).toBeGreaterThanOrEqual(5);
@@ -73,7 +69,7 @@ test("rqw-reviewer evals.json obeys unified D-257 schema", async () => {
 	expect(doc.evals.some(item => item.id === "near-miss-lplan-pre-implementation" && !item.should_trigger)).toBe(true);
 	const dispute = doc.evals.find(item => item.id === "subagent-session-and-code-verified-dispute");
 	expect(dispute?.should_trigger).toBe(true);
-	expect(dispute?.files).toContain("dev/tests/harness/rqw-reviewer/fixtures/auth.js");
+	expect(dispute?.files).toContain("dev/tests/harness/rqw-skills/blindreview/fixtures/auth.js");
 	expect(await Bun.file(`${import.meta.dir}/fixtures/auth.js`).exists()).toBe(true);
 	for (const item of doc.evals) {
 		expect(item.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
