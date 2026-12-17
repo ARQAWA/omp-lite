@@ -15,6 +15,12 @@ test("the removed scrollback setting stays absent", () => {
 	expect(config.tui).not.toHaveProperty("completeScrollback");
 });
 
+test("computer, wait snapshots, and unlimited subagent runtime are configured", () => {
+	expect(config.computer.enabled).toBe(true);
+	expect(config.wait.idleTimeout).toBe("3m");
+	expect(config.task.maxRuntimeMs).toBe(0);
+});
+
 test("compaction tries remote then soft and opens Haiku's 1M window", () => {
 	expect(config.compaction).toMatchObject({ idleEnabled: false, reserveTokens: 32768, summaryMaxTokens: 32768 });
 	expect(config.compaction.methodOrder).toEqual(["remote", "soft", "shake", "handoff", "snapcompact"]);

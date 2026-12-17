@@ -1,11 +1,11 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installRuntime } from "../../agents/omp-upgrade/scripts/install.js";
 import { checkArtifacts } from "../../agents/omp-upgrade/scripts/check.js";
 import { roleDrift } from "../../agents/omp-upgrade/scripts/verify.js";
-import { buildBlindCatalog, collectNeighbors, parseTraceEvents, resolveRunnerChain, selectBaselineCase, stageEvalSkills } from "../../acceptance/skills/run.js";
+import { buildBlindCatalog, collectNeighbors, parseTraceEvents, resolveRunnerChain, runWorker, RUNNERS, selectBaselineCase, stageEvalSkills } from "../../acceptance/skills/run.js";
 
 const rd = (d, f) => readFileSync(join(d, f), "utf8"), rj = (d, f) => JSON.parse(rd(d, f));
 const rm = (d, f = "") => rmSync(join(d, f), { recursive: true, force: true });
@@ -128,5 +128,28 @@ describe("omp-upgrade scripts", () => {
 		put(up, { "release-9.0.3.json": { assets: [{ name: "omp-windows-x64.exe", browser_download_url: "n", size: 2, digest: "sha256:newsha" }] } });
 		expect([b("9.0.1", "9.0.2"), rd(wt, "INSTALL.md"), rj(wt, pin).version, rj(wt, pkg).version]).toEqual([0, "omp/9.0.2\n", "9.0.1", "0.0.32"]);
 		expect([b("--vsix", "9.0.2", "9.0.3"), rd(wt, "INSTALL.md"), rj(wt, pin).assets.omp.sha256, rj(wt, pkg).version]).toEqual([0, "omp/9.0.3\n", "newsha", "0.0.33"]);
+	});
+	test("skills/run.js runWorker runs agy and omp without deadlines and clears 3m ticker", async () => {
+		let tid = 0;
+		const spawn = spyOn(Bun, "spawn").mockImplementation(() => ({ pid: 101, stdout: "", stderr: "", exited: Promise.resolve(0) }));
+		const set = spyOn(globalThis, "setInterval").mockImplementation(() => ++tid);
+		const clear = spyOn(globalThis, "clearInterval").mockImplementation(() => {});
+		const err = spyOn(console, "error").mockImplementation(() => {});
+		try {
+			for (const r of RUNNERS.slice(0, 2)) {
+				const result = runWorker(r, "p", "/tmp", `c-${r.id}`);
+				set.mock.calls.at(-1)[0]();
+				await result;
+			}
+			const cmds = spawn.mock.calls.map(([o]) => o.cmd);
+			expect(cmds.map(c => c[0])).toEqual(["agy", "omp"]);
+			expect(cmds[0]).not.toContain("--print-timeout");
+			expect(spawn.mock.calls.every(([o]) => !("timeout" in o))).toBe(true);
+			expect(set.mock.calls.map(c => c[1])).toEqual([180_000, 180_000]);
+			expect(err.mock.calls.flat()).toEqual(["[skill-eval] running case=c-agy pid=101", "[skill-eval] running case=c-terra pid=101"]);
+			expect(clear.mock.calls.flat()).toEqual([1, 2]);
+		} finally {
+			[spawn, set, clear, err].forEach(s => s.mockRestore());
+		}
 	});
 });

@@ -79,7 +79,7 @@ function overlay(variant) {
 /** Sends the prompts one by one, each after the session went quiet. Returns the error text, if any. */
 async function drive(cwd, args, prompts, log) {
 	const child = Bun.spawn(["omp", "--mode", "rpc", ...args], { cwd, stdin: "pipe", stdout: "pipe", stderr: Bun.file(log) });
-	const timer = setTimeout(() => child.kill(), spec.minutes * 60_000), frames = [];
+	const frames = [];
 	let wake = Promise.withResolvers(), over = false;
 	const signal = () => {
 		const last = wake;
@@ -117,7 +117,6 @@ async function drive(cwd, args, prompts, log) {
 	} catch (failure) {
 		error = String(failure.message);
 	}
-	clearTimeout(timer);
 	child.stdin.end();
 	await child.exited;
 	return error;

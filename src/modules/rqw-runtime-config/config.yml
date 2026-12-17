@@ -172,8 +172,13 @@ recap:
   idleSeconds: 600
 tools:
   approvalMode: yolo
+computer:
+  enabled: true
+wait:
+  idleTimeout: 3m
 task:
   crossInstance: false
+  maxRuntimeMs: 0
 stt:
   enabled: true
 startup:

@@ -48,7 +48,7 @@ const probes = [
 
 async function ask(dir, model, prompt, log, partial) {
 	rmSync(log, { force: true });
-	const child = Bun.spawn({ cmd: ["omp", "-p", ...(partial ? ["--mode", "json"] : []), "--no-session", "--model", model.model, "--thinking", model.thinking, "-e", `${HERE}/tap.js`, prompt], cwd: dir, env: { ...process.env, TAP_LOG: log }, stdout: "pipe", stderr: "pipe", timeout: 300_000 });
+	const child = Bun.spawn({ cmd: ["omp", "-p", ...(partial ? ["--mode", "json"] : []), "--no-session", "--model", model.model, "--thinking", model.thinking, "-e", `${HERE}/tap.js`, prompt], cwd: dir, env: { ...process.env, TAP_LOG: log }, stdout: "pipe", stderr: "pipe" });
 	const answer = (await new Response(child.stdout).text()).trim();
 	await child.exited;
 	const events = partial ? answer.split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
@@ -125,7 +125,7 @@ if (want("tui")) {
 	rmSync(dir, { recursive: true, force: true });
 	mkdirSync(dir, { recursive: true });
 	writeFileSync(`${dir}/a.txt`, "alpha\nbeta\ngamma\n");
-	const done = run(["python3", `${HERE}/tui.py`, dir, ui.model, ui.thinking, JSON.stringify(contract.tui)], { timeout: 300_000 });
+	const done = run(["python3", `${HERE}/tui.py`, dir, ui.model, ui.thinking, JSON.stringify(contract.tui)], { timeout: 0 });
 	let rows;
 	try { rows = JSON.parse(done.out); } catch { rows = { "интерфейс запустился": false }; }
 	for (const [id, ok] of Object.entries(rows)) results.push({ probe: `интерфейс: ${id}`, slug: "tui", fails: ok ? [] : [done.err.slice(-200) || "нет"] });

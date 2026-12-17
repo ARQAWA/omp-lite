@@ -25,14 +25,18 @@ const held = entry => final(entry) || (entry?.type === "message" && entry.messag
 
 /** Types the prompts, each after the session went quiet, then approves the PR and waits for the agent to wake. */
 async function drive(cwd, args, prompts, id) {
-	const decoder = new TextDecoder(), end = Date.now() + spec.minutes * 60_000;
+	const decoder = new TextDecoder();
 	let screen = "";
 	const child = Bun.spawn(["omp", ...args], { cwd, env: { ...process.env, TERM: "xterm-256color" }, terminal: { cols: 140, rows: 40, data: (_terminal, bytes) => void (screen += decoder.decode(bytes, { stream: true })) } });
 	// The agent holds after entry `from`, then no writes for `quiet` seconds: the turn is over and the prediction had its time.
-	const reply = async (from, until = end) => {
-		while (Date.now() < until && child.exitCode === null) {
-			const { session, entries } = trace(id), last = entries.findLast(spoken);
-			if (held(last) && entries.indexOf(last) >= from && Date.now() - statSync(session).mtimeMs > spec.quiet * 1000) return true;
+	const reply = async (from, until = Infinity) => {
+		while (child.exitCode === null) {
+			const { session, entries } = trace(id), at = entries.findLastIndex(spoken), last = entries[at];
+			if (at >= from) {
+				if (last.type === "message" && last.message.role === "assistant" && ["error", "aborted", "length"].includes(last.message.stopReason)) return false;
+				if (held(last) && Date.now() - statSync(session).mtimeMs > spec.quiet * 1000) return true;
+			}
+			if (Date.now() >= until && at < from) return false;
 			await Bun.sleep(1000);
 		}
 	};

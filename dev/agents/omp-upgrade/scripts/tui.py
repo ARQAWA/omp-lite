@@ -20,7 +20,10 @@ def pump(seconds):
     while time.time() < end:
         if select.select([fd], [], [], 0.1)[0]:
             try:
-                seen += os.read(fd, 65536).decode("utf-8", "replace")
+                chunk = os.read(fd, 65536)
+                if not chunk:
+                    return
+                seen += chunk.decode("utf-8", "replace")
             except OSError:
                 return
 
@@ -28,10 +31,12 @@ def plain(text):
     return re.sub(r"\x1b\[[0-9;:?<>=]*[A-Za-z~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[=>()][0-9A-B]?", "", text)
 
 def wait(text, seconds, start=0):
-    end = time.time() + seconds
-    while time.time() < end:
+    end = None if seconds is None else time.time() + seconds
+    while end is None or time.time() < end:
         if text in plain(seen[start:]):
             return True
+        if os.waitpid(pid, os.WNOHANG)[0] == pid:
+            sys.exit("omp exited before " + text)
         pump(0.3)
     return False
 
@@ -72,7 +77,7 @@ mark = len(seen)
 send("Read a.txt with the read tool, then reply ok.")
 time.sleep(0.5)
 send("\r")
-out["время хода"] = wait(want["turnMark"], 120, mark)
+out["время хода"] = wait(want["turnMark"], None, mark)
 out["ID совпадает с записью"] = any(
     has_session_id(os.path.join(root, name))
     for root, _, files in os.walk(session_dir) for name in files if name.endswith(".jsonl")

@@ -1,6 +1,5 @@
 {
 	"threshold": 60000,
-	"minutes": 40,
 	"seed": 20261209,
 	"lines": 250,
 	"calls": 20,

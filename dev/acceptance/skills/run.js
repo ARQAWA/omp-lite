@@ -175,12 +175,17 @@ function buildWorkerPrompt(item, catalog, isBaseline, baselineSkillPath) {
 	return `${head}\nIf \`NONE\`, stop. Otherwise read the chosen skill's SKILL.md (loading only needed references/ slices) and complete the request inside the current working directory.`;
 }
 
-async function runWorker(runner, prompt, cwd) {
+export async function runWorker(runner, prompt, cwd, jobId) {
 	const cmd = runner.id === "agy"
-		? ["agy", "--disable-slash-commands", "--dangerously-skip-permissions", "--print-timeout", "180s", "--output-format", "stream-json", "--model", runner.model, `-p=${prompt}`]
+		? ["agy", "--disable-slash-commands", "--dangerously-skip-permissions", "--output-format", "stream-json", "--model", runner.model, `-p=${prompt}`]
 		: ["omp", "-p", "--no-session", "--mode", "json", "--no-skills", "--no-rules", "--no-context-files", "--model", runner.model, "--thinking", runner.thinking, prompt];
-	const child = Bun.spawn({ cmd, cwd, stdout: "pipe", stderr: "pipe", timeout: 240_000 });
-	const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+	const child = Bun.spawn({ cmd, cwd, stdout: "pipe", stderr: "pipe" });
+	const ticker = setInterval(() => console.error(`[skill-eval] running case=${jobId} pid=${child.pid}`), 180_000);
+	const [out, err, code] = await Promise.all([
+		new Response(child.stdout).text(),
+		new Response(child.stderr).text(),
+		child.exited.finally(() => clearInterval(ticker)),
+	]);
 	const parsed = parseTraceEvents(out, runner.id === "agy" ? "agy" : "omp");
 	return { code, raw: out, err: err.trim(), ...parsed };
 }
@@ -223,7 +228,7 @@ export async function runEvalSuite(evalsPath, targetSkillPath, baselineId) {
 				}
 				const catalog = buildBlindCatalog(targetEntry, neighbors);
 				const prompt = buildWorkerPrompt(job.item, catalog, job.isBaseline, oldSkillPath);
-				const res = await runWorker(runner, prompt, sandbox);
+				const res = await runWorker(runner, prompt, sandbox, job.id);
 				const triggerOk = job.isBaseline
 					? true
 					: job.item.should_trigger

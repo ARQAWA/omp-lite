@@ -4312,3 +4312,12 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Основание:** замечания аудита к D-261 (живой промах с обрывом на `✓ Передаём в отдел кадров` без `⇒`) и живой промах на `form-consent-filter` с припиской после блока `text`. **Уточняет:** `D-261`.
 
 **Носители:** `src/modules/rqw-skills/{README.md,skills/inline-procedure/SKILL.md}`, `dev/tests/harness/rqw-skills/{blindreview/blindreview.test.js,inline-procedure/evals.json}`, `dev/DECISIONS.md`.
+
+## D-263 — снятие таймаутов с агентов, снимки wait и computer.enabled
+
+**Решение:**
+- Общее правило в `SYSTEM.md` (`<general>`): агенты и агенты-процессы без deadline на всех слоях, с периодическими проверками статуса/вывода; вмешательство решает только основной агент. Подсказка OMP: снимки `wait`, `timeout: 0` в `eval` и где поддерживается в `bash`, без CLI/spawn-таймаутов.
+- Конфиг харнеса: включены `computer.enabled: true`, `wait.idleTimeout: 3m` и явно закреплён `task.maxRuntimeMs: 0`.
+- Скрипты приёмки и апгрейда: убраны таймауты запуска агентов (`--print-timeout`, `Bun.spawn` `timeout`, `spec.minutes`), в `skills/run.js` добавлен 3-минутный ticker, в `wait-offer` окно `spec.wake` оставлено только до пробуждения, в `tui.py` ожидание хода без лимита с выходом при падении процесса.
+
+**Опоры OMP 19.5.1 (`packages/coding-agent/src/`):** `task/settings.ts:563`, `task/executor.ts:1973`, `tools/eval.ts:400`, `exec/bash-executor.ts:1024`, `tools/settings.ts:979`, `sdk.ts:3143`, `tools/settings.ts:1408`, `tools/wait.ts`.

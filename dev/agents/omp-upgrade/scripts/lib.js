@@ -13,7 +13,7 @@ export const arg = (name, fallback) => (process.argv.includes(name) ? process.ar
 const TOOLS = { read: "ReadTool", grep: "GrepTool", glob: "GlobTool" };
 
 export function run(cmd, { cwd, env, timeout = 180_000 } = {}) {
-	const done = Bun.spawnSync({ cmd, cwd, env: { ...process.env, ...env }, timeout, stdout: "pipe", stderr: "pipe" });
+	const done = Bun.spawnSync({ cmd, cwd, env: { ...process.env, ...env }, ...(timeout ? { timeout } : {}), stdout: "pipe", stderr: "pipe" });
 	return { code: done.exitCode, out: done.stdout.toString(), err: done.stderr.toString() };
 }
 export async function runAsync(cmd, { cwd, env, timeout = 180_000 } = {}) {

@@ -84,6 +84,14 @@ test("SYSTEM.md has no communication blocks", () => {
 	for (const part of ["<general>", "<context_gathering>", "</action_limits>\n\n<editing_constraints>", "</editing_constraints>\n\n<main_goal>"]) expect(system).toContain(part);
 });
 
+test("SYSTEM.md forbids agent deadlines and premature restarts", () => {
+	expect(system).toContain("without deadlines at any layer");
+	expect(system).toContain("repeat automatic status and output checks at long intervals");
+	expect(system).toContain("Timers only wake the check");
+	expect(system).toContain("Only the main agent decides when to intervene, never on elapsed time or silence alone");
+	expect(system).toContain("where supported");
+});
+
 test("rules: always applied, main rule only for main, subagent note for every subagent", () => {
 	expect(main.meta).toEqual({ alwaysApply: true, agents: "main" });
 	expect(sub.meta).toEqual({ alwaysApply: true, agents: "!main" });
