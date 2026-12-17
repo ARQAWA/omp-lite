@@ -4306,9 +4306,9 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 
 **Решение:** исправлены два замечания аудита после D-261 без изменения `description` и эталонного блока:
 1. В `dev/tests/harness/rqw-skills/blindreview/blindreview.test.js` внутри теста двух текстов восстановлена проверка существования `src/modules/rqw-skills/blindreview.md`.
-2. В `src/modules/rqw-skills/skills/inline-procedure/SKILL.md` уточнены обязательная завершающая строка `⇒` на общем уровне (даже после ветки или фильтра) и использование `▽` без веток для простого отсева вместо `?` с да/нет; в `dev/tests/harness/rqw-skills/inline-procedure/evals.json` добавлен регрессионный кейс `form-consent-filter`.
+2. В `src/modules/rqw-skills/skills/inline-procedure/SKILL.md` уточнены обязательная завершающая строка `⇒` на общем уровне (даже после ветки или фильтра), использование `▽` без веток для простого отсева вместо `?` с да/нет и вывод объяснения только одним блоком `text` без текста до/после и повторов; в `dev/tests/harness/rqw-skills/inline-procedure/evals.json` добавлен регрессионный кейс `form-consent-filter`.
 3. Правка кратко отражена в `src/modules/rqw-skills/README.md`.
 
-**Основание:** замечания аудита к D-261 (живой промах с обрывом на `✓ Передаём в отдел кадров` без `⇒`). **Уточняет:** `D-261`.
+**Основание:** замечания аудита к D-261 (живой промах с обрывом на `✓ Передаём в отдел кадров` без `⇒`) и живой промах на `form-consent-filter` с припиской после блока `text`. **Уточняет:** `D-261`.
 
 **Носители:** `src/modules/rqw-skills/{README.md,skills/inline-procedure/SKILL.md}`, `dev/tests/harness/rqw-skills/{blindreview/blindreview.test.js,inline-procedure/evals.json}`, `dev/DECISIONS.md`.
