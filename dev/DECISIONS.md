@@ -4301,3 +4301,14 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 `inline-procedure` объясняет процессы, бизнес-логику, движение данных, алгоритмы и план работы фичи в блоке `text` по образцу владельца. Не применяется к мелким правкам, сырым диффам и коротким фактам. Выбор по `description` штатный, без новых хуков.
 
 **Опоры OMP 19.5.1:** `packages/coding-agent/src/extensibility/{skills,skill-descriptions}.ts`, `packages/coding-agent/src/system-prompt.ts`.
+
+## D-262 — уточнение inline-procedure и теста документации blindreview
+
+**Решение:** исправлены два замечания аудита после D-261 без изменения `description` и эталонного блока:
+1. В `dev/tests/harness/rqw-skills/blindreview/blindreview.test.js` внутри теста двух текстов восстановлена проверка существования `src/modules/rqw-skills/blindreview.md`.
+2. В `src/modules/rqw-skills/skills/inline-procedure/SKILL.md` уточнены обязательная завершающая строка `⇒` на общем уровне (даже после ветки или фильтра) и использование `▽` без веток для простого отсева вместо `?` с да/нет; в `dev/tests/harness/rqw-skills/inline-procedure/evals.json` добавлен регрессионный кейс `form-consent-filter`.
+3. Правка кратко отражена в `src/modules/rqw-skills/README.md`.
+
+**Основание:** замечания аудита к D-261 (живой промах с обрывом на `✓ Передаём в отдел кадров` без `⇒`). **Уточняет:** `D-261`.
+
+**Носители:** `src/modules/rqw-skills/{README.md,skills/inline-procedure/SKILL.md}`, `dev/tests/harness/rqw-skills/{blindreview/blindreview.test.js,inline-procedure/evals.json}`, `dev/DECISIONS.md`.

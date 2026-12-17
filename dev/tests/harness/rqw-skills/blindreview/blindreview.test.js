@@ -57,6 +57,7 @@ test("blindreview takes the highreview triggers and rqw-gate enforces part cover
 test("reviewer ships only the two SKILL.md texts", async () => {
 	const files = new Bun.Glob("skills/{blindreview,rqw-gate}/**");
 	expect((await Array.fromAsync(files.scan(dir))).sort()).toEqual(["skills/blindreview/SKILL.md", "skills/rqw-gate/SKILL.md"]);
+	expect(await Bun.file(`${dir}/blindreview.md`).exists()).toBe(true);
 });
 
 test("blindreview evals.json obeys unified D-257 schema", async () => {
