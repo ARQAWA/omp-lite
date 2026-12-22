@@ -6,4 +6,4 @@ A moved piece takes its reasons along; one too small for its own file stays or j
 - text only a subagent reads -> its own file; pass the path, do not read it;
 - a branch of 1500+ characters, needed in under half of the runs or on a condition the request already shows -> a lazy file (`references/`, templates to `assets/`, one level deep). That step keeps `<condition>: read <file>`; bans, stop conditions and gotchas stay. Add a case that must open the file and one that must not.
 
-Old text moved/deduped: a fresh `openai-codex/gpt-6.1-terra:high` agent (GPT lead: `anthropic/claude-sonnet-5-6:high`) gets only it and new files, lists each statement missing, weaker or changed; restore real losses, it rechecks those.
+Old text moved/deduped: start a fresh `openai-codex/gpt-6.1-terra:high` agent. If you yourself are a GPT model, start `anthropic/claude-sonnet-5-6:high` instead. The agent gets only the old text and new files and lists each statement missing, weaker or changed; restore real losses. After any edit made because of its findings, give those places to the same agent again before you report.
