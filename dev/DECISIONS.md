@@ -4385,3 +4385,25 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Проверка:** тесты затронутых модулей и установки: 73 pass, 0 fail. `bun test dev/tests`: 144 pass, 0 fail, 19 файлов. Строка промпта: независимо Astra 6.3 medium и Opus 5.6 medium, обе `ok` (Neon здесь не запустить). `verify.js`, эвалы и живые пробы не запускались.
 
 **Носители:** `src/modules/{rqw-base-tools,rqw-runtime-config,rqw-codex-adapter}`, `src/modules/rqw-system-core/SYSTEM.md`, `dev/tests/{harness/rqw-base-tools,harness/rqw-runtime-config,harness/rqw-codex-adapter,install}`.
+
+## D-267 — web_search: родной поиск OMP, когда ChatGPT недоступен
+
+**Решение:**
+1. Поиск остаётся наш: Codex, `gpt-6-luna` `xhigh`. Нет входа `openai-codex`, все аккаунты ответили 401 или Codex ответил 429: тот же запрос уходит родному `web_search` OMP через `ctx.invokeTool`. Прочие ошибки и отмена как раньше. Своего кода поиска нет.
+2. `retry.fallbackChains.web`: `anthropic/claude-sonnet-5-6`, `google-ai-ultra/gemini-4-neon` вместо пустого списка. Модели без входа выпадают сами. Закрытый провайдер `web` не открыт.
+3. OpenCode Go в цепочку не вошёл.
+
+**Основание:** владелец: «оставляем Луну, но ... сделать альтернативу, что если Луны нету, ... если нет авторизации чат GPT, чтобы он использовал ту, которая есть, то есть клодовский, допустим, поиск он использовал. А если клода нету, то использовал какой-то другой, допустим, если у нас будет Open Code Go или там будет антигравити».
+
+**Механика OMP 19.8.8** (`~/ai-project/omp-src`, `packages/coding-agent/src`): `extensibility/extensions/types.ts` (`invokeTool`), `web/search/index.ts` (`executeSearch`), `config/model-resolver.ts` (`resolveRoleChain`), `packages/ai/src/auth-retry.ts` (`withOAuthAccess`).
+
+**Живые проверки `omp q`, по одному запросу:**
+- `anthropic/claude-sonnet-5-6`: ответ и 19 источников, 8 с.
+- `opencode-go/gpt-6-luna`: `OpenAI Responses API rejected the request (400): type=MissingSessionID`.
+- `opencode-go/claude-haiku-5-5`: `Anthropic API error (400): MissingSessionID`, `Request is missing x-opencode-session`.
+- `omp q` не передаёт id сессии (`cli/web-search-cli.ts`), поэтому работа поиска OpenCode Go в сессии не проверена. В списке `omp models opencode-go` обеих моделей нет.
+- `google-ai-ultra`: не проверялся, входа нет.
+
+**Проверка:** тесты затронутых модулей и установки: 39 pass, 0 fail. `bun test dev/tests`: 145 pass, 0 fail, 19 файлов. `verify.js` и эвалы не запускались.
+
+**Носители:** `src/modules/{rqw-codex-adapter,rqw-runtime-config}`, `dev/tests/harness/rqw-codex-adapter/rqw-codex-adapter.test.js`.

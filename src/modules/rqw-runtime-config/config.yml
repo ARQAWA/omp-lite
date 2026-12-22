@@ -138,7 +138,9 @@ disabledProviders:
   - claude-plugins
 retry:
   fallbackChains:
-    web: []
+    web:
+      - anthropic/claude-sonnet-5-6
+      - google-ai-ultra/gemini-4-neon
 symbolPreset: unicode
 composer:
   shape: claude

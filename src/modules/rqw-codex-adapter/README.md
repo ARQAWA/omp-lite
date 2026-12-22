@@ -4,7 +4,7 @@ RQW Codex Adapter: одно расширение OMP 19.8.8. Оно делает
 
 1. **Делегирование как в Codex.** Сабагенты только по прямой просьбе. Агент по умолчанию равен главному. `scout` и `sonic` только по своему назначению. Прямые `agent()` и `workpool()` в `eval` блокируются. В `task` фраза OMP `Tasks NEVER run full builds or whole test suites mid-flight; ...` заменена нашей: `Every task MUST skip build/lint/tests/formatters mid-flight.` Есть в схеме `task` поле `wake`? Под строкой `context` стоит наша: по умолчанию `"all"`, `"each"` только когда один итог нужен раньше. Родные строки про `wake` OMP 19.8.8 не рисует: `prompts/tools/task.md` ждёт `asyncEnabled`, `task/index.ts` его не передаёт.
 2. **`AGENTS.md` для сабагентов.** Сабагент получает эти файлы так же, как главный агент.
-3. **Поиск.** `web_search` ищет в живом интернете через бэкенд ChatGPT Codex: планировщик `gpt-6-luna`, усилие `xhigh`.
+3. **Поиск.** `web_search` ищет в живом интернете через бэкенд ChatGPT Codex: планировщик `gpt-6-luna`, усилие `xhigh`. ChatGPT недоступен: тот же запрос идёт родному `web_search` OMP.
 4. **Транспорт Codex.** Запросы `openai-codex-responses` с тулами получают `parallel_tool_calls: true`, `reasoning.context: all_turns`. `text.verbosity: low` шлёт сам OMP: настройка `textVerbosity`, по умолчанию `low`. Модель с `luna` в id получает `service_tier: priority`. Усилие не трогается.
 
 Из описания `eval` убраны фраза про отдельные ядра сабагентов и строка со ссылкой `help://eval/agents`, остальные справки сохранены. Строки про `workpool()` и `wait` OMP 19.8.8 кладёт в описание только при `eagerDelegation`, а ни одно правило каталога его не включает: эти строки не режутся.
@@ -25,7 +25,7 @@ RQW Codex Adapter: одно расширение OMP 19.8.8. Оно делает
 
 `~/.omp/agent/extensions/rqw-codex-adapter/` и три профиля в `~/.omp/agent/agents/`. `rqw-codex-adapter.yml` сливается в `config.yml`. Состав: [install.manifest.json](../../../install.manifest.json).
 
-Нужно от окружения: вход `openai-codex` для поиска.
+Нужно от окружения: вход `openai-codex` для своего поиска. Без него поиск идёт по родной цепочке `web`: нужен вход `anthropic` или `google-ai-ultra`.
 
 ## Механика OMP 19.8.8
 
@@ -36,13 +36,16 @@ RQW Codex Adapter: одно расширение OMP 19.8.8. Оно делает
 - `sdk.ts`: тул расширения с именем встроенного встаёт на его место.
 - `system-prompt.ts`, `withoutAgentsMd` и `task/executor.ts`, `excludeAgentsMd: true`: OMP вырезает `AGENTS.md` у сабагента фильтром по имени, выключателя нет. Поэтому `agentsmd.js` это костыль: патч `Array.prototype.filter` и `preload` в рабочие потоки.
 - `task/discovery.ts`: профиль пользователя главнее встроенного.
-- `packages/ai/src/auth-retry.ts`, `withOAuthAccess`: поиск берёт аккаунт сессии. Ответ 401: OMP обновляет токен, потом идёт по остальным аккаунтам. Ошибка выходит, когда аккаунты кончились.
+- `packages/ai/src/auth-retry.ts`, `withOAuthAccess`: поиск берёт аккаунт сессии. Ответ 401: OMP обновляет токен, потом идёт по остальным аккаунтам. Ошибка выходит, когда аккаунты кончились. Ответ 429 выходит сразу, без смены аккаунта.
+- `extensibility/extensions/types.ts`, `invokeTool`: наш `web_search` зовёт родной тул того же имени. `web/search/index.ts`, `executeSearch`, и `config/model-resolver.ts`, `resolveRoleChain`: родной поиск идёт по `modelRoles.web`, потом по `retry.fallbackChains.web`, модели без входа выпадают.
 - `packages/catalog/src/wire/codex-version.ts`, `getCodexClientVersion`: заголовок версии клиента в обоих запросах поиска.
 - `tools/settings.ts`, `web_search.enabled`: при `false` наш тул не регистрируется.
 
 ## Поиск
 
 Потолки: 4 раунда, 8 вызовов, 2 МиБ входа планировщика, 180 секунд на запрос. Потолок достигнут: возвращается добытое. Тайм-аут или ошибка планировщика после первой находки: результат с последней строкой `[incomplete]`. Находки идут с заголовками `[fetch N]`. Из команд `web.run` дальше уходят только `search_query`, `open`, `click`, `find` и `response_length`.
+
+**Запасной поиск.** Нет входа `openai-codex`, все аккаунты ответили 401 или Codex ответил 429 (лимит)? Тот же запрос уходит родному `web_search` OMP, ответ возвращается как есть. Цепочку `web` задаёт `rqw-runtime-config`. Прочие ошибки и отмена как раньше.
 
 ## Запуск `omp usage`
 

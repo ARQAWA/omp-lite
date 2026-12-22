@@ -107,7 +107,11 @@ export default function rqwCodexAdapter(pi) {
 				signal,
 				isAuthError: error => error?.status === 401,
 				missingAccessMessage: NO_LOGIN,
+			}).catch(error => {
+				// No ChatGPT login, a 401 on every account or a 429: OMP's native web_search walks the `web` chain.
+				if (signal?.aborted || !(error.message === NO_LOGIN || [401, 429].includes(error.status))) throw error;
 			});
+			if (!found) return ctx.invokeTool({ query }, { signal });
 			if (!found.length) throw new Error("Codex web.run returned no evidence.");
 			return { content: [{ type: "text", text: found.map((text, index) => `[fetch ${index + 1}]\n${text}`).join("\n\n") }] };
 		},

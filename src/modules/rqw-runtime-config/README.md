@@ -20,6 +20,8 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Окна omp и работа агентов:** `task.crossInstance: false` (агенты разных окон omp не читают и не будят друг друга), `task.maxRuntimeMs: 0` (явное отсутствие жёсткого срока у сабагентов), `task.softRequestBudget: 0` (бюджета запросов у сабагентов нет, в том числе у `scout` и `sonic`), `wait.idleTimeout: 15m` (период снимков `wait` без прерывания работы), `computer.enabled: true` (включает prelude `computer` при активном `eval`).
 
+**Поиск:** цепочка родного `web_search`: `modelRoles.web: openai-codex/gpt-6-luna`, затем `retry.fallbackChains.web`: `anthropic/claude-sonnet-5-6`, `google-ai-ultra/gemini-4-neon`. Модели без входа выпадают. В неё уходит `rqw-codex-adapter`, когда ChatGPT недоступен. OpenCode Go не вошёл: в `omp q` он отвечает 400 `MissingSessionID`, в сессии не проверен.
+
 **Сбросы лимитов:** `autoRedeem5h` и `autoRedeemWeekly` у `claudeResets` и `codexResets`, а также `claudeResets.autoRedeemFable` стоят `"no"`: сохранённые сбросы не тратятся.
 
 **Секреты:** `secrets.enabled: "off"`: скрытие вставленных секретов, `@s:` и блок `<redacted-content>` в промпте выключены.

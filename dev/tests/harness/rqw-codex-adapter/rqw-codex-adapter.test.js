@@ -128,7 +128,7 @@ const sse = event => new Response(`data: ${JSON.stringify(event)}\n\n`);
 const plan = args => sse({ type: "response.completed", response: { output: [{ type: "function_call", namespace: "web", name: "run", call_id: "call", arguments: JSON.stringify(args) }] } });
 const search = (fetch, accounts = [{ accessToken: "a" }]) => {
 	globalThis.fetch = fetch;
-	return load().tool.execute("id", { query: "q" }, undefined, undefined, { modelRegistry: { authStorage: accounts }, sessionManager: { getSessionId: () => "s" } });
+	return load().tool.execute("id", { query: "q" }, undefined, undefined, { modelRegistry: { authStorage: accounts }, sessionManager: { getSessionId: () => "s" }, invokeTool: async params => ({ native: params }) });
 };
 
 test("web search: a 401 moves to the next account; only text commands are sent on", async () => {
@@ -156,8 +156,15 @@ test("web search: a 401 moves to the next account; only text commands are sent o
 	// Both planner rounds and the search share one cache key.
 	expect(keys.size).toBe(1);
 	expect(versions).toEqual([["planner", "99.88.77"], ["search", "99.88.77"], ["planner", "99.88.77"]]);
-	await expect(search(() => new Response("no", { status: 401 }), [{ accessToken: "a" }, { accessToken: "b" }])).rejects.toThrow("Codex /responses failed: 401 no");
-	await expect(search(() => new Response("no", { status: 500 }), [{ accessToken: "a" }, { accessToken: "b" }])).rejects.toThrow("500");
+});
+
+test("web search: no login, a 401 on every account or a 429 sends the same query to the native search", async () => {
+	const status = code => () => new Response("no", { status: code });
+	const native = { native: { query: "q" } };
+	expect(await search(status(200), [])).toEqual(native);
+	expect(await search(status(401), [{ accessToken: "a" }, { accessToken: "b" }])).toEqual(native);
+	expect(await search(status(429))).toEqual(native);
+	await expect(search(status(500))).rejects.toThrow("500");
 });
 
 test("web search: a timeout after the first fetch keeps the evidence; a cancel rejects", async () => {
