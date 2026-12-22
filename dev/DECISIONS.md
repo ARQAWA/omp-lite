@@ -4570,3 +4570,17 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Приёмка:** `blindreview`: две находки. Не хватало трёх счётчиков «только считаются», добавлены. Выбор по номерам назван лишним, оставлен по решению координатора (основание в п. 2).
 
 **Носители:** `dev/{DECISIONS.md,acceptance/{README.md,prompts/{README.md,run.js,grade.js,stub.js,evals.json}},tests/repository/prompt-evals.test.js}`.
+
+## D-275 — описание `grep`: что отклоняет родной маршрут и как увидеть соседние строки
+
+**Решение:** одна фраза в `src/modules/rqw-base-tools/rqw-base-tools.texts.json` заменена. Было: «On that route, use only pattern, path, gitignore, case (false ignores case), and skip (skip matching files).» Стало: «On that route, use only pattern, path, gitignore, case (false ignores case) and skip (skip matching files); -A, -B, -C, -i and other parameters are refused: matches already show 3 lines around, `read` `path:N-M` shows more.» Код и остальные тексты не менялись.
+
+**Основание:** владелец, 2026-12-22: «да, делаем оба» на пункт «поправить одну фразу в тексте поиска»: «поиск по сохранённому выводу не умеет показывать соседние строки. текст об этом прямо не говорит. модель пробует, получает отказ и тратит лишний ход».
+
+**Механика:** отклоняет наш модуль, `rqw-base-tools/index.js:222-233`: всё, кроме `pattern`, `path`, `case`, `gitignore`, `skip` (`-A`, `-B`, `-C`, `-i`, `glob`, `type`, `output_mode`, `head_limit`, `offset`, `multiline`). OMP 19.8.8: схема родного `grep` из тех же пяти полей (`tools/grep.ts:69-75`), контекст берётся из настроек (`grep.ts:635-638`, у нас 3 и 3 в `rqw-base-tools.yml`), `read` понимает `:N-M` у внутренних адресов (`tools/read.ts:1217`).
+
+**Проверка:** тест модуля 26 из 26, `bun test dev/tests` 195 из 195. Эвал 12 (`claude-sonnet-5-6:low`) три раза по три запуска: 9 из 9, отказов тулов 0, все искали `grep` без лишних параметров. До правки: 2 из 3, 0 из 3, 3 из 3. Согласование текста: Astra 6.3 medium и Neon medium, независимо, обе `CLEAN`.
+
+**Открыто:** другие модели не проверены. Ветка `read` `path:N-M` вживую не понадобилась.
+
+**Носители:** `src/modules/rqw-base-tools/rqw-base-tools.texts.json`, `dev/DECISIONS.md`.
