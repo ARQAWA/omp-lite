@@ -121,7 +121,7 @@ export function copyManifestFiles(repo, dir, manifest) {
 		cpSync(`${repo}/${from}`, `${dir}/${to}`);
 	}
 }
-function stage(repo, dir) {
+export function stage(repo, dir) {
 	const manifest = json(`${repo}/install.manifest.json`);
 	rmSync(dir, { recursive: true, force: true });
 	copyManifestFiles(repo, dir, manifest);
