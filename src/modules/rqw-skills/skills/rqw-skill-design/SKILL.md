@@ -5,7 +5,7 @@ description: "Use this skill when creating, analyzing, auditing, editing, updati
 
 # Agent Skills Workflow
 
-Create, analyze, edit, and optimize agent skills. Default to editing an existing skill when one already covers the domain; create a new one only for a distinct workflow.
+Default to editing an existing skill when one already covers the domain; create a new one only for a distinct workflow.
 
 ## References
 
@@ -13,7 +13,7 @@ Verbatim Agent Skills guides. Paths are relative to this skill (`skill://rqw-ski
 
 | Slice | When to read |
 | --- | --- |
-| `references/best-practices.md:5-43` | Creating a skill from a session or project artifacts, refining it after real runs |
+| `references/best-practices.md:5-43` | Refining a skill after real runs |
 | `references/best-practices.md:44-89` | Auditing lines, scoping coherent units, splitting to `references/` |
 | `references/best-practices.md:90-158` | Strict commands vs guidelines, defaults, procedures over declarations |
 | `references/best-practices.md:159-267` | `Gotchas`, `assets/` templates, checklists, validation loops, plan-validate-execute |
@@ -23,17 +23,16 @@ Verbatim Agent Skills guides. Paths are relative to this skill (`skill://rqw-ski
 | `references/evaluating-skills.md:125-211` | Writing assertions, grading |
 | `references/evaluating-skills.md:244-296` | Failure patterns across runs, iterating |
 | `references/optimizing-descriptions.md:9-72` | Tuning `description`, near-miss queries |
-| `references/optimizing-descriptions.md:73-189` | Measuring trigger rate over many queries |
 | `references/using-scripts.md:7-122` | Calling CLI tools or wiring `scripts/` from `SKILL.md` |
 | `references/using-scripts.md:123-300` | Writing a new bundled script |
 
 ## 1. Mode and Evidence
 
-- **Analyze (read-only)**: the user did not order file edits. Reply with grounded findings and minimal proposed changes. No file writes, no evals: skip sections 2 and 3.
+- **Analyze (read-only)**: the user did not order file edits. Reply with grounded findings and minimal proposed changes, for a skill past 8000 characters by the steps of **Size**. No file writes, no evals.
 - **Create**: turn the just-completed task, or only the part of the session the user names, into a new skill.
 - **Edit / Optimize**: fix mistakes, add gotchas, trim, split, or tune triggers without breaking working rules or existing regression cases.
 
-In one parallel turn read what is missing from context: the slices above (`best-practices.md` whole on a full Create or Edit / Optimize), the target skill's files and its `evals.json` (in the skill directory or the repo's mirror test directory), `CLAUDE.md` and `AGENTS.md`, `git log -n 10 --oneline`.
+In one parallel turn read what is missing from context: in every mode the slices above that the task touches (`best-practices.md` whole on Create), `references/run-evals.md` when you write `evals.json` or run evals, the target skill's files and its `evals.json` (in the skill directory or the repo's mirror test directory), `CLAUDE.md` and `AGENTS.md`, `git log -n 10 --oneline`.
 
 Edit / Optimize that will run evals on a skill outside git, or over edits you did not make: copy its folder to a temp dir before writing, for `--old`.
 
@@ -45,11 +44,17 @@ Create and Edit / Optimize only, in one parallel turn. The script of section 3 c
 
 - **Name**: kebab-case, up to 64 chars, same as the folder.
 - **Description**: up to 1024 chars, `Use this skill when...` or `Используй этот скилл, когда...`, pushy, with implicit user situations and near-miss exclusions.
-- **Size**: `SKILL.md` up to 500 lines and 5000 tokens. Heavy material goes to `references/` (one level deep, with a map of when to read each slice), templates to `assets/`, repeated mechanical logic to `scripts/`. After editing `references/*.md`, re-verify every `:N-M` slice: the script only checks that it stays inside the file.
+- **Line audit**, at any size: delete every line without which the agent would not fail: a rule said twice, the story behind a rule (keep the rule), a retelling of what a script does. A fix replaces text, it does not pile up.
+- **Size**: up to 500 lines and 5000 tokens. A `SKILL.md` past 8000 that you create, grow (the script prints `thin:`) or are asked to optimize: thin it in this same task to 7200 or until nothing is left to remove, line audit first, then by the kind of text (an urgent fix or nothing to remove: deliver and say so in the report):
+  - steps with one right result -> `scripts/`; keep the call and what to do when it fails;
+  - text only a subagent reads -> its own file; pass the path, do not read it;
+  - a branch of 1500+ characters, needed in under half of the runs or on a condition the request already shows -> a lazy file (`references/`, templates to `assets/`, one level deep). That step keeps `<condition>: read <file>`; bans, stop conditions and gotchas stay. Add a case that must open the file and one that must not;
+  - independent jobs with their own triggers, each useful alone -> propose to the user separate skills behind one entry (it reads `skill://<child>/SKILL.md`, children `hide: true`); never split them yourself.
+- **Nothing lost**: after a cut the report gives size old -> new and maps every removed rule to its new place, to the script, or to why the agent will not fail without it. No reason: the rule stays. A rule from a user correction goes only with the user's yes. Run the evals with `--baseline=all`.
+- **Slices**: after editing `references/*.md` re-verify every `:N-M`, the script only checks the bounds.
 - **Structure**: one coherent unit, reusable procedures over one-off declarations, strict commands for fragile steps, rationale plus one default for judgment calls, a `## Gotchas` section updated from user corrections.
-- **Line audit**: delete every line without which the agent would not fail. A fix replaces text, it does not pile up.
 - **Bundled scripts**: only arguments the skill calls, existing repo helpers first. The CLI ergonomics of `using-scripts.md` (`--help`, `--dry-run`) never widen the order.
-- **`evals.json`**: `evals/evals.json` in the skill directory, or `evals.json` in the repo's mirror test directory when tests live outside `src/`. `{ "skill_name", "evals": [{ "id", "prompt", "should_trigger", "files": [], "expected_output", "assertions": [] }] }`, 2-4 atomic verifiable assertions per case. At least 3 cases: the core workflow; an isolated executable case when scripts or contracts change, otherwise a boundary or file-edit case; a near-miss from the same domain with overlapping keywords (`should_trigger: false`), not an off-topic one; its worker only picks a skill, so assert non-selection and stopping. Prompts never spell the tested skill's `name`. `files` are paths from the repo root or the skill directory; the case sees them under the same path. Cases run with full tools: a skill that reaches servers or accounts says in the prompt to stop before the real call. Never drop working cases: keep them, upgrading legacy fields, and add or update cases for the new change.
+- **`evals.json`**: by `references/run-evals.md`. Never drop working cases.
 - **Scope**: leave `AGENTS.md`, `CLAUDE.md` and other project files alone unless the user asked.
 
 ## 3. Check and Evals
@@ -60,21 +65,9 @@ Mandatory after Create and Edit / Optimize; general test-execution limits do not
 bun skill://rqw-skill-design/scripts/run.js <SKILL.md> <evals.json>
 ```
 
-Run it with `timeout: 0`, without reading its source. One call checks the files, then gives every case a fresh agent, a shuffled catalog of real skills with `NONE` and its own sandbox, adds one baseline (`old_skill` from `HEAD`, else `without_skill`), and cleans up. Do not build prompts, sandboxes or `task` workers yourself.
+Run it with `timeout: 0`, without reading its source; options and grading: `references/run-evals.md`. No `bun`: `BUN_BE_BUN=1 omp "$(realpath skill://rqw-skill-design/scripts/run.js)" <SKILL.md> <evals.json>`. Never build prompts, sandboxes or `task` workers yourself.
 
-- `--baseline=<id|all>`: the default is the first positive case with `files`; name the positive case your change is about.
-- `--old=<git ref|path>`: the copy from section 1, or a ref when `HEAD` already holds your edit (`<ref>:<old folder>` after a move).
-- No `bun`: `BUN_BE_BUN=1 omp "$(realpath skill://rqw-skill-design/scripts/run.js)" <SKILL.md> <evals.json>`.
-
-**One cheap model**: the script runs the whole batch, baseline included, on the first of these that answers: `anthropic/claude-sonnet-5-6:low`, `openai-codex/gpt-6.1-terra:low`, `gemini-helium-low` (through `agy`), `opencode-go/deepseek-v4.1-flash:low`. Never add a second or stronger model to confirm a result; a delegated grader uses the same model.
-
-The script settles triggers and near-misses (`PASS`, `FAIL`); `trigger ok` still needs grading:
-- start from what a program found: worker and tool errors, unparsable files, the diff. Sandboxes are deleted: a case that needs a project check asks its worker to run it, and a failure shows as a tool error;
-- every assertion `PASS` or `FAIL` with a quote, no benefit of the doubt;
-- a write outside the sandbox the skill does not call for, an off-map reference read or a retry loop is a defect of the skill text even when the assertions pass;
-- against the baseline (it has no trigger step): a rule that adds nothing over it is bloat, cut it.
-
-On `FAIL` fix the general cause in the skill, never by copying words of the test prompt or weakening a valid assertion, and rerun the same command: the whole set, prompts unchanged. After 2 rounds report the gap. A cheap model can fail what the working model passes: the case stays `FAIL`, and when the baseline fails the same assertion and you find no cause in the text, report a possible model limit instead of adding text to the skill.
+Every eval, baseline and grader included, runs on one cheap model, the first that answers: `anthropic/claude-sonnet-5-6:low`, `openai-codex/gpt-6.1-terra:low`, `gemini-helium-low` (`agy`), `opencode-go/deepseek-v4.1-flash:low`. Never add a second or stronger model to confirm a result.
 
 Report: files changed; trigger, `PASS`/`FAIL` and evidence per case; baseline delta; the worker model the script printed; what stays unverified.
 

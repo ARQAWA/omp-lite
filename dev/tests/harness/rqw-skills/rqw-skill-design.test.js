@@ -64,6 +64,26 @@ test("checkSkill catches a case without id, a missing input and a bad range, and
 	]);
 });
 
+test("past 8000 characters growth only warns, a fat skill may still shrink, and a wrong --old is an error", () => {
+	const repo = join(root, "thin/repo"), outside = join(root, "thin/outside/demo/SKILL.md");
+	const sized = chars => md("demo", "x".repeat(chars - md("demo", "").length));
+	commit(repo, { "grow/demo/SKILL.md": sized(8500), "small/demo/SKILL.md": sized(100), "fat/demo/SKILL.md": sized(21_000), "was/demo/SKILL.md": sized(8500) });
+	put(repo, { "grow/demo/SKILL.md": sized(8600), "small/demo/SKILL.md": sized(7000), "fat/demo/SKILL.md": sized(20_500), "now/demo/SKILL.md": sized(8600) });
+	put(root, { "thin/outside/demo/SKILL.md": sized(8600) });
+	const check = (path, ...args) => {
+		const run = Bun.spawnSync([process.execPath, join(repoDir, "src/modules/rqw-skills/skills/rqw-skill-design/scripts/run.js"), path, ...args]);
+		return [run.exitCode, (run.stdout.toString() + run.stderr.toString()).trim()];
+	};
+	const skill = folder => join(repo, folder, "demo/SKILL.md");
+	const thin = [0, "check: ok\nthin: 8500 -> 8600, пройди Size"];
+	expect([check(skill("grow")), check(skill("now"), "--old=HEAD:was/demo")]).toEqual([thin, thin]);
+	expect([check(skill("small")), check(skill("fat"))]).toEqual([[0, "check: ok"], [0, "check: ok"]]);
+	expect(check(outside)).toEqual([0, "check: ok\nстарой версии нет"]);
+	expect(check(skill("grow"), "--old=HEAD:gone")).toEqual([1, expect.stringContaining("no skill at --old=HEAD:gone")]);
+	put(root, { "thin/outside/demo/SKILL.md": sized(20_001) });
+	expect(check(outside)).toEqual([1, expect.stringContaining("size: up to 500 lines and 20000 chars, now 20001")]);
+});
+
 test("a right trigger is not a pass without reading the skill, and a near-miss must stay idle", () => {
 	const res = (trigger, path) => ({ trigger, tools: path ? [{ name: "read", params: { path } }] : [], readBeforeTrigger: false });
 	const hit = { should_trigger: true }, miss = { should_trigger: false };

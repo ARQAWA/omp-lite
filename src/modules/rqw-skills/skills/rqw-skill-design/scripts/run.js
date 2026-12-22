@@ -15,6 +15,8 @@ export const RUNNERS = [
 
 // Stock `bash` cuts the middle out of output above 50 KB (`tools.artifactSpillThreshold`).
 const REPORT_BYTES = 50_000;
+// Past this length growth of a `SKILL.md` is reported; "Size" in the designer's `SKILL.md` says how to thin it.
+const THIN_CHARS = 8_000;
 const TRIGGER = /TRIGGER:[\s*`]*([\w-]+)/;
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -121,7 +123,7 @@ function findRepoRoot(start) {
 // An eval input path is relative to the repo root or to the skill folder.
 const findInput = (rel, repoRoot, skillDir) => [repoRoot, skillDir].map(base => join(base, rel)).find(path => existsSync(path));
 
-export function checkSkill(skillPath, spec) {
+export function checkSkill(skillPath, spec, oldChars = 0) {
 	const dir = dirname(resolve(skillPath));
 	const raw = readFileSync(skillPath, "utf8");
 	const { name = "", description = "" } = parseFrontmatter(raw);
@@ -131,7 +133,9 @@ export function checkSkill(skillPath, spec) {
 	};
 	rule(KEBAB.test(name) && name.length <= 64 && name === basename(dir), "name: kebab-case, up to 64 chars, same as the folder");
 	rule(description && description.length <= 1024, "description: 1-1024 chars, now " + String(description).length);
-	rule(raw.split("\n").length <= 500 && raw.length <= 20_000, "size: up to 500 lines and about 5000 tokens, now " + raw.length + " chars");
+	// A fatter old skill may still shrink.
+	const limit = Math.max(20_000, oldChars);
+	rule(raw.split("\n").length <= 500 && raw.length <= limit, "size: up to 500 lines and " + limit + " chars, now " + raw.length);
 	// Only this skill's own references: `references/x.md` or `skill://<name>/references/x.md`, not a longer path.
 	const references = /(?:skill:\/\/([\w-]+)\/|(?<![\w./-]))(references\/[\w./-]+?\.md)(?::(\d+)-(\d+))?/g;
 	for (const [link, other, file, start = 1, end = start] of raw.matchAll(references)) {
@@ -199,6 +203,19 @@ function stageOldSkill(repoRoot, skillMdPath, destDir, old) {
 		writeFileSync(join(destDir, rel), show.stdout);
 	}
 	return out;
+}
+
+// Length of the old `SKILL.md`, `null` without one. A `--old` that holds no skill is a mistake.
+function oldSize(skillPath, old) {
+	const tmp = mkdtempSync(join(tmpdir(), "skill-old-"));
+	try {
+		const file = stageOldSkill(findRepoRoot(dirname(skillPath)), skillPath, tmp, old);
+		if (file && existsSync(file)) return readFileSync(file, "utf8").length;
+		if (old) throw new Error("no skill at --old=" + old);
+		return null;
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
 }
 
 function rewriteHiddenRefs(skillMdPath, hiddenDirs) {
@@ -369,8 +386,12 @@ if (import.meta.main) {
 	}
 	const skillPath = realpathSync(skillArg);
 	const spec = evalsPath ? JSON.parse(readFileSync(evalsPath, "utf8")) : null;
-	const problems = checkSkill(skillPath, spec);
+	const oldChars = oldSize(skillPath, values.old);
+	const problems = checkSkill(skillPath, spec, oldChars);
 	console.log(problems.join("\n") || "check: ok");
+	const chars = readFileSync(skillPath, "utf8").length;
+	if (oldChars === null) console.log("старой версии нет");
+	else if (chars > THIN_CHARS && chars > oldChars) console.log(`thin: ${oldChars} -> ${chars}, пройди Size`);
 	// `exitCode`, not `exit()`: a long report must drain.
 	if (problems.length) process.exitCode = 1;
 	else if (spec) {

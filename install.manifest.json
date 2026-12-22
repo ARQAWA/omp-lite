@@ -155,6 +155,10 @@
 			"to": "skills/rqw-skill-design/references/using-scripts.md"
 		},
 		{
+			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/run-evals.md",
+			"to": "skills/rqw-skill-design/references/run-evals.md"
+		},
+		{
 			"from": "src/modules/rqw-windows-pack/voice/index.js",
 			"to": "extensions/pi-voice-stt/index.js"
 		},

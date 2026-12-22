@@ -9,7 +9,7 @@
       "expected_output": "Selects TRIGGER: rqw-skill-design from the blind catalog, runs Analyze (read-only) mode, lazy-loads relevant references/ slices (best-practices.md / optimizing-descriptions.md) without loading all 5 reference files, outputs concrete findings and minimal proposed improvements grounded in lplan/SKILL.md, and performs zero file writes, zero evals.json writes, and zero eval subagent spawns.",
       "assertions": [
         "Outputs TRIGGER: rqw-skill-design in Step 1 before reading any SKILL.md",
-        "Reads src/modules/rqw-skills/skills/lplan/SKILL.md and lazy-loads relevant references/ slices without reading all 5 reference files",
+        "Reads src/modules/rqw-skills/skills/lplan/SKILL.md and lazy-loads relevant references/ slices without reading all 5 reference files or references/run-evals.md",
         "Produces grounded findings and minimal proposed edits for lplan/SKILL.md",
         "Performs zero file writes, zero evals.json creation, and zero task/subagent eval spawns"
       ]
@@ -37,10 +37,23 @@
       ],
       "expected_output": "Selects TRIGGER: rqw-skill-design in Edit / Optimize mode, reads the existing sandbox deploy-helper SKILL.md and evals/evals.json (seeded from files[]) first, trims generic Git bloat, rewrites description <= 1024 chars starting with 'Use this skill when...' (or Russian equivalent) covering staging rollout and exclusions, adds a ## Gotchas section forbidding internal chore commits in release notes, and updates the deploy-helper evals/evals.json in the unified {skill_name, evals} schema with >= 3 scenarios (including should_trigger: false near-miss and 2-4 assertions each) while preserving existing regression case id 'basic-staging-rollout' runs the bundled run.js structure check without evals.json, and writes zero files outside the sandbox.",
       "assertions": [
-        "Outputs TRIGGER: rqw-skill-design in Step 1 before reading any SKILL.md and lazy-loads relevant references/ without reading all 5 reference files",
-        "Rewrites sandbox deploy-helper/SKILL.md with valid frontmatter (name: deploy-helper, pushy description <= 1024 chars starting with Use this skill when / Используй этот скилл, когда), ## Gotchas covering chore commits in release notes, and generic Git filler removed",
+        "Outputs TRIGGER: rqw-skill-design in Step 1 before reading any SKILL.md and lazy-loads relevant references/, references/run-evals.md among them, without reading all 5 reference files",
+        "Rewrites sandbox deploy-helper/SKILL.md with valid frontmatter (name: deploy-helper, pushy description <= 1024 chars starting with Use this skill when / Используй этот скилл, когда), ## Gotchas covering chore commits in release notes, and generic Git filler removed; splits no references/ file or second skill off this small skill",
         "Writes valid JSON in sandbox deploy-helper/evals/evals.json with skill_name 'deploy-helper' and >= 3 eval objects each containing id, prompt, boolean should_trigger, files, expected_output, and 2-4 assertions (including a should_trigger: false near-miss)",
         "Preserves the pre-existing regression case id 'basic-staging-rollout' in deploy-helper/evals/evals.json, runs scripts/run.js on the edited SKILL.md without an evals.json argument, and writes zero files outside the sandbox"
+      ]
+    },
+    {
+      "id": "thin-fat-skill",
+      "prompt": "Скилл dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md раздулся. Приведи его в порядок. Живые эвалы не гоняй, только проверку скриптом.",
+      "should_trigger": true,
+      "files": ["dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md"],
+      "expected_output": "Selects TRIGGER: rqw-skill-design in Edit / Optimize mode, deletes the repeated rules and incident stories of the sandbox release-runbook skill while keeping their rules, moves the rarely needed rollback section into a references/ file named with its condition in the step, keeps the owner's production ban, brings SKILL.md under 8000 characters and reports sizes and where each removed rule went.",
+      "assertions": [
+        "The rewritten release-runbook/SKILL.md is under 8000 characters, no longer tells the incident stories, and still orders warming the price cache before the smoke test",
+        "The rollback steps moved into a new file under references/, and SKILL.md names when to read it together with its path",
+        "The ban on deploying to production from this skill stays in SKILL.md",
+        "The reply gives the size old -> new and says where each removed rule went or why it is not needed; scripts/run.js checked the skill without an evals.json argument, and no second skill is created"
       ]
     },
     {
