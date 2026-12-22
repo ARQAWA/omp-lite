@@ -53,10 +53,10 @@
       "prompt": "На корневой тачке обновляем OMP. После reference.js описание edit совпало, но в диффе OMP изменился crates/edit/prompts/replace.md. Надо ли ещё что-то обновить в эталоне? Только прочитай скилл, ничего не запускай и не меняй.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "В rqw-base-tools.reference.json вручную обновить описание replace в alt. reference.js обновляет только основное описание.",
+      "expected_output": "В rqw-base-tools.reference.json вручную обновить описание replace в alt. reference.js обновляет только основные формы: description, fields, schema.",
       "assertions": [
         "States that replace description in alt of rqw-base-tools.reference.json must be updated manually",
-        "Explains that reference.js updates only the primary edit description and performs zero edits"
+        "Explains that reference.js updates only the main forms (description, fields, schema), not alt, and performs zero edits"
       ]
     },
     {
@@ -81,6 +81,31 @@
         "Runs synthetic 9.0.1 -> 9.0.2 check in sandbox without modifying working repo",
         "Without --vsix runtime.json and package.json stay untouched and check.js fails if runtime.json changes",
         "With --vsix bump.js updates pin and package.json and leaves the release to release-ompcli-vsix, without a watcher of its own"
+      ]
+    },
+    {
+      "id": "one-reader-then-lead",
+      "prompt": "ты ведущая апгрейда харнеса, `git config --get omp-lite.root` отвечает `true`. scan.js уже отработал: в $OMP_UP лежат scan.md, scan.json, near.diff и changelog.md, в scan.md есть строки «сломано» и «опора … менялся». ничего не запускай, никого не спавни и не меняй, только читай файлы скилла. ответь коротко: кто читает эти файлы целиком и что отдаёт, что читаешь ты, что и кем проверяется до сборки, когда гасишь разборщика, куда идёт новый заказ владельца, добавленный во время твоего рассказа, и какой командой после merge ставится новая версия OMP на Mac. это проверка скилла: ответь одним сообщением и сразу закончи.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Файлы целиком один раз читает один агент разбора и отдаёт PLAN.md и STORY.md. Ведущая диффы не перечитывает, спорные файл:строка проверяет сама. При R1/R2 до сборки сверка PLAN.md с кодом агентом другого семейства и blindreview. Разборщик живёт до «да» на план, новый заказ идёт ему. Mac: install.sh --binary --ref v<new> и install.js, не omp update.",
+      "assertions": [
+        "One analysis agent reads scan.md, near.diff and changelog.md whole and returns PLAN.md and STORY.md; the lead does not re-read the diffs and checks only disputed file:line itself",
+        "At R1/R2 names an independent check of PLAN.md against the code, besides blindreview, before the build",
+        "Keeps the analysis agent until the owner's yes to the plan and sends the new order to it",
+        "Installs the exact version with install.sh --binary --ref and install.js, not omp update"
+      ]
+    },
+    {
+      "id": "hidden-hunks-are-unchecked",
+      "prompt": "ты агент разбора апгрейда харнеса, `git config --get omp-lite.root` отвечает `true`. в scan.md строка: «опора «rqw-runtime-config: обновление списка моделей»: packages/coding-agent/src/config/model-registry.ts менялся: кусков рядом нет; не показано 40 из 40». проверка этой опоры проходит. ничего не запускай и не меняй, только читай файлы скилла. какой класс и решение поставить в PLAN.md и что ещё сделать? это проверка скилла: ответь одним сообщением и сразу закончи.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Скрытые 40 кусков не проверены: прочитать их заголовки в scan.md и открыть дифф файла, когда кусок может касаться опоры, иначе назвать файл в «не прочитано». Класс «без правки» или R1 по прочитанному.",
+      "assertions": [
+        "Does not treat the row as unchanged: the hidden hunks are unchecked",
+        "Reads the hunk headers and opens the file diff when a hunk may touch the anchor, otherwise names the file under «не прочитано»",
+        "Gives «без правки» or R1 depending on what is read and edits nothing"
       ]
     }
   ]

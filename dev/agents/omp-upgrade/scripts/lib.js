@@ -35,13 +35,53 @@ const isCleanCheckout = version => {
 	if (!cleanTag.has(version)) cleanTag.set(version, git("rev-parse", "HEAD").out.trim() === git("rev-parse", `v${version}^{commit}`).out.trim() && !git("status", "--porcelain").out.trim());
 	return cleanTag.get(version);
 };
-function show(version, path) {
+export function show(version, path) {
 	const key = `${version}:${path}`;
 	if (!showCache.has(key)) showCache.set(key, isCleanCheckout(version) && existsSync(`${SRC}/${path}`) ? read(`${SRC}/${path}`) : git("show", `v${version}:${path}`).out);
 	return showCache.get(key);
 }
 export const changed = (old, neu, paths) => git("diff", "--stat", `v${old}`, `v${neu}`, "--", ...paths).out.trim();
-export const changedFiles = (old, neu) => new Set(git("diff", "--name-only", "--no-renames", `v${old}`, `v${neu}`).out.split("\n").filter(Boolean));
+
+// ---- what changed around our anchors ----
+
+const NEAR = 40;
+const lineAt = (text, at) => text.slice(0, at).split("\n").length;
+const anchorLines = (text, has) => {
+	const found = text.match(new RegExp(has));
+	return found && [lineAt(text, found.index), lineAt(text, found.index + found[0].length)];
+};
+
+/**
+ * The anchors in the files `old -> neu` changed. `near`: the hunks within NEAR lines of an anchor, at its old place when
+ * it is gone. Every row of a file counts the hunks left out, `hidden` names them by their headers.
+ */
+export function anchorChanges(old, neu, entries) {
+	const diff = (...args) => git("diff", `v${old}`, `v${neu}`, ...args).out;
+	const touched = new Set(diff("--name-only", "--no-renames").split("\n"));
+	const moved = new Map(diff("--name-status", "-M").split("\n").filter(line => line.startsWith("R")).map(line => line.split("\t").slice(1)));
+	const rows = [], near = [], hidden = [];
+	for (const path of new Set(entries.map(entry => entry.path).filter(path => touched.has(path)))) {
+		const to = moved.get(path) ?? path, now = show(neu, to), was = show(old, path), shown = new Set(), notes = [];
+		const label = to === path ? path : `${path} -> ${to}`;
+		const hunks = diff("-M", "--", path, to).split(/^(?=@@ )/m).slice(1);
+		for (const { use, has } of entries.filter(entry => entry.path === path)) {
+			const at = anchorLines(now, has), spot = at ?? anchorLines(was, has);
+			const close = now && spot ? hunks.filter(hunk => {
+				const [, a, an = 1, b, bn = 1] = hunk.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+				const [start, count] = at ? [+b, +bn] : [+a, +an];
+				return start <= spot[1] + NEAR && start + count >= spot[0] - NEAR;
+			}) : [];
+			close.forEach(hunk => shown.add(hunk));
+			const state = !now ? `файла в ${neu} нет` : [at ? "" : "опоры больше нет", close.length ? `кусков в near.diff: ${close.length}` : "кусков рядом нет"].filter(Boolean).join(", ");
+			notes.push([use, to === path ? state : `файл переехал в ${to}, ${state}`]);
+		}
+		const left = hunks.filter(hunk => !shown.has(hunk)), tally = `не показано ${left.length} из ${hunks.length}`;
+		for (const [use, note] of notes) rows.push({ id: `опора «${use}»: ${path} менялся`, note: `${note}; ${tally}` });
+		near.push(`### ${label}: показано ${shown.size} из ${hunks.length} кусков`, ...hunks.filter(hunk => shown.has(hunk)).map(hunk => hunk.trimEnd()));
+		if (left.length) hidden.push(`### ${label}: ${tally}`, ...left.map(hunk => hunk.split("\n")[0]));
+	}
+	return { rows, near, hidden };
+}
 
 // ---- OMP binaries: from the release, checked by its digest ----
 
@@ -56,12 +96,12 @@ export function release(version) {
 	}
 	return Object.fromEntries(json(cache).assets.map(asset => [asset.name, { url: asset.browser_download_url, size: asset.size, sha256: asset.digest.replace("sha256:", "") }]));
 }
-function binary(version) {
+async function binary(version) {
 	const asset = release(version)[`omp-${process.platform}-${process.arch}`], path = `${TMP}/omp-${version}`;
 	const installed = run(["which", "omp"]).out.trim();
 	if (installed && sha256(installed) === asset.sha256) return installed;
 	if (!existsSync(path) || sha256(path) !== asset.sha256) {
-		if (run(["curl", "-fsSL", "-o", path, asset.url], { timeout: 900_000 }).code || sha256(path) !== asset.sha256) throw new Error(`binary ${version}: download or digest failed`);
+		if ((await runAsync(["curl", "-fsSL", "-o", path, asset.url], { timeout: 900_000 })).code || sha256(path) !== asset.sha256) throw new Error(`binary ${version}: download or digest failed`);
 		chmodSync(path, 0o755);
 	}
 	return path;
@@ -295,12 +335,12 @@ export const modelsOf = config => [...new Set([...config.enabledModels, ...Objec
  */
 export async function check(version, repo, { skipSource = false } = {}) {
 	source(version);
-	const bin = binary(version), { dir: agent, config, manifest } = stage(repo, `${TMP}/agent-${version}`);
+	const bin = await binary(version), { dir: agent, config, manifest } = stage(repo, `${TMP}/agent-${version}`);
 	// Every omp run below gets a HOME of its own version: a new binary rewrites ~/.omp (browser relay, natives) at start.
 	const env = { HOME: `${TMP}/home-${version}` };
 	mkdirSync(env.HOME, { recursive: true });
 	const rows = [], row = (id, ok, detail = "") => rows.push({ id, ok: Boolean(ok), detail: ok ? "" : String(detail) });
-	row(`бинарь отвечает omp/${version}`, run([bin, "--version"], { env }).out.trim() === `omp/${version}`);
+	row(`бинарь отвечает omp/${version}`, (await runAsync([bin, "--version"], { env })).out.trim() === `omp/${version}`);
 
 	// imports: one extension that loads every OMP module the harness loads
 	const reference = json(`${repo}/${contract.guard.reference}`), wanted = imports(repo, manifest, reference), kinds = { ...reference.engine, ...reference.notice };

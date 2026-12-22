@@ -4472,3 +4472,31 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Открыто:** загрузка и ожидание настоящим выпуском не проверены; ответ Marketplace при отказе проверки мы не видели, причина ожидается в `validationResultMessage`; `vsce@latest` не закреплён; Windows и VDI не проверены.
 
 **Носители:** `dev/scripts/rqw-windows-pack/{release/{index.js,mp_token.py},build/index.js,runtime/index.js}`, `dev/agents/{release-ompcli-vsix/{SKILL.md,evals/evals.json},omp-upgrade/{SKILL.md,evals/evals.json,references/delivery.md},README.md}`, `dev/{PROCESS.md,DECISIONS.md,VDI.md,scripts/README.md,tests/repository/rqw-windows-pack-release.test.js}`, `AGENTS.md`, `src/modules/rqw-windows-pack/README.md`.
+
+## D-271 — апгрейд OMP: материал собирает скрипт, читает его один агент
+
+**Решение:**
+1. `scan.js` кроме `scan.md` и `scan.json` пишет `near.diff` (дифф родных текстов и настроек, куски OMP в 40 строках от опоры) и `changelog.md` (все записи всех пакетов, сначала «касается нас»). У настроек есть смысл из исходников, названы новые модели. Строка опоры пишет «не показано n-k из n», заголовки скрытых кусков лежат в `scan.md`. Пропавшая опора ищется по старому месту, длинная берётся целиком, убранный и переехавший файл и повторный дифф названы. Новая опора: `output-meta.ts`.
+2. `reference.js` правит основные `description`, `fields` и `schema` из снимков `scan.js`; `alt` руками.
+3. `lib.js` качает бинарь асинхронно: скачивание пина больше не останавливает таймеры `composer` в `verify.js`.
+4. Всё читает один агент разбора и отдаёт готовые `PLAN.md` и `STORY.md`. Ведущая диффы не читает, спорное проверяет сама. При R1/R2 сверка `PLAN.md` с кодом другим семейством. Разборщик живёт до «да» на план. Владельцу рассказывают блоками.
+5. Доставка и синхронизация ставят точную версию через `install.sh --binary --ref`, `omp update` не запускают. «Обновление харнеса» в `INSTALL.md` стало одним блоком команд.
+
+**Основание:** владелец, 2026-12-22: «максимально оптимизировать все скиллы, чтобы там, где агент не должен тратить токены, все работало на скриптах ... во всех местах, где можно инженерно выполнить действие, нужно делать его инженерно»; «да, запускай все пять по очереди». Одобренный пункт 4: «обновление omp. читает один агент, а не три. непрочитанное назовёт прямо.» Защита настроек от убранной модели по умолчанию не делалась: D-072. **Заменяет:** ручное чтение диффов ведущей и `omp update` в D-248 и в общем потоке D-202.
+
+**Механика OMP 19.8.8** (`~/ai-project/omp-src`): `scripts/install.sh` (`--binary --ref`), `packages/coding-agent/src/{registry/agent-lifecycle.ts,task/settings.ts}` (законченный агент паркуется и оживает от сообщения), `tools/output-meta.ts` (`resolveOutputSinkWindows`).
+
+**Проверка:**
+- `scan.js 19.5.1 19.8.8` на харнесе до апгрейда (`20b204b`): все шесть поломок D-264 видны в `scan.md` в пределах первых 12 100 знаков (вывод `bash`, `rev`, строка расхода, потолок усилия, `<critical>` как долг, `wake`). `~/.omp` после прогона тот же, кроме `agent.db-wal` живых сессий.
+- `scan.js 19.4.8 19.4.11`: у длинной опоры Codex 7 кусков внутри, раньше отчёт их не называл.
+- `reference.js 19.8.8` на эталоне до апгрейда дал байт в байт эталон D-264.
+- `verify.js` с пустым `$OMP_UP` и пином 19.5.1: 240 из 240 с первого раза.
+- Материал разбора на том же переходе: было 703 тыс. знаков (диффы файлов опор, CHANGELOG, старый `scan.md`, родные тексты), стало 235 тыс. (`scan.md` 40, `near.diff` 61, `changelog.md` 134). Расход токенов на живом апгрейде не мерялся.
+- `bun test dev/tests`: 174 pass, 0 fail, 21 файл.
+- Эвалы `omp-upgrade` на `claude-sonnet-5-6:low`: 8 из 8, baseline со старым текстом 0 из 4 на новом сценарии. `scan-real-diff-risk-r0` не запускался: ему нужны живые бинари.
+- Согласование текста: Astra 6.3 medium и Neon medium, независимо. Приёмка `blindreview`: `CLEAN` после одной пачки (вернул «Шаг 5 не выполняй» обоим путям и класс R1 строке эталона, убрал незаказанную правку счётчика `bump.js`).
+- `verify.js --no-tests` на кандидате: 238 из 238.
+
+**Открыто:** скилл не проходил живой апгрейд. Блок `INSTALL.md` на другой машине и на Windows не проверен.
+
+**Носители:** `INSTALL.md`, `dev/DECISIONS.md`, `dev/agents/omp-upgrade/{SKILL.md,contract.json,evals/evals.json,references/{delivery,reviews,risk,task}.md,scripts/{scan,lib,reference}.js}`, `dev/tests/repository/omp-upgrade-scripts.test.js`.

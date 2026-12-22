@@ -65,6 +65,36 @@ describe("omp-upgrade scripts", () => {
 		put(up, { "scan.json": { old: "9.0.1", neu: "9.0.2", broken: ["a|b"] }, "PLAN.md": "vsix: no\n\n|id|d|c|f|\n|--|--|--|--|\n|a\\|b|d|R1|a.js|\n" });
 		expect(checkArtifacts({ repo: wt, up }).find(r => r.id === "scan").ok).toBe(true);
 	});
+	test("anchorChanges: a long, a vanished, a removed and a moved anchor, with what is not shown", () => {
+		const src = join(root, "6s"), file = marks => Array.from({ length: 200 }, (_, i) => marks[i + 1] ?? `line ${i + 1}`).join("\n");
+		mkRepo(src, { "long.ts": file({ 50: "START", 150: "END" }), "gone.ts": file({ 1: "GONE" }), "removed.ts": "REMOVED\n", "old.ts": file({ 9: "MOVED" }) });
+		git(src, "tag", "v1.0.0");
+		["removed.ts", "old.ts"].forEach(path => rm(src, path));
+		commit(src, { "long.ts": file({ 50: "START", 100: "middle", 150: "END", 195: "far" }), "gone.ts": file({ 1: "renamed", 150: "far" }), "new.ts": file({ 9: "MOVED", 12: "near" }) });
+		git(src, "tag", "v1.0.1");
+		const entries = [["long.ts", "START[\\s\\S]*END"], ["gone.ts", "GONE"], ["removed.ts", "REMOVED"], ["old.ts", "MOVED"]].map(([path, has]) => ({ use: path, path, has }));
+		const lib = join(import.meta.dir, "../../agents/omp-upgrade/scripts/lib.js");
+		const done = run(["bun", "-e", `import { anchorChanges } from ${JSON.stringify(lib)}; console.log(JSON.stringify(anchorChanges("1.0.0", "1.0.1", ${JSON.stringify(entries)})));`], src, { OMP_SRC: src });
+		const { rows, hidden } = JSON.parse(done.stdout.toString());
+		expect(rows.map(row => row.note)).toEqual([
+			"кусков в near.diff: 1; не показано 1 из 2",
+			"опоры больше нет, кусков в near.diff: 1; не показано 1 из 2",
+			"файла в 1.0.1 нет; не показано 1 из 1",
+			"файл переехал в new.ts, кусков в near.diff: 1; не показано 0 из 1",
+		]);
+		expect(hidden.filter(line => line.startsWith("@@"))).toHaveLength(3);
+	});
+	test("reference.js: main description, fields and schema follow the snapshots, alt stays", () => {
+		const wt = join(root, "7w"), up = join(root, "7u"), ref = "src/modules/rqw-base-tools/rqw-base-tools.reference.json";
+		const script = join(import.meta.dir, "../../agents/omp-upgrade/scripts/reference.js");
+		const apply = () => (run(["bun", script, "9.0.2", "--repo", wt], wt, { OMP_UP: up }), rj(wt, ref).tools.read);
+		put(wt, { [ref]: `{\n\t"tools": {\n\t\t"read": {\n\t\t\t"description": "old",\n\t\t\t"fields": ["path", "rev"],\n\t\t\t"schema": {"type":"object"},\n\t\t\t"alt": [{ "fields": ["x"] }]\n\t\t}\n\t}\n}\n` });
+		put(up, { "cap-9.0.2-native.json": { payload: { tools: [{ name: "read", description: "new", input_schema: { properties: { path: {} } } }] } } });
+		const read = { description: "new", fields: ["path"], schema: { type: "object" }, alt: [{ fields: ["x"] }] };
+		expect(apply()).toEqual(read);
+		put(up, { "imp-9.0.2.json": { schemas: { read: { type: "string" } } } });
+		expect(apply()).toEqual({ ...read, schema: { type: "string" } });
+	});
 	test("bump.js", () => {
 		const wt = join(root, "3w"), up = join(root, "3u"), sc = join(import.meta.dir, "../../agents/omp-upgrade/scripts/bump.js");
 		const b = (...a) => run(["bun", sc, ...a, "--repo", wt], wt, { OMP_UP: up }).exitCode;
