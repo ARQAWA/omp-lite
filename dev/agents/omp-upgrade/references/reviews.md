@@ -1,6 +1,6 @@
 # Три ворота ревью
 
-Когда читать: перед каждым ревью («план», «сборка», «финал до merge»). Свежий агент на круг, отработавшего гаси (`proc://<id>/kill`). Промежуточного `blindreview` после сборки до Mac нет.
+Когда читать: перед каждым ревью («план», «сборка», «финал до merge»). Свежий агент на круг, отработавшего гаси (`proc://<id>/kill`). Промежуточного `blindreview` после сборки до Mac нет. Модели `blindreview` по приоритету: `anthropic/claude-sonnet-5-6:medium` -> `openai-codex/gpt-6.1-terra:medium`.
 
 ## 1. Ворота 1: стадия «план»
 Только при наличии R1 или R2 (при одном R0 пропусти). Две проверки параллельно.
@@ -18,7 +18,7 @@
 Проверяется: каждая строка `scan.md` имеет решение и класс, нет лишнего сверх отчёта и слов владельца.
 
 ## 2. Ворота 2: стадия «сборка» (код-ревью)
-При отсутствии R1 стадию закрывает зелёный `verify.js`. При наличии R1 — кросс-семейное код-ревью (первая модель вне семейства ведущей из списка: `sonnet:high` -> `terra:high` — для ведущей Anthropic берётся `terra:high`, иначе `sonnet:high`; без `sol`, `luna`, `haiku`, `astra`).
+При отсутствии R1 стадию закрывает зелёный `verify.js`. При наличии R1 — кросс-семейное код-ревью (первая модель вне семейства ведущей из списка: `anthropic/claude-sonnet-5-6:high` -> `openai-codex/gpt-6.1-terra:high` — для ведущей Anthropic берётся `terra:high`, иначе `sonnet:high`; без `sol`, `luna`, `haiku`, `astra`).
 
 Вызов `task` (`context: "code review, read-only"`, без `agent`, `solutionSpace: "read-only code review of listed edits; findings open"`):
 - Проверить `git -C <worktree> diff <main>` по файлам R1 + затронутым тестам/критериям против `$OMP_UP/PLAN.md`, `$OMP_UP/src-<new>`, `cap-<new>-native.json`, `cap-<new>-full.json`.
@@ -28,7 +28,7 @@
 
 ## 3. Ворота 3: стадия «финал до merge»
 Один раз на замороженном отслеживаемом кандидате ДО локального merge и установки на Mac:
-1. Если дерево менялось после последнего `verify.js`, прогони `bun $S/verify.js`; затем `bun $S/check.js --main <основной>` (exit 0).
+1. Если дерево менялось после Ворот 2 или после последнего `verify.js`, прогони `bun $S/verify.js`; затем `bun $S/check.js --main <основной>` (exit 0).
 2. 1 финальный `blindreview` (`skill://blindreview/SKILL.md`: `base: main`, `repo: <worktree>`, `work:` — выводы `verify.js` и `check.js`).
 
 После установки на Mac и живых проб (`probe.js`) прогоняется `bun $S/check.js --repo <основной> --main <основной>` с 0 доп. кругов LLM, если живые пробы не потребовали правки кода (правка кода требует повторной дельта-проверки до `push`).

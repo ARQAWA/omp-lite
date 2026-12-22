@@ -5,7 +5,7 @@ description: "Используй этот скилл, когда нужно пе
 
 # Обновление харнеса omp-lite на другую версию OMP
 
-`<old>` — версия из `INSTALL.md`, `<new>` — целевая. Сверка идёт напрямую `<old>` против `<new>`. Механику OMP читай в исходниках (`AGENTS.md`, `dev/PROCESS.md` правило 36). Выпуск VSIX ведёт [release-ompcli-vsix](../release-ompcli-vsix/SKILL.md), слепое ревью — `skill://blindreview/SKILL.md`.
+`<old>` — версия из `INSTALL.md`, `<new>` — целевая. Сверка идёт напрямую `<old>` против `<new>`. Механику OMP читай в исходниках (`AGENTS.md`, `dev/PROCESS.md` правило 36). Выпуск VSIX ведёт [release-ompcli-vsix](../release-ompcli-vsix/SKILL.md), слепое ревью — `skill://blindreview/SKILL.md`. Опоры харнеса и `probes` — [contract.json](contract.json), проверка скилла — [evals/evals.json](evals/evals.json).
 
 ## Общий поток (root: `git config --get omp-lite.root` == `true`)
 1. `git pull --ff-only origin main`.
@@ -21,16 +21,10 @@ description: "Используй этот скилл, когда нужно пе
 - То, что OMP убрал или поменял у себя, харнес принимает без вопроса (`принято как в OMP`), кроме поломки механики или текста, закрываемого штатной настройкой (`R2`). Блокер/крит не стопят работу: пиши в `$OMP_UP/ROADMAP.md`, к владельцу с ними иди один раз в конце с вопросами да/нет.
 - Полное доказательство: `scan`, `verify`, `probe` целиком.
 - Три ворота без дублей: план (только при R1/R2: сверка `PLAN.md` с кодом и `blindreview`), код-ревью R1 (1 полный круг + дельта-ревью до 0 находок), до merge `check.js --main <main>` + 1 финальный `blindreview`.
-- Условный VSIX только если без нового `omp.exe` или правки `vscode/` харнес на VDI не взлетит (`verify.js` проверяет платформу запуска; недоказанная совместимость Windows = `R2`).
+- Условный VSIX только если без нового `omp.exe` или правки `vscode/` харнес на VDI не взлетит (недоказанная совместимость Windows = `R2`).
 
 ## Модели (без `agent`; строго без `sol`, `luna`, `haiku`, `astra`)
-|роль|модель и порядок приоритета|
-|---|---|
-|Ведущая|текущая разрешённая модель сессии (R0, `contract.json`, `DECISIONS.md`, `verify`, `install`, `probe`, `manage_skill`). Диффы OMP, `changelog.md` и исходники целиком не читает: открывает только спорные `файл:строка` и проверяет их сама|
-|Разбор (один агент)|модель сессии|
-|Воркеры R1 (плоско в параллель)|`anthropic/claude-sonnet-5-6:medium` -> `openai-codex/gpt-6.1-terra:medium`|
-|Сверка плана с кодом и код-ревью (другое семейство от ведущей)|первая модель вне семейства ведущей из списка: `anthropic/claude-sonnet-5-6:high` -> `openai-codex/gpt-6.1-terra:high` (ведущая Anthropic берёт `terra:high`, иначе `sonnet:high`)|
-|`blindreview` / Живые пробы|`blindreview`: `anthropic/claude-sonnet-5-6:medium` -> `openai-codex/gpt-6.1-terra:medium`; пробы: `sonnet-5-6:high` + `terra:medium` (`web_search` = `SKIP: Luna`)|
+Ведущая — текущая разрешённая модель сессии (R0, `contract.json`, `DECISIONS.md`, `verify`, `install`, `probe`, `manage_skill`). Диффы OMP, `changelog.md` и исходники целиком не читает: открывает только спорные `файл:строка` и проверяет их сама. Остальные модели названы в файле своего этапа.
 Отработавшего агента гаси: `write`, `path: proc://<id>/kill`, `content: ""`. Разборщика гаси только после «да» владельца на план: до этого новые заказы и находки сверки отдавай ему (`write`, `path: agent://<id>`), он дописывает `PLAN.md` и `STORY.md`.
 
 ## Скрипты (`S=dev/agents/omp-upgrade/scripts`, `export OMP_UP=$(mktemp -d /tmp/omp-up-XXXXXX)`)
@@ -48,11 +42,11 @@ description: "Используй этот скилл, когда нужно пе
 
 ## Чек-лист
 - [ ] 1. Версии и worktree: `export OMP_UP=$(mktemp -d /tmp/omp-up-XXXXXX)`, `<old>` из `INSTALL.md`, `<new>` из `omp update --check`, релиз через `gh api`, worktree от свежего `main`, журнал `$OMP_UP/ROADMAP.md`.
-- [ ] 2. Разбор: `bun $S/scan.js <old> <new>`, потом один агент разбора по [references/task.md](references/task.md). Он читает всё один раз и возвращает готовые `$OMP_UP/PLAN.md` (`vsix: yes|no` + таблица) и `$OMP_UP/STORY.md`.
-- [ ] 3. План и Ворота 1: прочитай `PLAN.md` и `STORY.md`; при R1/R2 сверка `PLAN.md` с кодом и `blindreview` ([references/reviews.md](references/reviews.md)). Владельцу рассказывай по `STORY.md`, один блок на сообщение; его решения сразу пиши в `ROADMAP.md`. Дописанные после ворот строки R1/R2 пройди теми же воротами. Сборка после его «да» на план.
-- [ ] 4. Сборка: `bump.js`, `reference.js`, параллельные воркеры R1, запись `D-<n>`, `verify.js` на отслеживаемом кандидате, Ворота 2 код-ревью R1 -> пачка фиксов -> дельта-ревью до 0 находок, коммит.
-- [ ] 5. Заморозка и Ворота 3: если дерево менялось после Ворот 2 — `verify.js`, затем `check.js --main <main>` + 1 финальный `blindreview` ДО merge и установки на Mac.
-- [ ] 6. Доставка: локальный `git merge --ff-only` -> на Mac ровно `<new>` + `install.js` ([references/delivery.md](references/delivery.md)) -> параллельно `verify.js --runtime --no-tests` и `probe.js`, прочие живые проверки только в новой сессии -> обновление чисел в `D-<n>` и `check.js --repo <основной> --main <основной>` (автопроверка `verify-runtime.json` и `probe.json`) -> `git push origin main` -> уборка своего worktree и `$OMP_UP` + правило 38 -> условный VSIX по [release-ompcli-vsix](../release-ompcli-vsix/SKILL.md) -> квитанция (`PROCESS.md` п.27).
+- [ ] 2. Разбор: `bun $S/scan.js <old> <new>`, потом один агент разбора по [references/task.md](references/task.md). Он читает всё один раз и возвращает готовые `$OMP_UP/PLAN.md` (`vsix: yes|no` + таблица) и `$OMP_UP/STORY.md`. Классы R0/R1/R2 и формат `PLAN.md`: [references/risk.md](references/risk.md).
+- [ ] 3. План и Ворота 1: прочитай `PLAN.md` и `STORY.md`; при R1/R2 пройди Ворота 1 по [references/reviews.md](references/reviews.md). Владельцу рассказывай по `STORY.md`, один блок на сообщение; его решения сразу пиши в `ROADMAP.md`. Дописанные после ворот строки R1/R2 пройди теми же воротами. Сборка после его «да» на план.
+- [ ] 4. Сборка: `bump.js`, `reference.js`, параллельные воркеры R1 (задания и пачка фиксов: [references/task.md](references/task.md)), запись `D-<n>`, `verify.js`, Ворота 2 ([references/reviews.md](references/reviews.md)), коммит.
+- [ ] 5. Заморозка и Ворота 3 ([references/reviews.md](references/reviews.md)) ДО merge и установки на Mac ([references/delivery.md](references/delivery.md)).
+- [ ] 6. Доставка по [references/delivery.md](references/delivery.md): на Mac ровно `<new>` + `install.js`; живые проверки, кроме `verify.js --runtime --no-tests` и `probe.js`, только в новой сессии. Затем квитанция (`PROCESS.md` п.27).
 
 ## Gotchas
 1. Целевая версия — только с опубликованным релизом (`omp update --check` + `gh api`).
@@ -63,11 +57,3 @@ description: "Используй этот скилл, когда нужно пе
 6. Сторож `eval` блокирует `agent(` и `workpool(`; `manage_skill` доступен только главной; сабагентам давай пути worktree и запрет трогать `main`.
 7. Новые провайдеры в OMP открыты по умолчанию (`disabledProviders`); `omp -p` пишет `Working...` в stderr, а `omp config get` знает только листья.
 8. `Update` на VDI отказывает на любом изменении `runtime.json`: `--vsix` только при доказанной несовместимости или правке bootstrap; `verify.js` проверяет платформу запуска, не Windows VDI.
-
-## Справочники
-- [references/risk.md](references/risk.md) — этапы 2-3: классы R0/R1/R2 и формат `PLAN.md`.
-- [references/reviews.md](references/reviews.md) — перед каждым ревью (Ворота 1, 2, 3).
-- [references/task.md](references/task.md) — этап 2: агент разбора; этап 4: задания воркерам R1 и пачка фиксов.
-- [references/delivery.md](references/delivery.md) — этапы 5-6: Mac, merge, VSIX, уборка, правило 38.
-- [contract.json](contract.json) — опоры харнеса и `probes`.
-- [evals/evals.json](evals/evals.json) — проверка скилла.
