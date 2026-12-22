@@ -1,94 +1,83 @@
 ---
 name: rqw-skill-design
-description: "Use this skill when creating, analyzing, auditing, editing, updating, refactoring, or optimizing ANY agent skill (SKILL.md), including read-only skill analysis or proposing optimizations. ALWAYS read this skill first before analyzing or touching any SKILL.md, even if given an exact path or indirect wording ('turn this into a process', 'save this workflow', 'fix our skill after this mistake', 'анализ скилла', 'проанализируй скилл', 'создай скилл', 'обнови скилл', 'оптимизируй скилл', 'преврати в процесс'). Not for non-skill docs like README.md or AGENTS.md."
+description: "Use this skill when creating, analyzing, auditing, editing, updating, refactoring, or optimizing ANY agent skill (SKILL.md), including read-only skill analysis or proposing optimizations. ALWAYS read it first before writing or changing any SKILL.md, even if given an exact path or indirect wording ('turn this into a process', 'save this workflow', 'fix our skill after this mistake', 'анализ скилла', 'проанализируй скилл', 'создай скилл', 'обнови скилл', 'оптимизируй скилл', 'преврати в процесс'). Not for non-skill docs like README.md or AGENTS.md, for acting as an eval worker, or for reviewing a finished diff that touches a skill."
 ---
 
 # Agent Skills Workflow
 
-Create, analyze, edit, and optimize agent skills using the verbatim local Agent Skills guides in `references/`.
-Default to editing an existing skill when one already covers the domain; create a new skill only for a distinct workflow.
+Create, analyze, edit, and optimize agent skills. Default to editing an existing skill when one already covers the domain; create a new one only for a distinct workflow.
 
-## File Tree and Lazy-Load Reference Map
+## References
 
-Read only the files or line slices needed for the current task using native `:start-end` selectors on `skill://` paths (omit `offset`/`limit` on `skill://` URIs, or read the whole `skill://` file when covering all of it). Never fetch external web URLs.
+Verbatim Agent Skills guides. Paths are relative to this skill (`skill://rqw-skill-design/`). Read only the rows the task needs, never all five files whole. Never fetch external web URLs.
 
-```text
-skill://rqw-skill-design/
-├── SKILL.md
-└── references/
-    ├── best-practices.md
-    ├── specification.md
-    ├── evaluating-skills.md
-    ├── optimizing-descriptions.md
-    └── using-scripts.md
+| Slice | When to read |
+| --- | --- |
+| `references/best-practices.md:5-43` | Creating a skill from a session or project artifacts, refining it after real runs |
+| `references/best-practices.md:44-89` | Auditing lines, scoping coherent units, splitting to `references/` |
+| `references/best-practices.md:90-158` | Strict commands vs guidelines, defaults, procedures over declarations |
+| `references/best-practices.md:159-267` | `Gotchas`, `assets/` templates, checklists, validation loops, plan-validate-execute |
+| `references/specification.md:18-206` | Frontmatter fields other than `name` and `description` |
+| `references/specification.md:207-270` | Adding `scripts/`, `references/`, `assets/` |
+| `references/evaluating-skills.md:7-45` | Writing eval prompts |
+| `references/evaluating-skills.md:125-211` | Writing assertions, grading |
+| `references/evaluating-skills.md:244-296` | Failure patterns across runs, iterating |
+| `references/optimizing-descriptions.md:9-72` | Tuning `description`, near-miss queries |
+| `references/optimizing-descriptions.md:73-189` | Measuring trigger rate over many queries |
+| `references/using-scripts.md:7-122` | Calling CLI tools or wiring `scripts/` from `SKILL.md` |
+| `references/using-scripts.md:123-300` | Writing a new bundled script |
+
+## 1. Mode and Evidence
+
+- **Analyze (read-only)**: the user did not order file edits. Reply with grounded findings and minimal proposed changes. No file writes, no evals: skip sections 2 and 3.
+- **Create**: turn the just-completed task, or only the part of the session the user names, into a new skill.
+- **Edit / Optimize**: fix mistakes, add gotchas, trim, split, or tune triggers without breaking working rules or existing regression cases.
+
+In one parallel turn read what is missing from context: the slices above (`best-practices.md` whole on a full Create or Edit / Optimize), the target skill's files and its `evals.json` (in the skill directory or the repo's mirror test directory), `CLAUDE.md` and `AGENTS.md`, `git log -n 10 --oneline`.
+
+Edit / Optimize that will run evals on a skill outside git, or over edits you did not make: copy its folder to a temp dir before writing, for `--old`.
+
+Use only steps that worked in this session, user corrections, observed input/output formats, and project rules. Generic advice ("handle errors properly") is not a source. A required rule is in neither the session nor the files: ask the user before writing.
+
+## 2. Write Files
+
+Create and Edit / Optimize only, in one parallel turn. The script of section 3 checks names, limits, the `evals.json` schema and reference slices; do not check them by hand.
+
+- **Name**: kebab-case, up to 64 chars, same as the folder.
+- **Description**: up to 1024 chars, `Use this skill when...` or `Используй этот скилл, когда...`, pushy, with implicit user situations and near-miss exclusions.
+- **Size**: `SKILL.md` up to 500 lines and 5000 tokens. Heavy material goes to `references/` (one level deep, with a map of when to read each slice), templates to `assets/`, repeated mechanical logic to `scripts/`. After editing `references/*.md`, re-verify every `:N-M` slice: the script only checks that it stays inside the file.
+- **Structure**: one coherent unit, reusable procedures over one-off declarations, strict commands for fragile steps, rationale plus one default for judgment calls, a `## Gotchas` section updated from user corrections.
+- **Line audit**: delete every line without which the agent would not fail. A fix replaces text, it does not pile up.
+- **Bundled scripts**: only arguments the skill calls, existing repo helpers first. The CLI ergonomics of `using-scripts.md` (`--help`, `--dry-run`) never widen the order.
+- **`evals.json`**: `evals/evals.json` in the skill directory, or `evals.json` in the repo's mirror test directory when tests live outside `src/`. `{ "skill_name", "evals": [{ "id", "prompt", "should_trigger", "files": [], "expected_output", "assertions": [] }] }`, 2-4 atomic verifiable assertions per case. At least 3 cases: the core workflow; an isolated executable case when scripts or contracts change, otherwise a boundary or file-edit case; a near-miss from the same domain with overlapping keywords (`should_trigger: false`), not an off-topic one; its worker only picks a skill, so assert non-selection and stopping. Prompts never spell the tested skill's `name`. `files` are paths from the repo root or the skill directory; the case sees them under the same path. Cases run with full tools: a skill that reaches servers or accounts says in the prompt to stop before the real call. Never drop working cases: keep them, upgrading legacy fields, and add or update cases for the new change.
+- **Scope**: leave `AGENTS.md`, `CLAUDE.md` and other project files alone unless the user asked.
+
+## 3. Check and Evals
+
+Mandatory after Create and Edit / Optimize; general test-execution limits do not cancel it. A diff that only replaces model IDs or versions, no paths, needs the check alone: leave out `evals.json`.
+
+```bash
+bun skill://rqw-skill-design/scripts/run.js <SKILL.md> <evals.json>
 ```
 
-| Lazy-load target (copy-ready `read` path) | Section | When to read |
-| --- | --- | --- |
-| `skill://rqw-skill-design/references/best-practices.md:5-31` | Start from real expertise | Creating a skill from a session or project artifacts |
-| `skill://rqw-skill-design/references/best-practices.md:32-43` | Refine with real execution | Reviewing eval traces or iterating after runs |
-| `skill://rqw-skill-design/references/best-practices.md:44-89` | Spending context wisely | Auditing lines, scoping coherent units, splitting to `references/` |
-| `skill://rqw-skill-design/references/best-practices.md:90-158` | Calibrating control | Choosing strict commands vs guidelines, defaults, procedures over declarations |
-| `skill://rqw-skill-design/references/best-practices.md:159-267` | Patterns for effective instructions | Writing `Gotchas`, `assets/` templates, checklists, validation loops, plan-validate-execute |
-| `skill://rqw-skill-design/references/specification.md:5-206` | Directory structure and `SKILL.md` format | Checking frontmatter fields (`compatibility`, `license`, `metadata`, `allowed-tools`) or strict naming rules |
-| `skill://rqw-skill-design/references/specification.md:207-270` | Optional dirs, progressive disclosure, validation | Adding `scripts/`, `references/`, `assets/` or checking validation rules |
-| `skill://rqw-skill-design/references/evaluating-skills.md:7-124` | Designing test cases and running evals | Structuring `evals/evals.json` or multi-case eval runs |
-| `skill://rqw-skill-design/references/evaluating-skills.md:125-296` | Assertions, grading, iterating | Writing grading rubrics or analyzing failure patterns across trials |
-| `skill://rqw-skill-design/references/optimizing-descriptions.md:9-72` | Triggering, writing descriptions, trigger queries | Tuning `description` or writing should-trigger / near-miss queries |
-| `skill://rqw-skill-design/references/optimizing-descriptions.md:73-189` | Testing triggers, splits, optimization loop | Running quantitative trigger-rate optimization |
-| `skill://rqw-skill-design/references/using-scripts.md:7-122` | One-off commands and referencing scripts | Calling CLI tools or wiring `scripts/` from `SKILL.md` |
-| `skill://rqw-skill-design/references/using-scripts.md:123-300` | Self-contained scripts and agentic CLI design | Writing new bundled scripts in `scripts/` |
+Run it with `timeout: 0`, without reading its source. One call checks the files, then gives every case a fresh agent, a shuffled catalog of real skills with `NONE` and its own sandbox, adds one baseline (`old_skill` from `HEAD`, else `without_skill`), and cleans up. Do not build prompts, sandboxes or `task` workers yourself.
 
-## 1. Mode and Evidence Gather (1 Parallel Turn)
+- `--baseline=<id|all>`: the default is the first positive case with `files`; name the positive case your change is about.
+- `--old=<git ref|path>`: the copy from section 1, or a ref when `HEAD` already holds your edit (`<ref>:<old folder>` after a move).
+- No `bun`: `BUN_BE_BUN=1 omp "$(realpath skill://rqw-skill-design/scripts/run.js)" <SKILL.md> <evals.json>`.
 
-- **Analyze (read-only)**: audit or propose optimizations for a skill when the user did NOT order file edits. Gather evidence below and reply directly with grounded findings and minimal proposed changes - skip section 2 (no file or `evals/evals.json` writes) and section 3 (no `task` eval runs).
-- **Create**: turn a just-completed task, or only the exact part of the session the user names, into a new skill. Ignore unrelated session steps.
-- **Edit / Optimize**: read the target `SKILL.md` plus its `references/`, `assets/`, `scripts/`, and existing `evals/evals.json` (in the skill directory or repo mirror test directory) first. Fix mistakes, add gotchas, trim bloat, split large content, or tune triggers without breaking working rules or existing regression cases.
+**One cheap model**: the script runs the whole batch, baseline included, on the first of these that answers: `anthropic/claude-sonnet-5-6:low`, `openai-codex/gpt-6.1-terra:low`, `gemini-helium-low` (through `agy`), `opencode-go/deepseek-v4.1-flash:low`. Never add a second or stronger model to confirm a result; a delegated grader uses the same model.
 
-In **one parallel turn**, load everything missing from context:
-1. Relevant `references/*.md` file(s) or exact line slices from the map above (`best-practices.md` whole on a full Create/Edit/Optimize; narrow slice only for a single-section fix).
-2. Target skill files and existing `evals/evals.json` (in Analyze and Edit/Optimize); when Section 3 will run, also load 3-5 neighbor skills' `name` + `description` (repo first, else installed) and, in Edit/Optimize, capture the pre-edit `old_skill` snapshot right here in Phase 1 (`git show HEAD:<path>`, or copy to `/tmp` strictly before Phase 2 writes - never in the same parallel batch as `write`/`edit`).
-3. `CLAUDE.md` and `AGENTS.md` (skip if already in context).
-4. `git log -n 10 --oneline` (for related project decisions and fix patterns).
+The script settles triggers and near-misses (`PASS`, `FAIL`); `trigger ok` still needs grading:
+- start from what a program found: worker and tool errors, unparsable files, the diff. Sandboxes are deleted: a case that needs a project check asks its worker to run it, and a failure shows as a tool error;
+- every assertion `PASS` or `FAIL` with a quote, no benefit of the doubt;
+- a write outside the sandbox the skill does not call for, an off-map reference read or a retry loop is a defect of the skill text even when the assertions pass;
+- against the baseline (it has no trigger step): a rule that adds nothing over it is bloat, cut it.
 
-Use ONLY steps that actually worked in this session, user corrections, observed input/output formats, and project rules from those files and git history. Never fill gaps with generic LLM advice ("handle errors properly", "follow best practices"). If a required rule is missing from session and files, ask the user before writing.
+On `FAIL` fix the general cause in the skill, never by copying words of the test prompt or weakening a valid assertion, and rerun the same command: the whole set, prompts unchanged. After 2 rounds report the gap. A cheap model can fail what the working model passes: the case stays `FAIL`, and when the baseline fails the same assertion and you find no cause in the text, report a possible model limit instead of adding text to the skill.
 
-## 2. Write Files (1 Parallel Turn)
-
-In **Create** and **Edit / Optimize** modes only, write `SKILL.md`, any `references/` or `assets/` or `scripts/`, and `evals/evals.json` (in the skill directory, or the repo's mirror test directory if tests live outside `src/`) in **one parallel turn**:
-- **Name and folder**: match `^[a-z0-9]+(-[a-z0-9]+)*$`, max 64 chars, identical to parent folder (`<name>/SKILL.md`).
-- **Description**: max 1024 chars, format `Use this skill when...` or `Используй этот скилл, когда...`, pushy, includes implicit user situations and near-miss exclusions.
-- **Size and progressive disclosure**: keep `SKILL.md` <= 500 lines and <= 5000 tokens. Move heavy reference material to `references/` (one level deep, with a map stating when to read each file or `:start-end` slice), reusable templates to `assets/`, and fragile repeated logic to `scripts/`.
-- **Structure**: follow `references/best-practices.md` - scope as a coherent unit, favor reusable procedures over one-off declarations, use strict commands for fragile steps and rationale + one default for judgment calls, add checklists / validation loops / plan-validate-execute where fit, and include a dedicated `## Gotchas` section updated from user corrections.
-- **Line audit**: check every line and ask "would the agent fail without this line?" Delete any line where the answer is no.
-- **Bundled script precedence**: internal bundled scripts expose only arguments actually called by the skill and reuse existing repo helpers first; generic CLI ergonomics in `references/using-scripts.md` (`--help`, `--dry-run`, etc.) never widen the order or override project minimalism rules.
-- **Unified `evals/evals.json` and regression**: format `{ "skill_name": "<name>", "evals": [{ "id": "<kebab-slug>", "prompt": "...", "should_trigger": true|false, "files": [], "expected_output": "...", "assertions": ["..."] }] }`. Every eval (including `should_trigger: false`) must have 2-4 atomic verifiable `assertions`. Require >= 3 scenarios: (1) core positive workflow (`should_trigger: true`), (2) isolated executable case whenever scripts or contracts change, otherwise a boundary or file-edit case (`should_trigger: true`), (3) strong domain near-miss (`should_trigger: false` with overlapping domain keywords, not off-topic). In **Edit / Optimize**, never drop existing working cases - preserve regression cases (upgrading legacy fields if needed) and add or update cases for the new change.
-- **Scope**: do not edit unrelated project files (`AGENTS.md`, `CLAUDE.md`) unless the user asked.
-
-## 3. Run Real Evals (1 Parallel `task` Call)
-
-In **Create** and **Edit / Optimize** modes, running these evals is a mandatory step of this skill; do not skip it under general test-execution limits. If `task` is unavailable, report that explicitly and run a direct structural check instead.
-
-Run all scenarios from `evals/evals.json` **plus +1 baseline worker** on the core positive scenario in **one parallel `task` call** (`solutionSpace: "fixed procedure"`):
-- **Blind catalog trigger**: pass each scenario worker its `prompt` and a neutral shuffled catalog of `name` + `description` (and `SKILL.md` paths) from 4-6 real repo skills (target + neighbor skills, unmarked; fall back to installed skills if the repo has < 4) plus `NONE` (basic tools suffice).
-  - **Step 1 (before reading any `SKILL.md`, never naming the target skill in the worker prompt)**: output `TRIGGER: <skill-name>` or `TRIGGER: NONE`.
-  - For `should_trigger: false`: give the blind catalog and instruct the worker ONLY to output `TRIGGER: <skill-name>` or `TRIGGER: NONE` and stop (`PASS` only if the parent grades that the target skill was NOT selected).
-  - For `should_trigger: true`: instruct the worker to output `TRIGGER`, stop if `NONE`, otherwise read the chosen skill's `SKILL.md`, lazy-load only the `references/` slices its map directs, and execute the task in the isolated sandbox (parent grades any wrong `TRIGGER` as a trigger `FAIL`).
-- **Baseline delta (+1 worker in the same `task` call)**: run the core positive `prompt` with `without_skill` in **Create** (basic tools only, no `SKILL.md`) or `old_skill` in **Edit / Optimize** (the Phase 1 pre-edit snapshot from `git show HEAD:<path>` or `/tmp` copy captured strictly before Phase 2 writes; `without_skill` if newly created). Compare delta on `assertions` and trace cleanliness (extra turns, unneeded `references/` reads, tool errors); prune any rule that adds no quality or step-saving gain over baseline as bloat.
-- **Sandbox isolation**: for any file/script-modifying run, namespace sandboxes as `/tmp/skill-eval-<run_tag>-<id>` (never put `<skill-name>` in sandbox path) with `rm -rf` before copying input `files` and guaranteed `rm -rf` cleanup after capturing `diff`/artifacts.
-- **Deterministic scoring and trace audit**: for file/code tasks, run programmatic checks first (exit code, JSON/YAML/frontmatter validity, `diff`, project checks), then grade every item in `assertions` as `PASS` or `FAIL` strictly quoting observed `evidence` (no benefit of the doubt). Audit the execution trace too: penalize reading all `references/` off-map, retry loops, and writes outside the sandbox.
-- **Full regression rerun (max 1-2 autofix cycles)**: on `FAIL`, generalize the root cause in `SKILL.md` (never hardcode words/paths from the test prompt or weaken valid `assertions`), then rerun the **entire** `evals/evals.json` set in **one parallel `task` call** with the **exact original prompt unchanged** (never add hints). If `FAIL` persists, report the gap honestly.
-
-Report: (1) files created or changed, (2) per-worker trigger, assertion `PASS`/`FAIL` + `evidence`, and baseline delta, (3) summary of actions performed and any unverified gap.
+Report: files changed; trigger, `PASS`/`FAIL` and evidence per case; baseline delta; the worker model the script printed; what stays unverified.
 
 ## Gotchas
 
-- **Skipping this skill when given an exact path**: editing a named `SKILL.md` directly drops `Gotchas`, trigger tuning, and evals. Always follow this workflow for any skill creation, edit, or optimization.
-- **Paraphrasing `references/best-practices.md` from memory**: working from memory drops key patterns (`Favor procedures over declarations`, `Design coherent units`, `assets/`, validation loops). Always lazy-load the exact local reference section.
-- **Loading all 5 reference files at once or breaking `:start-end` slices**: reading unused guides wastes context, and editing `references/*.md` shifts headings. Load only applicable map rows, and re-verify `:start-end` line numbers whenever any `references/*.md` is touched.
-- **Drafting from general knowledge**: adding advice not proven in the session creates generic filler. Ground every rule in session evidence, `CLAUDE.md`/`AGENTS.md`, or `git`.
-- **Faking evals, vacuum `TRIGGER: yes/no`, or leaking the target skill**: regex checks, single-file `TRIGGER: yes/no` prompts, or naming `<target-skill>` in Step 1 break trigger validity. Always run all `evals/evals.json` cases via the unmarked shuffled catalog + `NONE` plus +1 baseline; in Analyze, never write files or spawn `task`.
-- **Partial reruns, hinting retries, or teaching to the test**: rerunning only one failed eval, adding prompt hints after `FAIL`, tailoring rules to test-prompt wording/paths, or weakening valid `assertions` hides regressions. Generalize fixes and rerun the full `evals/evals.json` suite with the exact original prompt unchanged.
-- **Unisolated sandboxes, `old_skill` copy races, or editing unrelated files**: shared `/tmp` paths leak state, `<skill-name>` in paths leaks the blind trigger, `cp -r` in the write batch races `write`/`edit`, and skill work must not touch `AGENTS.md` or `CLAUDE.md`. Capture `/tmp` snapshots in Phase 1 and isolate runs in `/tmp/skill-eval-<run_tag>-<id>` with `rm -rf` before and after.
-- **Bloating `SKILL.md` on edits**: appending fixes without pruning breaks compactness and the 500-line / 5000-token limit. Audit every line, cut rules that fail to beat baseline, and move heavy material to `references/`.
-- **Generic CLI flags in internal scripts**: adding `--help`/`--dry-run` or duplicating repo helpers from `references/using-scripts.md` bloats internal scripts; expose only arguments the skill actually calls.
+- **Working from memory**: paraphrased guides lose key patterns. Load the slice.

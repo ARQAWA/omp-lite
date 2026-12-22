@@ -4407,3 +4407,29 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Проверка:** тесты затронутых модулей и установки: 39 pass, 0 fail. `bun test dev/tests`: 145 pass, 0 fail, 19 файлов. `verify.js` и эвалы не запускались.
 
 **Носители:** `src/modules/{rqw-codex-adapter,rqw-runtime-config}`, `dev/tests/harness/rqw-codex-adapter/rqw-codex-adapter.test.js`.
+
+## D-268 — rqw-skill-design: раннер эвалов внутри скилла, одна дешёвая модель на пачку
+
+**Решение:**
+1. Раннер переехал из `dev/acceptance/skills/run.js` в `src/modules/rqw-skills/skills/rqw-skill-design/scripts/run.js` и ставится вместе со скиллом. Каталог `dev/acceptance/skills/` удалён. Скрипт проверяет имя, лимиты, ссылки на `references/` и схему эвалов, строит слепой каталог из соседних папок, песочницы и baseline; агент только оценивает ассерты. Стенд руками не собирают.
+2. Все эвалы, вместе с baseline, идут на одной модели, первой доступной: `anthropic/claude-sonnet-5-6:low`, `openai-codex/gpt-6.1-terra:low`, `gemini-helium-low` (`agy`), `opencode-go/deepseek-v4.1-flash:low`. Следующая берётся, только когда провайдер отказал всей пачке. Подмены через `SKILL_EVAL_RUNNER` нет. Список один: `RUNNERS` в `run.js`, его же берёт будущий раннер эвалов промптов.
+3. Починено в раннере: позитивный кейс без чтения скилла больше не проходит (`trigger ok` вместо ложного `PASS`); ответ не режется до 600 знаков; в отчёте тулы, их ошибки, ассерты и дифф; соседи берутся из соседних папок в любом репозитории; `evals` не копируются воркеру; нет входного файла или `id` в кейсе значит ошибка проверки; `skill://<сам скилл>/` в копиях ведёт на копию; `TRIGGER` читается через разметку; путь Windows в вердикте; ошибка, после которой OMP сам повторил запрос и получил ответ, не считается.
+4. Новое: `--baseline=<id|all>`, `--old=<ref|путь>`; отчёт длиннее 50 КБ сжимается по кейсам, полный текст во временном файле; запуск без `bun` через `BUN_BE_BUN=1 omp`, воркеры эту переменную не получают; разбор изменённых JSON, YAML и frontmatter до удаления песочницы.
+5. `SKILL.md`: 13 844 -> 8 555 знаков. Описание прогона заменено вызовом скрипта, повторы убраны. Чтобы скилл не читали зря, из `description` убраны «перед разбором», добавлены исключения: воркер эвала и ревью готового диффа.
+6. `PROCESS.md` п. 2, 17, 18: замене только ID модели или версии не нужны ни эвалы, ни два мнения; смене пути нужны.
+7. Свой кейс `edit-and-optimize-skill`: путь фикстуры и «только проверка скриптом, без `evals.json`». Добавлен near-miss `near-miss-review-finished-skill-diff`. Из `dev/agents/omp-upgrade/evals/evals.json` убрано поле `models`: его никто не читал.
+
+**Основание:** владелец, 2026-12-22: «я хочу закрепить ... в рамках нашего, короче, скилл-дизайнера, чтобы эвалы всегда запускались на одной из дешевых моделей. Предпочтительно Sonnet Medium. Если ой, Sonnet Low, если его нету, то Terror Low, если ее нету, то... то какой-нибудь гелиум лоу, если это антигравити. Если нету гелиума лоу, то какой-нибудь там Deep Seek Low ... Но только на одной из этих моделей, не на всех моделях»; «максимально оптимизировать все скиллы, чтобы там, где агент не должен тратить токены, все работало на скриптах»; «да, запускай все пять по очереди». **Заменяет:** D-258 п. 2 (место раннера и цепочка моделей), ручную сборку эвалов через `task` из D-257.
+
+**Механика OMP 19.8.8** (`~/ai-project/omp-src`): `crates/shell/src/host/urls.rs` (`skill://` в аргументах `bun` раскрывается, у `omp` нет), `packages/coding-agent/src/{modes/print-mode.ts,config/model-resolver.ts,extensibility/plugins/bun-cli.ts,eval/js/kernel-env.ts,tools/settings.ts}`, `packages/agent/src/agent-loop.ts`.
+
+**Проверка:**
+- Живые прогоны на `claude-sonnet-5-6:low`, пачка из 6 воркеров за 25-40 с, один вызов `bash`. `rqw-skill-design`, baseline `old_skill` на `edit-and-optimize-skill`: оба позитивных сценария и оба near-miss прошли в последнем прогоне, `create-from-session-part` не читает `best-practices.md` (A2), как и baseline со старым текстом. `blindreview`: триггеры и near-miss 5 из 5, ассерты трёх позитивных кейсов прошли по ответам воркеров.
+- `near-miss-agents-md-gotchas` на этой модели нестабилен: выбрал скилл в 12 из 28 запусков с новым `description` и в 11 из 28 со старым. Это предел модели, текст под него не менялся.
+- `agy` без входа (пустой `HOME`, доступ к связке ключей и `open` запрещён): сам выходит с ошибкой через 60 с, цепочка идёт дальше.
+- Согласование текста: Astra 6.3 medium и Neon medium, независимо.
+- `bun test dev/tests` 158 pass, 0 fail; `verify.js --no-tests` 230 из 230. Приёмка `blindreview`: `CLEAN` после одной правки, вернул регрессию порога `!hide` из D-260.
+
+**Открыто:** Windows и VDI не проверены (`diff`, `bun`). Воркеры идут с полными правами и живым окружением: скилл с доступом к серверам обязан останавливать кейс до вызова. Проектные проверки по файлам песочницы после прогона невозможны. Правило эвалов в superbot не трогалось.
+
+**Носители:** `install.manifest.json`, `src/modules/rqw-skills/{README.md,skills/rqw-skill-design/{SKILL.md,scripts/run.js}}`, `dev/{PROCESS.md,DECISIONS.md,agents/README.md,acceptance/README.md}`, `dev/agents/omp-upgrade/evals/evals.json`, `dev/tests/{harness/rqw-skills,repository/omp-upgrade-scripts.test.js}`; удалён `dev/acceptance/skills/`.

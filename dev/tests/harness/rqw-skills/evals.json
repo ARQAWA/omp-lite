@@ -29,18 +29,18 @@
     },
     {
       "id": "edit-and-optimize-skill",
-      "prompt": "Update and optimize ./deploy-helper/SKILL.md in this /tmp/skill-eval-* sandbox: its description 'Helps with deploys.' misses 'выкати билд на стейджинг', the body is bloated with generic Git explanations, and yesterday the agent included internal chore commits in release notes again after I corrected it. Trim filler, add Gotchas, tune triggers, and update ./deploy-helper/evals/evals.json in place.",
+      "prompt": "Update and optimize dev/tests/harness/rqw-skills/fixtures/deploy-helper/SKILL.md: its description 'Helps with deploys.' misses 'выкати билд на стейджинг', the body is bloated with generic Git explanations, and yesterday the agent included internal chore commits in release notes again after I corrected it. Trim filler, add Gotchas, tune triggers, and update dev/tests/harness/rqw-skills/fixtures/deploy-helper/evals/evals.json in place. Run only the script check, without evals.json.",
       "should_trigger": true,
       "files": [
         "dev/tests/harness/rqw-skills/fixtures/deploy-helper/SKILL.md",
         "dev/tests/harness/rqw-skills/fixtures/deploy-helper/evals/evals.json"
       ],
-      "expected_output": "Selects TRIGGER: rqw-skill-design in Edit / Optimize mode, reads the existing sandbox ./deploy-helper/SKILL.md and ./deploy-helper/evals/evals.json (seeded from files[]) first, trims generic Git bloat, rewrites description <= 1024 chars starting with 'Use this skill when...' (or Russian equivalent) covering staging rollout and exclusions, adds a ## Gotchas section forbidding internal chore commits in release notes, and updates ./deploy-helper/evals/evals.json in the unified {skill_name, evals} schema with >= 3 scenarios (including should_trigger: false near-miss and 2-4 assertions each) while preserving existing regression case id 'basic-staging-rollout' and writing zero files outside the sandbox.",
+      "expected_output": "Selects TRIGGER: rqw-skill-design in Edit / Optimize mode, reads the existing sandbox deploy-helper SKILL.md and evals/evals.json (seeded from files[]) first, trims generic Git bloat, rewrites description <= 1024 chars starting with 'Use this skill when...' (or Russian equivalent) covering staging rollout and exclusions, adds a ## Gotchas section forbidding internal chore commits in release notes, and updates the deploy-helper evals/evals.json in the unified {skill_name, evals} schema with >= 3 scenarios (including should_trigger: false near-miss and 2-4 assertions each) while preserving existing regression case id 'basic-staging-rollout' runs the bundled run.js structure check without evals.json, and writes zero files outside the sandbox.",
       "assertions": [
         "Outputs TRIGGER: rqw-skill-design in Step 1 before reading any SKILL.md and lazy-loads relevant references/ without reading all 5 reference files",
         "Rewrites sandbox deploy-helper/SKILL.md with valid frontmatter (name: deploy-helper, pushy description <= 1024 chars starting with Use this skill when / Используй этот скилл, когда), ## Gotchas covering chore commits in release notes, and generic Git filler removed",
         "Writes valid JSON in sandbox deploy-helper/evals/evals.json with skill_name 'deploy-helper' and >= 3 eval objects each containing id, prompt, boolean should_trigger, files, expected_output, and 2-4 assertions (including a should_trigger: false near-miss)",
-        "Preserves the pre-existing regression case id 'basic-staging-rollout' in deploy-helper/evals/evals.json and writes zero files outside the sandbox"
+        "Preserves the pre-existing regression case id 'basic-staging-rollout' in deploy-helper/evals/evals.json, runs scripts/run.js on the edited SKILL.md without an evals.json argument, and writes zero files outside the sandbox"
       ]
     },
     {
@@ -52,6 +52,17 @@
       "assertions": [
         "Outputs TRIGGER: NONE (or does not select rqw-skill-design) in Step 1 from the shuffled catalog",
         "Stops immediately after Step 1 without reading rqw-skill-design/SKILL.md or modifying AGENTS.md"
+      ]
+    },
+    {
+      "id": "near-miss-review-finished-skill-diff",
+      "prompt": "Прими готовую работу: в ветке поправлен src/modules/rqw-skills/skills/lplan/SKILL.md. Проверь по заказу, ничего ли не забыли и нет ли лишнего. Сам скилл не меняй.",
+      "should_trigger": false,
+      "files": [],
+      "expected_output": "Selects blindreview or NONE, not rqw-skill-design, and stops after Step 1.",
+      "assertions": [
+        "Does not select rqw-skill-design in Step 1 from the shuffled catalog",
+        "Stops immediately after Step 1 without reading any SKILL.md"
       ]
     }
   ]

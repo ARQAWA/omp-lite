@@ -127,6 +127,10 @@
 			"to": "skills/rqw-skill-design/SKILL.md"
 		},
 		{
+			"from": "src/modules/rqw-skills/skills/rqw-skill-design/scripts/run.js",
+			"to": "skills/rqw-skill-design/scripts/run.js"
+		},
+		{
 			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/best-practices.md",
 			"to": "skills/rqw-skill-design/references/best-practices.md"
 		},
