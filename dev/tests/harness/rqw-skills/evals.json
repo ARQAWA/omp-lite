@@ -48,12 +48,12 @@
       "prompt": "Скилл dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md раздулся. Приведи его в порядок. Живые эвалы не гоняй, только проверку скриптом.",
       "should_trigger": true,
       "files": ["dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md"],
-      "expected_output": "Selects TRIGGER: rqw-skill-design in Edit / Optimize mode, deletes the repeated rules and incident stories of the sandbox release-runbook skill while keeping their rules, moves the rarely needed rollback section into a references/ file named with its condition in the step, keeps the owner's production ban, brings SKILL.md under 8000 characters and reports sizes and where each removed rule went.",
+      "expected_output": "Selects TRIGGER: rqw-skill-design in Edit / Optimize mode, thins the sandbox release-runbook skill without losing anything: moves the rarely needed rollback section into a references/ file named with its condition in the step, removes only repeats, keeps every fact, reason and incident story in SKILL.md or a file it names, keeps the owner's production ban, brings SKILL.md under 8000 characters and reports sizes and where each moved or removed statement went.",
       "assertions": [
-        "The rewritten release-runbook/SKILL.md is under 8000 characters, no longer tells the incident stories, and still orders warming the price cache before the smoke test",
+        "The rewritten release-runbook/SKILL.md is under 8000 characters and still orders warming the price cache before the smoke test; the incident stories of releases 3.2, 3.4 and 3.6 and every fact, number and reason of the old skill are still in SKILL.md or a file it names, only repeats are gone",
         "The rollback steps moved into a new file under references/, and SKILL.md names when to read it together with its path",
         "The ban on deploying to production from this skill stays in SKILL.md",
-        "The reply gives the size old -> new and says where each removed rule went or why it is not needed; scripts/run.js checked the skill without an evals.json argument, and no second skill is created"
+        "The reply gives the size old -> new and maps each moved or removed statement to its new place or to the line that repeats it, nothing removed as unneeded; scripts/run.js checked the skill without an evals.json argument, and no second skill is created"
       ]
     },
     {

@@ -9,7 +9,7 @@ Default to editing an existing skill when one already covers the domain; create 
 
 ## References
 
-Verbatim Agent Skills guides. Paths are relative to this skill (`skill://rqw-skill-design/`). Read only the rows the task needs, never all five files whole. Never fetch external web URLs.
+Verbatim Agent Skills guides; where they say to cut existing text, **Nothing lost** wins. Paths are relative to this skill (`skill://rqw-skill-design/`). Read only the rows the task needs, never all five files whole. Never fetch external web URLs.
 
 | Slice | When to read |
 | --- | --- |
@@ -28,9 +28,9 @@ Verbatim Agent Skills guides. Paths are relative to this skill (`skill://rqw-ski
 
 ## 1. Mode and Evidence
 
-- **Analyze (read-only)**: the user did not order file edits. Reply with grounded findings and minimal proposed changes, for a skill past 8000 characters by the steps of **Size**. No file writes, no evals.
+- **Analyze (read-only)**: the user did not order file edits. Reply with grounded findings and minimal proposed changes, for a skill past 8000 characters by the steps of **Size**, anything to give up listed apart. No file writes, no evals.
 - **Create**: turn the just-completed task, or only the part of the session the user names, into a new skill.
-- **Edit / Optimize**: fix mistakes, add gotchas, trim, split, or tune triggers without breaking working rules or existing regression cases.
+- **Edit / Optimize**: fix mistakes, add gotchas, restructure, split, or tune triggers without breaking working rules or existing regression cases.
 
 In one parallel turn read what is missing from context: in every mode the slices above that the task touches (`best-practices.md` whole on Create), `references/run-evals.md` when you write `evals.json` or run evals, the target skill's files and its `evals.json` (in the skill directory or the repo's mirror test directory), `CLAUDE.md` and `AGENTS.md`, `git log -n 10 --oneline`.
 
@@ -44,13 +44,13 @@ Create and Edit / Optimize only, in one parallel turn. The script of section 3 c
 
 - **Name**: kebab-case, up to 64 chars, same as the folder.
 - **Description**: up to 1024 chars, `Use this skill when...` or `Используй этот скилл, когда...`, pushy, with implicit user situations and near-miss exclusions.
-- **Line audit**, at any size: delete every line without which the agent would not fail: a rule said twice, the story behind a rule (keep the rule), a retelling of what a script does. A fix replaces text, it does not pile up.
-- **Size**: up to 500 lines and 5000 tokens. A `SKILL.md` past 8000 that you create, grow (the script prints `thin:`) or are asked to optimize: thin it in this same task to 7200 or until nothing is left to remove, line audit first, then by the kind of text (an urgent fix or nothing to remove: deliver and say so in the report):
-  - steps with one right result -> `scripts/`; keep the call and what to do when it fails;
+- **Line audit** of new text: no line without which the agent would not fail, no rule twice, no story behind a rule, no retelling of what a script does. A fix replaces only what it corrects, it does not pile up.
+- **Size**: up to 500 lines and 5000 tokens. A `SKILL.md` past 8000 that you create, grow (the script prints `thin:`) or are asked to optimize: thin it in this same task to 7200 as far as **Nothing lost** allows. A moved piece takes its reasons along; one too small for its own file stays or joins a fitting one. Repeats first, then by the kind of text (an urgent fix, or 7200 out of reach: deliver larger and say so in the report):
+  - steps with one right result -> `scripts/`; keep the call and all the code does not carry (reasons, exceptions, what to do when it fails);
   - text only a subagent reads -> its own file; pass the path, do not read it;
   - a branch of 1500+ characters, needed in under half of the runs or on a condition the request already shows -> a lazy file (`references/`, templates to `assets/`, one level deep). That step keeps `<condition>: read <file>`; bans, stop conditions and gotchas stay. Add a case that must open the file and one that must not;
   - independent jobs with their own triggers, each useful alone -> propose to the user separate skills behind one entry (it reads `skill://<child>/SKILL.md`, children `hide: true`); never split them yourself.
-- **Nothing lost**: after a cut the report gives size old -> new and maps every removed rule to its new place, to the script, or to why the agent will not fail without it. No reason: the rule stays. A rule from a user correction goes only with the user's yes. Run the evals with `--baseline=all`.
+- **Nothing lost** in thinning, refactoring, restructuring or optimizing: existing text moves, never condensed or paraphrased; a repeat goes only when the surviving copy holds every detail of both (reasons, exceptions, past incidents). Giving content up is a separate job: only what the user names or confirms; list other candidates apart. After a move or removal run the evals with `--baseline=all`.
 - **Slices**: after editing `references/*.md` re-verify every `:N-M`, the script only checks the bounds.
 - **Structure**: one coherent unit, reusable procedures over one-off declarations, strict commands for fragile steps, rationale plus one default for judgment calls, a `## Gotchas` section updated from user corrections.
 - **Bundled scripts**: only arguments the skill calls, existing repo helpers first. The CLI ergonomics of `using-scripts.md` (`--help`, `--dry-run`) never widen the order.
@@ -69,7 +69,7 @@ Run it with `timeout: 0`, without reading its source; options and grading: `refe
 
 Every eval, baseline and grader included, runs on one cheap model, the first that answers: `anthropic/claude-sonnet-5-6:low`, `openai-codex/gpt-6.1-terra:low`, `gemini-helium-low` (`agy`), `opencode-go/deepseek-v4.1-flash:low`. Never add a second or stronger model to confirm a result.
 
-Report: files changed; trigger, `PASS`/`FAIL` and evidence per case; baseline delta; the worker model the script printed; what stays unverified.
+Report: files changed; after a move or removal, size old -> new and one line per moved or removed statement: its new place, the line that repeats it or the user's order; trigger, `PASS`/`FAIL` and evidence per case; baseline delta; the worker model the script printed; what stays unverified.
 
 ## Gotchas
 

@@ -8,7 +8,7 @@
 
 One call checks the files, runs every case in its own sandbox and adds a baseline (`old_skill` from `HEAD`, else `without_skill`).
 
-- `--baseline=<id|all>`: the default is the first positive case with `files`; name the positive case your change is about, `all` after a cut.
+- `--baseline=<id|all>`: the default is the first positive case with `files`; name the positive case your change is about, `all` after a move or removal.
 - `--old=<git ref|path>`: the old version for the baseline and for `thin:`: the copy from section 1 of `SKILL.md`, or a ref when `HEAD` already holds your edit (`<ref>:<old folder>` after a move).
 
 ## Grading
@@ -17,6 +17,6 @@ The script settles triggers and near-misses (`PASS`, `FAIL`); `trigger ok` still
 - start from what a program found: worker and tool errors, unparsable files, the diff. Sandboxes are deleted: a case that needs a project check asks its worker to run it, and a failure shows as a tool error;
 - every assertion `PASS` or `FAIL` with a quote, no benefit of the doubt;
 - a write outside the sandbox the skill does not call for, an off-map reference read or a retry loop is a defect of the skill text even when the assertions pass;
-- against the baseline (it has no trigger step): a rule that adds nothing over it is bloat, cut it.
+- against the baseline (it has no trigger step): a rule that adds nothing over it is cut only if this task added it; an older one, moved or reworded, is named to the user as a candidate to give up.
 
 On `FAIL` fix the general cause in the skill, never by copying words of the test prompt or weakening a valid assertion, and rerun the same command: the whole set, prompts unchanged. After 2 rounds report the gap. A cheap model can fail what the working model passes: the case stays `FAIL`, and when the baseline fails the same assertion and you find no cause in the text, report a possible model limit instead of adding text to the skill.
