@@ -4353,3 +4353,17 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 - `persistent` у Astra: OMP шлёт не все метки родного codex (issue #23807).
 
 **Носители:** `INSTALL.md`, `install.manifest.json`, `dev/{PROCESS.md,DECISIONS.md,agents/,acceptance/,tests/}`, `src/modules/{README.md,rqw-base-tools,rqw-codex-adapter,rqw-harness-interface,rqw-runtime-config,rqw-skills,rqw-system-core,rqw-windows-pack}`; удалены `src/modules/rqw-orch`, `dev/tests/harness/rqw-orch`.
+
+## D-265 — выпуск ARQAWA OMPCLI 0.0.34
+
+**Решение:** `arqawa.ompcli` 0.0.34 опубликован для `win32-x64`. В нём `omp.exe` 19.8.8 и харнес из `main` с D-248 по D-264. Из `dev/agents/omp-upgrade/contract.json` убраны отличия старого пина 19.5.1 (`pinDiffs` пуст).
+
+**Основание:** владелец: «да давай сразу выпускай VSIX с 19.8.8, я на VDI сам проверю».
+
+**0.0.33:** сборка из `cc3fdbf6bf68b18ee92dfe77e5d2fdd6a1792d20` загружена 2026-12-22 00:45:32 UTC и часами оставалась без проверки: отказа нет, лога проверки нет. Поэтому владелец одобрил («да») залить то же содержимое как 0.0.34: отличаются только номер версии и ревизия payload. API издателя в 11:56:55 UTC по 0.0.33: `flags: none`, `validationResultMessage: null`, из файлов есть только `VSIXPackage`.
+
+**Проверка:** ревизия payload `8a97d1915468c210a4778db7f7920dd4f9a85437` равна `HEAD` на момент сборки. VSIX 192862849 байт, sha256 `1e3884188c6a628a25d1beafc8c9c2774735ea41062c08414e434e727f692625`, Marketplace отдаёт то же значение в `VsixSha256`. `omp.exe` 386974976 байт, sha256 `ae57a100462a907ec4086475820b91b502c93a8eaf995646501225fc3aa8dac9`, равен пину, других `.exe` нет. `package.json` в VSIX несёт 0.0.34, `index.js` и `runtime.json` равны файлам репозитория. `bun test dev/tests`: 144 pass, 0 fail, 19 файлов. `verify.js`: 228 из 228 (на `cc3fdbf`, после него менялась только строка версии расширения). 0.0.34 загружен 08:42:03 UTC. Ответ Marketplace: 0.0.34, `win32-x64`, `validated`, `lastUpdated` 2026-12-22 11:56:14 UTC, то есть проверка заняла 3 часа 14 минут вместо обычных 11-25 минут.
+
+**Границы:** Windows и VDI не проверены.
+
+**Носители:** `src/modules/rqw-windows-pack/vscode/{package.json,runtime.json}`, `dev/agents/omp-upgrade/contract.json`; `dist/ompcli-0.0.34-win32-x64.vsix` (после выпуска `dist/` удалён); Marketplace `arqawa.ompcli`.
