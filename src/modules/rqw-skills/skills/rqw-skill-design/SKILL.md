@@ -28,7 +28,7 @@ Verbatim Agent Skills guides; where they say to cut existing text, **Nothing los
 
 ## 1. Mode and Evidence
 
-- **Analyze (read-only)**: the user did not order file edits. Reply with grounded findings and minimal proposed changes, for a skill past 8000 characters by the steps of **Size**, anything to give up listed apart. No file writes, no evals.
+- **Analyze (read-only)**: the user did not order file edits. Reply with grounded findings and minimal proposed changes, for a skill past 8000 characters by the steps of **Size** (read `references/thinning.md`), anything to give up listed apart. No file writes, no evals.
 - **Create**: turn the just-completed task, or only the part of the session the user names, into a new skill.
 - **Edit / Optimize**: fix mistakes, add gotchas, restructure, split, or tune triggers without breaking working rules or existing regression cases.
 
@@ -45,12 +45,9 @@ Create and Edit / Optimize only, in one parallel turn. The script of section 3 c
 - **Name**: kebab-case, up to 64 chars, same as the folder.
 - **Description**: up to 1024 chars, `Use this skill when...` or `Используй этот скилл, когда...`, pushy, with implicit user situations and near-miss exclusions.
 - **Line audit** of new text: no line without which the agent would not fail, no rule twice, no story behind a rule, no retelling of what a script does. A fix replaces only what it corrects, it does not pile up.
-- **Size**: up to 500 lines and 5000 tokens. A `SKILL.md` past 8000 that you create, grow (the script prints `thin:`) or are asked to optimize: thin it in this same task to 7200 as far as **Nothing lost** allows. A moved piece takes its reasons along; one too small for its own file stays or joins a fitting one. Repeats first, then by the kind of text (an urgent fix, or 7200 out of reach: deliver larger and say so in the report):
-  - steps with one right result -> `scripts/`; keep the call and all the code does not carry (reasons, exceptions, what to do when it fails);
-  - text only a subagent reads -> its own file; pass the path, do not read it;
-  - a branch of 1500+ characters, needed in under half of the runs or on a condition the request already shows -> a lazy file (`references/`, templates to `assets/`, one level deep). That step keeps `<condition>: read <file>`; bans, stop conditions and gotchas stay. Add a case that must open the file and one that must not;
+- **Size**: up to 500 lines and 5000 tokens. A `SKILL.md` past 8000 that you create, grow (the script prints `thin:`) or are asked to optimize: read `references/thinning.md` and thin it in this same task to 7200 as far as **Nothing lost** allows. An urgent fix, or 7200 out of reach: deliver larger and say so in the report.
   - independent jobs with their own triggers, each useful alone -> propose to the user separate skills behind one entry (it reads `skill://<child>/SKILL.md`, children `hide: true`); never split them yourself.
-- **Nothing lost** in thinning, refactoring, restructuring or optimizing: existing text moves, never condensed or paraphrased; a repeat goes only when the surviving copy holds every detail of both (reasons, exceptions, past incidents). Giving content up is a separate job: only what the user names or confirms; list other candidates apart. Old text moved/deduped: a fresh `openai-codex/gpt-6.1-terra:high` agent (GPT lead: `anthropic/claude-sonnet-5-6:high`) gets only it and new files, lists each statement missing, weaker or changed; restore real losses, it rechecks those. Unreachable: report unchecked, no same-family stand-in. After a move or removal run the evals with `--baseline=all`.
+- **Nothing lost** in thinning, refactoring, restructuring or optimizing: existing text moves, never condensed or paraphrased; a repeat goes only when the surviving copy holds every detail of both (reasons, exceptions, past incidents). Giving content up is a separate job: only what the user names or confirms; list other candidates apart. Moving or deduping old text: read `references/thinning.md` first and run its loss check after. Check unreachable: report unchecked, no same-family stand-in.
 - **Slices**: after editing `references/*.md` re-verify every `:N-M`, the script only checks the bounds.
 - **Structure**: one coherent unit, reusable procedures over one-off declarations, strict commands for fragile steps, rationale plus one default for judgment calls, a `## Gotchas` section updated from user corrections.
 - **Bundled scripts**: only arguments the skill calls, existing repo helpers first. The CLI ergonomics of `using-scripts.md` (`--help`, `--dry-run`) never widen the order.
