@@ -7,10 +7,10 @@
 ## Обновление харнеса
 
 1. В основном каталоге репозитория: `git pull --ff-only origin main`.
-2. `omp --version` не `omp/19.5.1`: поставь ровно её командой ниже и проверь снова. Ответ опять не `omp/19.5.1`: стоп. `omp update` не запускай: он ставит самую свежую версию, не версию репозитория.
+2. `omp --version` не `omp/19.8.8`: поставь ровно её командой ниже и проверь снова. Ответ опять не `omp/19.8.8`: стоп. `omp update` не запускай: он ставит самую свежую версию, не версию репозитория.
 
    ```bash
-   curl -fsSL https://omp.sh/install | sh -s -- --binary --ref v19.5.1
+   curl -fsSL https://omp.sh/install | sh -s -- --binary --ref v19.8.8
    ```
 
 3. При наличии `bun` на этой машине шаги 2-4 выполняет `bun dev/agents/omp-upgrade/scripts/install.js` (он сохраняет личные ключи конфига вне фрагментов и текущий `modelRoles.default`). Иначе выполни шаги 1-4 вручную, начиная шаг 4 с текущего конфига (личные ключи и `modelRoles.default` остаются). Шаг 5 не выполняй: без запусков и проб.
@@ -23,7 +23,7 @@
 omp --version
 ```
 
-Ответ не `omp/19.5.1`: стоп, ничего не ставь.
+Ответ не `omp/19.8.8`: стоп, ничего не ставь.
 
 ## 2. Скопируй файлы
 
@@ -45,7 +45,7 @@ rm -f "$HOME/.omp/agent/<путь>"
 Потом остатки прежних версий:
 
 ```bash
-rm -rf "$HOME/.omp/agent/extensions/cursor-tools" "$HOME/.omp/agent/extensions/codex-web-run" "$HOME/.omp/agent/extensions/pi-voice-stt/src"
+rm -rf "$HOME/.omp/agent/extensions/cursor-tools" "$HOME/.omp/agent/extensions/codex-web-run" "$HOME/.omp/agent/extensions/pi-voice-stt/src" "$HOME/.omp/agent/extensions/rqw-orch"
 ```
 
 ## 4. Запиши настройки
@@ -55,7 +55,7 @@ rm -rf "$HOME/.omp/agent/extensions/cursor-tools" "$HOME/.omp/agent/extensions/c
 1. Сохрани копию конфига рядом: `config.bak`.
 2. Начни с пустого конфига. Слей в него фрагменты `config` манифеста.
 3. Словари сливаются по ключам, список берётся целиком. Порядок не важен: ключи фрагментов не пересекаются.
-4. Новая сессия стартует на Sonnet 5.5 с усилием `xhigh`: так задан `modelRoles.default` фрагмента. Списки обновляются из каталога в сессии.
+4. Новая сессия стартует на Sonnet 5.6 с усилием `xhigh`: так задан `modelRoles.default` фрагмента. Списки обновляются из каталога в сессии.
 
 Прежние ключи вне фрагментов пропадают. Секретов во фрагментах нет: вход в провайдеров владелец делает сам.
 
@@ -73,7 +73,7 @@ omp -p --no-session "ответь одним словом: ок"
 Харнес виден только в новой сессии.
 
 Пикер и сабагенты берут модели из одного списка.
-Из OpenCode Go в списке четыре модели: DeepSeek V4.1 Flash, Hy4 flash, Muse Ember 1.1 Free, SubQ Savant 1.4 Free. `omp models` и явный ручной выбор используют штатные правила OMP.
+Из OpenCode Go в списке одна модель: DeepSeek V4.1 Flash. `omp models` и явный ручной выбор используют штатные правила OMP.
 
 ## Откат
 

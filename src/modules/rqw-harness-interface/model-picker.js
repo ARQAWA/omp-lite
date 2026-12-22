@@ -9,8 +9,15 @@ const claude = model => model?.provider === "anthropic" || model?.identity?.clas
 const levels = model => data.effortOrder.filter(level => !(claude(model) && level === "max") && model?.thinking?.efforts?.includes(level));
 const tag = level => data.effortLabels[level];
 const nearest = (model, effort) => {
-	const list = levels(model), index = data.effortOrder.indexOf(effort);
+	const list = levels(model);
+	// `persistent` is not a depth: a model without it gets `high`, and no other level ever turns into it.
+	const index = data.effortOrder.indexOf(effort === "persistent" && !list.includes(effort) ? "high" : effort);
 	return list.filter(level => data.effortOrder.indexOf(level) <= (index < 0 ? 2 : index)).at(-1) ?? list[0];
+};
+// Top to bottom as the keys of `aliases`. A model without a key stands before the last two, Luna and Haiku.
+const rank = model => {
+	const order = Object.keys(data.aliases), at = order.indexOf(id(model));
+	return at < 0 ? order.length - 2.5 : at;
 };
 const DIRECTION = { A: "up", B: "down", C: "right", D: "left" };
 const size = text => [...text].length;
@@ -101,8 +108,8 @@ export default function modelPicker(pi) {
 			open = true;
 			void (async () => {
 				try {
-					// OMP 19.5.1 model-api.ts lists models without enabledModels; session/model-controls.ts filters by cfgEnabledModels.
-					const models = enabled(ctx.models.list(), cfgEnabledModels.get(settings));
+					// OMP 19.8.8 model-api.ts lists models without enabledModels; session/model-controls.ts filters by cfgEnabledModels.
+					const models = enabled(ctx.models.list(), cfgEnabledModels.get(settings)).toSorted((a, b) => rank(a) - rank(b));
 					if (!models.length) return ctx.ui.notify(data.noModelsAvailable, "warning");
 					const current = ctx.models.current() ?? ctx.model;
 					const selected = models.find(model => same(model, current)) ?? models[0];

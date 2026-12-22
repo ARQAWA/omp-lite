@@ -1,6 +1,6 @@
 # rqw-runtime-config
 
-RQW Runtime Config: общие настройки и список моделей OMP 19.5.1.
+RQW Runtime Config: общие настройки и список моделей OMP 19.8.8.
 
 **Назначение:**
 1. общие настройки харнеса: провайдеры, модели, роли, тулы, интерфейс, служебное.
@@ -24,11 +24,15 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Диктовка:** `stt.enabled: true` и `modelRoles.dictation: soniox/stt-async-v6`: запись, значок и вставку текста ведёт родная диктовка OMP, расшифровку делает расширение `pi-voice-stt` из `rqw-windows-pack`. Клавишу `app.stt.toggle: alt+w` задаёт `keybindings.yml` того же модуля; `stt.submitTrigger` не задан, действует `never`.
 
-**Модели:** `anthropic`, `google-ai-ultra`, `openai-codex`, `opencode-go`. Остальные провайдеры закрыты в `disabledProviders`. Фильтр каталога задаёт `enabledModels` и `modelRoles.perCall` в сессии. Для OpenCode Go пропускается только точное имя из `enabledModels` установочного фрагмента: `opencode-go/deepseek-v4.1-flash`, `opencode-go/hy4-flash`, `opencode-go/muse-ember-1.1-free`, `opencode-go/subq-savant-1.4-free`. Для остальных действует `blocked-models.json`: старые Opus в нём, Opus 5.5 доступен в пикере и `perCall`.
+**Модели:** `anthropic`, `google-ai-ultra`, `openai-codex`, `opencode-go`. Остальные провайдеры закрыты в `disabledProviders`. Фильтр каталога задаёт `enabledModels` и `modelRoles.perCall` в сессии. Для OpenCode Go пропускается только точное имя из `enabledModels` установочного фрагмента: `opencode-go/deepseek-v4.1-flash`. Для остальных действует `blocked-models.json`: в нём старые модели, Sonnet 5.5, Opus 5.5, Astra 6.2, Gemini Hydrogen и Flash-Lite 3.5.
+
+**Судья:** `modelRoles.judge: opencode-go/gemini-decision-2, opencode-go/jev-1.13-free`: берётся первая доступная.
+
+**Тайм-аут потока:** `providers.streamIdleTimeoutSeconds: 3600` для всех моделей: долгое молчаливое размышление не рвётся раньше часа.
 
 **Хуки:** `session_start` собирает списки из `registry.getAvailableForProviders` (только провайдеры со входом) и подписывается на три источника: `registry.subscribeMirror` (каталог), `scope.onLayersChange` (ограничения `perCall`), `registry.authStorage.credentials.onGeneration` (`/login` и `/logout`: каталог тогда не меняется, зеркало молчит). Слушатель `onGeneration` OMP вызывает синхронно сразу после записи учётных данных, поэтому список пересобирается до того, как OMP обновит выбор модели. `session_shutdown` снимает все три подписки.
 
-**Старт:** `modelRoles.default: anthropic/claude-sonnet-5-5:xhigh`: новая сессия идёт на Sonnet 5.5 с усилием `xhigh`. Sonnet 5.5 стоит первой и в `enabledModels`. До загрузки фильтра используются стартовые шаблоны, но Go уже ограничен четырьмя именами. Расширение не меняет `modelRoles.default` и `web`.
+**Старт:** `modelRoles.default: anthropic/claude-sonnet-5-6:xhigh`: новая сессия идёт на Sonnet 5.6 с усилием `xhigh`. Sonnet 5.6 стоит первой и в `enabledModels`. До загрузки фильтра используются стартовые шаблоны, но Go уже ограничен одним именем. Расширение не меняет `modelRoles.default` и `web`.
 
 **Установка:** по [INSTALL.md](../../../INSTALL.md). Секретов нет.
 
@@ -39,9 +43,9 @@ RQW Runtime Config: общие настройки и список моделей
 **Границы:**
 - **Обвязка Claude Code выключена:** в `disabledProviders` стоят `claude` (`.claude/` проекта и `~/.claude/`: `CLAUDE.md`, скиллы, команды, хуки, тулы, расширения, `settings.json`, `SYSTEM.md`, MCP), `claude-md` (`CLAUDE.md` в проекте и выше) и `claude-plugins` (плагины Claude Code и их сабагенты). Модели Claude и вход в подписку Anthropic работают. Не выключаются штатно: разовое чтение `~/.claude/history.jsonl` демоном подсказок композера при пустой базе, импорт `--from-claude`, `omp claude-trace`.
 - Фильтр действует в обычных списках выбора сессии и `perCall`. Отдельный каталог `omp models` и явный выбор через `--model`, `--models` или `/switch <имя>` не ограничены этим фильтром.
-- Новый провайдер надо добавить в список явно. Закрыты последние новые: `arkanecloud`, `coralbricks-subscription`, `kimi-code-global`, `refuseless`, `verda`.
+- Новый провайдер надо добавить в список явно. Закрыты последние новые: `sarvam`, `stencil`, `subq`.
 - Остальные окна сжимаются по правилам OMP.
 
-**Механика OMP 19.5.1**, каталог `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `session/context-settings.ts` (`compaction.methodOrder`, `compaction.modelThresholds`), `config/model-registry.ts` (`compactionPointReaches`: точка сжатия не ниже стандартного окна открывает расширенное), `config/model-settings.ts` (`modelRoles`, `enabledModels`, `disabledProviders`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveModelRoleValue`: роль это список через запятую, берётся первая доступная модель), `task/model-approval.ts` (список моделей в описании тула `task` строится из `perCall`), `task/settings.ts` (`task.maxRuntimeMs`), `session/settings.ts` (подогрев, `retry.fallbackChains`), `session/cache-warmer.ts` (подогрев и стратегия), `tools/settings.ts` (`tools.approvalMode`, `dev.autoqaConsent`, `computer.enabled`, `wait.idleTimeout`), `secrets/settings.ts` (`secrets.enabled`), `modes/controllers/event-controller.ts` (плавное появление текста и аргументов).
+**Механика OMP 19.8.8**, каталог `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `session/context-settings.ts` (`compaction.methodOrder`, `compaction.modelThresholds`), `config/model-registry.ts` (`compactionPointReaches`: точка сжатия не ниже стандартного окна открывает расширенное), `config/model-settings.ts` (`modelRoles`, `enabledModels`, `disabledProviders`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveModelRoleValue`: роль это список через запятую, берётся первая доступная модель), `task/model-approval.ts` (список моделей в описании тула `task` строится из `perCall`), `task/settings.ts` (`task.maxRuntimeMs`), `session/settings.ts` (подогрев, `retry.fallbackChains`), `session/cache-warmer.ts` (подогрев и стратегия), `tools/settings.ts` (`tools.approvalMode`, `dev.autoqaConsent`, `computer.enabled`, `wait.idleTimeout`), `secrets/settings.ts` (`secrets.enabled`), `modes/controllers/event-controller.ts` (плавное появление текста и аргументов).
 
 Обновление каталога и входа: `config/model-registry.ts` (`getAvailableForProviders`, `subscribeMirror`, поле `authStorage`); в `packages/ai/src`: `auth-storage.ts` (`credentials`), `auth/pool.ts` (`onGeneration`, `bump` после записи учётных данных), `auth/types.ts` (`CredentialsApi.onGeneration`). Слои настроек: `config/settings.ts` (`mirrorState`: глобальный конфиг на Mac, `PI_CONFIG_FILES` на VDI). Выбор в сессии: `session/model-controls.ts` (`getAvailableModels`). Отдельный каталог: `cli/models-cli.ts`.

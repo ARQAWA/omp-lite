@@ -10,14 +10,14 @@ const { default: modelPicker } = await import("../../../../src/modules/rqw-harne
 import data from "../../../../src/modules/rqw-harness-interface/model-picker.json";
 
 const model = (provider, id, name, efforts) => ({ provider, id, name, thinking: { efforts } });
-const opus = model("anthropic", "opus", "Claude Opus", ["low", "medium", "high"]);
+const opus = model("anthropic", "claude-opus-5-6", "Claude Opus", ["low", "medium", "high"]);
 const sol = model("openai-codex", "gpt-6.2-sol", "Sol", ["low", "high", "max"]);
 const router = model("opencode-go", "deepseek-v4.1-flash", "DeepSeek Flash", ["xhigh", "max"]);
 const plain = model("plain-provider", "plain", "A rather long plain model name", []);
 const up = "\x1b[1;2A", down = "\x1b[1;2B", left = "\x1b[1;2D", right = "\x1b[1;2C";
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 const theme = { bold: text => `**${text}**` };
-const rgb = { accent: "201;162;39", muted: "184;179;170", dim: "150;145;138", error: "255;71;87", low: "128;255;196", medium: "0;223;119", high: "201;162;39", xhigh: "185;124;255", max: "255;71;87" };
+const rgb = { accent: "201;162;39", muted: "184;179;170", dim: "150;145;138", error: "255;71;87", low: "128;255;196", medium: "0;223;119", high: "201;162;39", xhigh: "185;124;255", max: "255;71;87", persistent: "77;184;255" };
 const fg = (name, text) => `\x1b[38;2;${rgb[name]}m${text}\x1b[39m`;
 const strip = row => row.replace(/\x1b\[[\d;]*m|\*\*/g, "");
 const hint = head => fg("dim", head) + theme.bold(data.hintEnter) + fg("dim", data.hintOk) + theme.bold(data.hintEsc) + fg("dim", data.hintCancel);
@@ -46,7 +46,7 @@ function session({ models = [opus, sol, router, plain], level = "high", setModel
 	const type = value => { for (const char of value) key(char === " " ? "space" : char === char.toLowerCase() ? char : `shift+${char.toLowerCase()}`, { text: char }); };
 	const paint = (columns = 120) => dialogs.at(-1).props.paint(columns);
 	const rows = columns => paint(columns).map(strip);
-	const active = () => /\x1b\[38;2;[\d;]+m\*\*(\w+)\*\*\x1b\[39m/.exec(paint()[5])?.[1];
+	const active = () => /\x1b\[38;2;[\d;]+m\*\*([^*]+)\*\*\x1b\[39m/.exec(paint()[5])?.[1];
 	return { events, inputs, dialogs, calls, notes, ctx, start, open, key, type, paint, rows, active };
 }
 
@@ -115,9 +115,31 @@ test("Astra 6.3 is found by its alias", () => {
 	expect(s.rows()[5]).toBe("› Astra 6.3 hi");
 });
 
+test("the list follows the aliases; an unlisted model stands before Luna and Haiku", () => {
+	const luna = model("openai-codex", "gpt-6-luna", "", []), haiku = model("anthropic", "claude-haiku-5-5", "", []);
+	const s = session({ models: [haiku, plain, luna, router, sol, opus] }); s.start(); s.open(up);
+	for (let i = 0; i < 6; i++) s.key("up");
+	const seen = [];
+	for (let i = 0; i < 6; i++) { seen.push(s.rows()[5].replace(/^› | lo .*| xh .*| $/g, "")); s.key("down"); }
+	expect(seen).toEqual(["Opus 5.6", "Sol 6.2", "DeepSeek Flash 4.1", "A rather long plain model name", "Luna 6", "Haiku 5.5"]);
+});
+
+test("persistent is shown as ∞, taken only by choice, and becomes high on a model without it", async () => {
+	const astra = model("openai-codex", "gpt-6.3-astra", "", ["low", "high", "xhigh", "max", "persistent"]);
+	const s = session({ models: [astra, sol], level: "max" }); s.start(); s.open(down); s.key("up");
+	expect(s.rows()[5]).toBe("› Astra 6.3 lo hi xh mx ∞"); expect(s.active()).toBe("mx");
+	s.key("right"); expect(s.active()).toBe("∞");
+	s.key("enter"); await flush();
+	expect(s.calls).toEqual([["effort", "persistent"]]);
+	const x = session({ models: [astra, sol], level: "persistent" }); x.start(); x.open(down);
+	expect(x.active()).toBe("hi");
+	x.key("enter"); await flush();
+	expect(x.calls).toEqual([["model", sol], ["effort", "high"]]);
+});
+
 test("edges do not wrap and efforts choose the nearest lower or minimum", async () => {
 	const s = session({ models: [opus, sol, router], level: "max" }); s.start(); s.open(up);
-	expect(s.rows()[5]).toBe("› Opus lo md hi"); expect(s.active()).toBe("hi");
+	expect(s.rows()[5]).toBe("› Opus 5.6 lo md hi"); expect(s.active()).toBe("hi");
 	s.key("up"); expect(s.rows()[5]).toStartWith("› Opus");
 	s.key("left"); s.key("shift+left"); s.key("left"); expect(s.active()).toBe("lo");
 	s.key("down"); s.key("shift+down"); s.key("down", { kind: "repeat" });
@@ -131,7 +153,8 @@ test("edges do not wrap and efforts choose the nearest lower or minimum", async 
 	const y = session({ models: [opus, plain], level: "off" }); y.start(); y.open(down);
 	expect(y.paint()[5]).toBe(fg("accent", "› ") + theme.bold("A rather long plain model name") + " ");
 	y.key("enter"); await flush(); expect(y.calls).toEqual([["model", plain]]);
-	const z = session({ models: [plain, opus], level: "low" }); z.start(); z.open(down);
+	// The session model is the first of the catalog, the listed one stands above it.
+	const z = session({ models: [plain, opus], level: "low" }); z.start(); z.open(up);
 	z.key("enter"); await flush(); expect(z.calls).toEqual([["model", opus], ["effort", "low"]]);
 	for (const [input, tag] of [[left, "lo"], [right, "mx"]]) {
 		const w = session({ models: [sol], level: "high" }); w.start(); w.open(input); expect(w.active()).toBe(tag);
@@ -175,11 +198,11 @@ test("narrow width truncates by cell with an ellipsis, shows hints by width and 
 });
 
 test("MyP colors are exact 24-bit ANSI from JSON, bold comes from the theme, no provider labels", () => {
-	expect(data.colors).toEqual({ accent: "#c9a227", muted: "#b8b3aa", dim: "#96918a", error: "#ff4757", low: "#80ffc4", medium: "#00df77", high: "#c9a227", xhigh: "#b97cff", max: "#ff4757" });
+	expect(data.colors).toEqual({ accent: "#c9a227", muted: "#b8b3aa", dim: "#96918a", error: "#ff4757", low: "#80ffc4", medium: "#00df77", high: "#c9a227", xhigh: "#b97cff", max: "#ff4757", persistent: "#4db8ff" });
 	const s = session(); s.start(); s.open(up);
 	expect(s.paint()).toEqual([
 		fg("accent", theme.bold("Model / effort")), "", fg("dim", "Filter: "), "", "",
-		fg("accent", "› ") + theme.bold("Opus") + " " + [fg("dim", "lo"), fg("dim", "md"), fg("high", theme.bold("hi"))].join(" "),
+		fg("accent", "› ") + theme.bold("Opus 5.6") + " " + [fg("dim", "lo"), fg("dim", "md"), fg("high", theme.bold("hi"))].join(" "),
 		"  " + fg("muted", "Sol 6.2"), "  " + fg("muted", "DeepSeek Flash 4.1"),
 		hint(data.hintWide),
 	]);
@@ -193,10 +216,10 @@ test("MyP colors are exact 24-bit ANSI from JSON, bold comes from the theme, no 
 });
 
 test("Claude models exclude max and allow only low, medium, high, xhigh", async () => {
-	const sonnet = model("anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5", ["minimal", "low", "medium", "high", "xhigh", "max"]);
+	const sonnet = model("anthropic", "claude-sonnet-5-6", "Claude Sonnet 5.6", ["minimal", "low", "medium", "high", "xhigh", "max"]);
 	const routed = { ...model("openrouter", "anthropic/claude-fable-5-2", "Claude Fable 5.2", ["low", "medium", "high", "xhigh", "max"]), identity: { class: "anthropic" } };
 	const s = session({ models: [sonnet, routed, sol], level: "max" }); s.start(); s.open(up);
-	expect(s.rows()[5]).toBe("› Sonnet 5.5 lo md hi xh");
+	expect(s.rows()[5]).toBe("› Sonnet 5.6 lo md hi xh");
 	s.key("right"); s.key("enter"); await flush();
 	expect(s.calls).toEqual([["effort", "xhigh"]]);
 	const x = session({ models: [sol, routed], level: "max" }); x.start(); x.open(down);

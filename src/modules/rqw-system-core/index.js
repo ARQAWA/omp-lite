@@ -18,7 +18,7 @@ No extras, no overengineering, no guesses. Never do or offer unordered work. Onl
 // No message threads: every request carries the full history.
 process.env.PI_ANTHROPIC_MESSAGE_THREADS = "0";
 
-// OMP 19.5.1 prompts/system/project-prompt.md: the rendered tail block, main and subagent forms.
+// OMP 19.8.8 prompts/system/project-prompt.md: the rendered tail block, main and subagent forms.
 const CRITICAL = /\s*<critical>\s*- Each response MUST advance the task;[^\n]*\s*- MUST default to informed action;[^\n]*\s*- (?:Before yielding, MUST verify|Changes complete)[^\n]*(?:\s*- A reply to a code change MUST name[^\n]*)?\s*<\/critical>/;
 
 // A copy: OMP compares its own request with the next one (openai-codex-responses.ts, buildCodexChainedRequestBody).
@@ -33,20 +33,9 @@ const withReminder = content =>
 	typeof content === "string" ? `${content}\n\n${REMINDER}` : [...content, { type: "text", text: REMINDER }];
 
 export default function rqwSystemCore(pi) {
-	let orch;
-	pi.events?.on("rqw-orch:mode", value => { orch = value; });
-	const active = ctx => orch && ctx.agent.kind === "main" && ctx.sessionManager.getSessionId() === orch.id;
-	pi.on("before_agent_start", ({ systemPrompt }, ctx) => {
-		const main = active(ctx);
-		if (!main && !(ctx.agent.kind === "sub" && ["rqw-orch-coordinator", "rqw-orch-worker"].includes(ctx.agent.name))) return;
-		const manual = /<context_gathering>[\s\S]*?<\/context_gathering>/;
-		const blocks = systemPrompt.map(text => text.replace(manual, ""));
-		if (main) blocks.push(orch.role, REMINDER.replace(": read as much code as `<context_gathering>` orders", ""));
-		return { systemPrompt: blocks };
-	});
 	pi.on("before_provider_request", event => withoutCritical(event.payload));
 	pi.on("context", (event, ctx) => {
-		if (ctx.agent.kind !== "main" || active(ctx)) return;
+		if (ctx.agent.kind !== "main") return;
 		const patch = message => ({
 			...message,
 			content: withReminder(message.content),

@@ -96,7 +96,9 @@ function waitEarlier(ctx, signal) {
 
 async function runRead(params, ctx, signal, onUpdate, load) {
 	const { path, rev, offset, limit } = params;
-	if (rev !== undefined && (offset !== undefined || limit !== undefined)) return answer("With rev, use a line selector in path instead of offset or limit.", true);
+	// OMP 19.8.8 read has no `rev` and silently answers with the working file.
+	// A `null` or empty `rev` names no revision.
+	if (rev) return answer(texts.readRev, true);
 	if (offset === undefined && limit === undefined) return delegated(ctx, params, signal, onUpdate, load);
 	if (!integer(offset, -Number.MAX_SAFE_INTEGER) || offset === 0 || !integer(limit, 1)) return answer("offset must be a non-zero integer; limit must be a positive integer", true);
 	signal?.throwIfAborted();
@@ -285,7 +287,7 @@ const canon = name => name.replace(/^_/, "");
 const toolsOf = payload => [payload, payload?.tools, payload?.functions, payload?.config?.tools, payload?.request?.tools, payload?.toolConfig?.tools].filter(Array.isArray).flat()
 	.flatMap(tool => tool?.functionDeclarations ?? [tool?.function ?? tool?.toolSpec ?? tool]).filter(tool => typeof tool?.name === "string" && tool.description);
 // OMP lists its shell builtins in bash (prompts/tools/bash.md): the list follows the platform, not a change.
-// OMP 19.5.1 adds these two lines after notify only when the session can manage services.
+// OMP 19.8.8 adds these two lines after notify only when the session can manage services.
 const SERVICES = "- `o2ctl services add <name> <pid|%job>` adopts a job you intentionally backgrounded. NEVER adopt another tool's self-managed daemon.\n- `o2ctl services list`, `status <name>`, `logs <name> [--lines N]`, `restart <name>`, `stop <name>`, `detach <name>` (unregisters an adopted service without stopping it).\n";
 const SERVICE_SECTION = "Long-lived services:\n- Use `name` for a supervised server, `ready` to await startup. No command `timeout`; pty defaults true.\n- ready needs log regex or port (both if given); host defaults localhost, ready.timeout 30s.\n- `notify` (regex) sends each matching output line as a follow-up while the service runs.\n";
 const BUILTINS = /^In-process builtins, ahead of PATH: .*$/m;
@@ -364,11 +366,11 @@ function wholeFile(event) {
 	const details = event.details, shown = details?.displayContent?.lineNumbers;
 	if (canon(event.toolName) !== "read" || event.isError || !Array.isArray(shown)) return;
 	const meta = details.meta ?? {};
-	// Some multi-range reads carry no line count; count the working file only for non-revision reads.
+	// Some multi-range reads carry no line count; count the working file.
 	// Other reads without a count did not reach the end. A large file is not read for this.
 	let total = details.totalLines;
 	try {
-		const file = details.rev === undefined && event.input?.rev === undefined && meta.source?.type === "path" && /:[^:/\\]*,/.test(event.input?.path) && meta.source.value;
+		const file = meta.source?.type === "path" && /:[^:/\\]*,/.test(event.input?.path) && meta.source.value;
 		if (total === undefined && file && statSync(file).size <= MAX_FILE_BYTES) total = readFileSync(file, "utf8").replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n").length;
 	} catch (error) { warn("whole file count", error); }
 	if (!Number.isInteger(total)) return;
@@ -440,7 +442,7 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 		approval: args => tier("read", args), approvalCacheTargets: args => targets("read", args),
 		docTopics: () => builtins?.read?.docTopics?.() ?? {},
 		description: texts.read,
-		parameters: z.object({ path: z.string(), rev: text, offset: z.union([int.min(-Number.MAX_SAFE_INTEGER).max(-1), int.min(1).max(Number.MAX_SAFE_INTEGER)]).optional(), limit: int.min(1).max(Number.MAX_SAFE_INTEGER).optional() }),
+		parameters: z.object({ path: z.string(), offset: z.union([int.min(-Number.MAX_SAFE_INTEGER).max(-1), int.min(1).max(Number.MAX_SAFE_INTEGER)]).optional(), limit: int.min(1).max(Number.MAX_SAFE_INTEGER).optional() }),
 		execute: (_id, params, signal, onUpdate, ctx) => runRead(params, ctx, signal, onUpdate, load),
 	});
 
@@ -448,9 +450,7 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 	const checked = new Set();
 	pi.on("before_provider_request", async (event, ctx) => {
 		const tools = toolsOf(event.payload), id = ctx.sessionManager?.getSessionId();
-		const narrow = ["orchestrator", "source"].every(name => tools.some(tool => tool.name === name))
-			&& tools.every(tool => ["orchestrator", "source", "report_issue"].includes(tool.name));
-		if (tools.length && !narrow && !checked.has(id)) {
+		if (tools.length && !checked.has(id)) {
 			checked.add(id);
 			const observed = tools.map(tool => {
 				const base = builtins?.[canon(tool.name)];

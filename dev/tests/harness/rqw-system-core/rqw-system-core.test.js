@@ -10,7 +10,7 @@ const rule = async name => {
 };
 const main = await rule("rqw-system-core-main");
 const sub = await rule("rqw-system-core-subagent");
-// OMP 19.5.1 capability/rule.ts ruleAppliesToAgent.
+// OMP 19.8.8 capability/rule.ts ruleAppliesToAgent.
 const applies = (pattern, name) => pattern === name || new Bun.Glob(pattern).match(name);
 
 function run(messages, kind) {

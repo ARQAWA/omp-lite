@@ -7,7 +7,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 export const RUNNERS = [
 	{ id: "agy", bin: "agy", model: "gemini-4-hydrogen-low" },
 	{ id: "terra", bin: "omp", model: "openai-codex/gpt-6.1-terra", thinking: "medium" },
-	{ id: "sonnet", bin: "omp", model: "anthropic/claude-sonnet-5-5", thinking: "medium" },
+	{ id: "sonnet", bin: "omp", model: "anthropic/claude-sonnet-5-6", thinking: "medium" },
 ];
 
 export function parseFrontmatter(raw) {

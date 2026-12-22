@@ -14,7 +14,7 @@ Freeze edits. On a read-only audit, skip cleanup edits. Otherwise remove task sc
 
 ## 2. Pass 1 (one fresh subagent)
 Get `session`: in the owner's session run `echo "$PI_SESSION_FILE"` (`none` if unset); in a subagent pass the owner/root session file if available, else never substitute the subagent archive - escalate to the parent or use `session: none` with verbatim owner words.
-Call `task` with `context: "acceptance review"`, one item (omit `agent`, `solutionSpace: "fixed procedure"`, `model: "anthropic/claude-sonnet-5-5:medium"`; on preflight refusal or provider/model failure, retry in order with `model: "openai-codex/gpt-6.1-terra:medium"`, then `model: "google-ai-ultra/gemini-4-hydrogen:medium"`), passing ONLY the complete template below verbatim, replacing placeholders only (never shorten, paraphrase, or add author text or explanations):
+Call `task` with `context: "acceptance review"`, one item (omit `agent`, `solutionSpace: "fixed procedure"`, `model: "anthropic/claude-sonnet-5-6:medium"`; on preflight refusal or provider/model failure, retry with `model: "openai-codex/gpt-6.1-terra:medium"`), passing ONLY the complete template below verbatim, replacing placeholders only (never shorten, paraphrase, or add author text or explanations):
 
 ```text
 Read-only acceptance review: do not edit files, call memory tools, or run tests, builds, scripts, or apps.

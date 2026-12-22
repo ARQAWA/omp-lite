@@ -9,6 +9,18 @@
 		"open": ["anthropic", "google-ai-ultra", "openai-codex", "opencode-go"]
 	},
 	"pin": "src/modules/rqw-windows-pack/vscode/runtime.json",
+	"pinDiffs": {
+		"19_5_1": [
+			"эталон сторожа: read описание",
+			"эталон сторожа: read поля",
+			"эталон сторожа: read схема",
+			"эталон сторожа: edit описание",
+			"эталон сторожа: glob описание",
+			"настройка display.usage.enabled",
+			"настройка task.capEffortAtParent",
+			"настройка task.promptCacheFanout"
+		]
+	},
 	"exports": {
 		"@oh-my-pi/pi-coding-agent/config/registry": ["lookup"],
 		"@oh-my-pi/pi-coding-agent/config/model-settings": ["cfgEnabledModels"],
@@ -21,7 +33,7 @@
 		"tools": ["web_search"],
 		"messages": ["## Communication", "## Workflow"],
 		"systemOnce": ["<communication>\nThe user has dyslexia.", "<workflow>\nFollow the exact order."],
-		"systemNever": ["<critical>"],
+		"systemNever": ["- Each response MUST advance the task"],
 		"task": {
 			"once": ["Omit `agent` by default: a general worker equal to you.", "Do not spawn sub-agents unless", "Every task MUST skip build/lint/tests/formatters mid-flight."],
 			"never": ["Read-only research MUST", "most specific", "Tasks NEVER run full builds"]
@@ -47,7 +59,7 @@
 		{ "use": "rqw-codex-adapter: api и service_tier Codex", "path": "packages/ai/src/providers/openai-codex-responses.ts", "has": "body\\.service_tier[\\s\\S]*api: \"openai-codex-responses\"" },
 		{ "use": "rqw-system-core: блок <critical> в project-prompt.md", "path": "packages/coding-agent/src/prompts/system/project-prompt.md", "has": "<critical>\\n- Each response MUST advance the task;[\\s\\S]*</critical>" },
 		{ "use": "rqw-system-core: threads выключены", "path": "packages/ai/src/providers/anthropic-threads.ts", "has": "PI_ANTHROPIC_MESSAGE_THREADS" },
-		{ "use": "rqw-system-core: памятка без пометки per-call", "path": "packages/coding-agent/src/extensibility/extensions/runner.ts", "has": "#isRepeatedProjection" },
+		{ "use": "rqw-system-core: памятка без пометки per-call", "path": "packages/coding-agent/src/extensibility/extensions/runner.ts", "has": "#projectionChange" },
 		{ "use": "rqw-system-core: user-сообщения из TUI проецируются из richText", "path": "packages/coding-agent/src/session/messages.ts", "has": "richTextToLlmText\\(richText" },
 		{ "use": "rqw-runtime-config: обновление списка моделей", "path": "packages/coding-agent/src/config/model-registry.ts", "has": "subscribeMirror" },
 		{ "use": "rqw-runtime-config: модели провайдеров со входом", "path": "packages/coding-agent/src/config/model-registry.ts", "has": "getAvailableForProviders\\(providers" },
@@ -72,7 +84,6 @@
 		{ "use": "rqw-harness-interface turn-duration.js: agent_end с willContinue", "path": "packages/coding-agent/src/extensibility/extensions/lifecycle-mirror.ts", "has": "case \"agent_pause\":[\\s\\S]*type: \"agent_end\"[\\s\\S]*willContinue: true" },
 		{ "use": "rqw-harness-interface turn-duration.js: composer пропускает строки вне контекста", "path": "packages/coding-agent/src/modes/controllers/composer-prediction-controller.ts", "has": "isAdvisorCard\\(message\\) \\|\\| isExcludedFromContext\\(message\\)" },
 		{ "use": "rqw-base-tools: метка [whole file], поля результата read", "path": "packages/coding-agent/src/tools/read.ts", "has": "displayContent: \\{ text: string; startLine: number; lineNumbers\\?: Array<number \\| null> \\}" },
-		{ "use": "rqw-base-tools: read ревизии", "path": "packages/coding-agent/src/tools/read.ts", "has": "\"rev\\?\": type\\(\"string\"\\)" },
 		{ "use": "rqw-base-tools: публичный реэкспорт ReadTool/GrepTool/GlobTool", "path": "packages/coding-agent/src/tools/index.ts", "has": "export \\* from \"\\./glob\";\\nexport \\* from \"\\./grep\";[\\s\\S]*export \\* from \"\\./read\";" },
 		{ "use": "rqw-base-tools: ответ read за концом файла без displayContent", "path": "packages/coding-agent/src/tools/read.ts", "has": "appendReadBoundsNotice" },
 		{ "use": "rqw-base-tools: ожидание предшествующих вызовов с побочным эффектом", "path": "packages/agent/src/agent-loop.ts", "has": "earlierSettled" },
@@ -91,6 +102,6 @@
 	"tui": { "status": "cmp 0", "sessionId": "session ID: ", "title": "Model / effort", "outside": "haiku-4", "noModels": "No models", "inside": "haiku-5", "turnMark": "⏱" },
 	"probes": [
 		{ "slug": "terra", "model": "openai-codex/gpt-6.1-terra", "thinking": "medium", "codex": true },
-		{ "slug": "sonnet", "model": "anthropic/claude-sonnet-5-5", "thinking": "high" }
+		{ "slug": "sonnet", "model": "anthropic/claude-sonnet-5-6", "thinking": "high" }
 	]
 }

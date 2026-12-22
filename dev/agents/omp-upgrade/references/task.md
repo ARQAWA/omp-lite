@@ -4,7 +4,7 @@
 
 ## Модели и параллелизм
 1. Независимые правки R1 режутся по **непересекающимся файлам** и запускаются **плоско в параллель** одним вызовом `task`.
-2. Приоритет модели воркера (без `agent`): `anthropic/claude-sonnet-5-5:medium` -> `openai-codex/gpt-6.1-terra:medium` -> `google-ai-ultra/gemini-4-hydrogen:medium`. Без `sol`, `luna`, `haiku`, `astra`.
+2. Приоритет модели воркера (без `agent`): `anthropic/claude-sonnet-5-6:medium` -> `openai-codex/gpt-6.1-terra:medium`. Без `sol`, `luna`, `haiku`, `astra`.
 3. Все подтверждённые находки код-ревью отдаются **одной пачкой** (параллельно по непересекающимся файлам).
 
 ## Содержание задания и Contract

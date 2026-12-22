@@ -1,4 +1,4 @@
-// RQW Codex Adapter, OMP 19.5.1: opt-in delegation, AGENTS.md for subagents, live Codex web search, Codex transport.
+// RQW Codex Adapter, OMP 19.8.8: opt-in delegation, AGENTS.md for subagents, live Codex web search, Codex transport.
 import { existsSync } from "node:fs";
 import { withOAuthAccess } from "@oh-my-pi/pi-ai";
 import { lookup } from "@oh-my-pi/pi-coding-agent/config/registry";
@@ -10,6 +10,9 @@ const BLOCKED = "Direct agent() and workpool() calls are blocked in eval. Use th
 const PLANNER =
 	"You gather web evidence. Call web.run to search or to open pages, read what it returns, and refine the queries until the evidence answers the question. Never answer from memory and never use another tool. When the evidence is sufficient, reply with one short line and no tool call.";
 const NO_LOGIN = "No openai-codex ChatGPT login. Run /login openai-codex (a ChatGPT subscription is required).";
+// OMP 19.8.8 never renders the `wake` lines of prompts/tools/task.md (task/index.ts passes no asyncEnabled):
+// our line goes under `context`, only when the task schema has the field.
+const WAKE = "- `wake`: set `\"all\"` by default; `\"each\"` only when one result is needed sooner.";
 // Greedy head: only the last stock tip is replaced, a tip quoted inside a report stays.
 const TIP = /([\s\S]*)\n\nTip: this call spawned \d+ generic workers \([^\n]+\)\. Check the agent list for a closer specialist type[^\n]*/;
 // Per tool: fragments to cut, lines to put under the first line, one replacement.
@@ -50,6 +53,7 @@ function patch(tool) {
 		text = text.replace(/^(- `agent`:) most specific\./m, "$1");
 		if (!text.includes(edit.add)) text = text.replace(/\n|$/, `\n${edit.add}$&`);
 		for (const pair of edit.swap) text = text.replaceAll(...pair);
+		if ((tool.input_schema ?? tool.parameters)?.properties?.wake && !text.includes(WAKE)) text = text.replace(/^- `context`:.*$/m, `$&\n${WAKE}`);
 	}
 	tool.description = text;
 }

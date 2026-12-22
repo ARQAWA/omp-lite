@@ -60,6 +60,16 @@ test("task: the rule goes under the first line once, scout pushes go, both names
 	expect(single.description).toEndWith("Every task MUST skip build/lint/tests/formatters mid-flight.");
 });
 
+test("task: the wake line goes under context only when the schema has wake", () => {
+	const description = "Spawn.\n- `context`: shared.\n- `task`: one.", schema = { properties: { wake: {} } };
+	const tools = [{ name: "task", description, input_schema: schema }, { name: "task", description, parameters: schema }, { name: "task", description, parameters: { properties: {} } }];
+	request(tools);
+	request(tools);
+	const line = "- `context`: shared.\n- `wake`: set `\"all\"` by default; `\"each\"` only when one result is needed sooner.\n- `task`: one.";
+	for (const tool of tools.slice(0, 2)) expect(tool.description).toEndWith(line);
+	expect(tools[2].description).not.toContain("wake");
+});
+
 test("eval: no agent and workpool hints, direct calls blocked", () => {
 	const docs = "- `judge`: help://eval/judge\n- `helpers`: help://eval/helpers\n- `archive`: help://eval/archive\n- `commit`: help://eval/commit\n- `browser`: help://eval/browser";
 	const tool = {
@@ -192,9 +202,10 @@ test("settings: any model per spawn, scout and sonic on Terra, the native review
 		maxRecursionDepth: 2,
 		perCallModel: "on",
 		enableEffort: false,
+		capEffortAtParent: false,
+		promptCacheFanout: true,
 		agentIdleTtlMs: 60000,
 		completionProbe: false,
-		agentSoftRequestBudget: { "rqw-orch-worker": 0, "rqw-orch-coordinator": 0 },
 		agentModelOverrides: { scout: "openai-codex/gpt-6.1-terra:xhigh", sonic: "openai-codex/gpt-6.1-terra:medium" },
 		disabledAgents: ["reviewer", "security-reviewer"],
 	});

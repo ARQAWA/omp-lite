@@ -2,7 +2,7 @@ import blockedModels from "./blocked-models.json";
 
 const providers = new Set(["anthropic", "google-ai-ultra", "openai-codex", "opencode-go"]);
 const blocked = new Set(blockedModels);
-const sonnet = "anthropic/claude-sonnet-5-5";
+const sonnet = "anthropic/claude-sonnet-5-6";
 
 export default async function runtimeConfig(pi, modules) {
 	const [{ cfgEnabledModels }, { cfgCompactionModelThresholds }, { cfgTaskPerCallModelAllow }] = modules ?? await Promise.all([

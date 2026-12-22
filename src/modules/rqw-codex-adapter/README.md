@@ -1,13 +1,13 @@
 # rqw-codex-adapter
 
-RQW Codex Adapter: одно расширение OMP 19.5.1. Оно делает четыре вещи.
+RQW Codex Adapter: одно расширение OMP 19.8.8. Оно делает четыре вещи.
 
-1. **Делегирование как в Codex.** Сабагенты только по прямой просьбе. Агент по умолчанию равен главному. `scout` и `sonic` только по своему назначению. Прямые `agent()` и `workpool()` в `eval` блокируются. В `task` фраза OMP `Tasks NEVER run full builds or whole test suites mid-flight; ...` заменена нашей: `Every task MUST skip build/lint/tests/formatters mid-flight.`
+1. **Делегирование как в Codex.** Сабагенты только по прямой просьбе. Агент по умолчанию равен главному. `scout` и `sonic` только по своему назначению. Прямые `agent()` и `workpool()` в `eval` блокируются. В `task` фраза OMP `Tasks NEVER run full builds or whole test suites mid-flight; ...` заменена нашей: `Every task MUST skip build/lint/tests/formatters mid-flight.` Есть в схеме `task` поле `wake`? Под строкой `context` стоит наша: по умолчанию `"all"`, `"each"` только когда один итог нужен раньше. Родные строки про `wake` OMP 19.8.8 не рисует: `prompts/tools/task.md` ждёт `asyncEnabled`, `task/index.ts` его не передаёт.
 2. **`AGENTS.md` для сабагентов.** Сабагент получает эти файлы так же, как главный агент.
 3. **Поиск.** `web_search` ищет в живом интернете через бэкенд ChatGPT Codex: планировщик `gpt-6-luna`, усилие `xhigh`.
 4. **Транспорт Codex.** Запросы `openai-codex-responses` с тулами получают `parallel_tool_calls: true`, `reasoning.context: all_turns`. `text.verbosity: low` шлёт сам OMP: настройка `textVerbosity`, по умолчанию `low`. Модель с `luna` в id получает `service_tier: priority`. Усилие не трогается.
 
-Из описания `eval` убраны фраза про отдельные ядра сабагентов и строка со ссылкой `help://eval/agents`, остальные справки сохранены. Строки про `workpool()` и `wait` OMP 19.5.1 кладёт в описание только при `eagerDelegation`, а ни одно правило каталога его не включает: эти строки не режутся.
+Из описания `eval` убраны фраза про отдельные ядра сабагентов и строка со ссылкой `help://eval/agents`, остальные справки сохранены. Строки про `workpool()` и `wait` OMP 19.8.8 кладёт в описание только при `eagerDelegation`, а ни одно правило каталога его не включает: эти строки не режутся.
 
 ## Файлы
 
@@ -16,10 +16,10 @@ RQW Codex Adapter: одно расширение OMP 19.5.1. Оно делает
 - `websearch.js`: связь с Codex и цикл поиска.
 - `web-run.schema.json`: схема родного тула `web.run`.
 - `agents/task.md`, `agents/sonic.md`: профили с пустой ролью, уровень `medium`; у `sonic.md` спавн запрещён (`spawns: false`). `agents/scout.md`: роль исследователя, полный отчёт.
-- `rqw-codex-adapter.yml`: раздел настроек `task`. `maxRecursionDepth: 2` разрешает одно поколение вложенных сабагентов (`главный -> прораб -> исполнители`). `perCallModel: "on"` включает поле `model` в `task`, уровень идёт хвостом `:level`. `enableEffort: false` задан явно: поля `effort` в `task` нет (D-243: совпадает с умолчанием OMP 19.5.1, но не зависит от него). Кавычки нужны: голое `on` YAML читает как `true`. `scout` и `sonic` закреплены на Terra. Родные `reviewer` и `security-reviewer` выключены.
+- `rqw-codex-adapter.yml`: раздел настроек `task`. `maxRecursionDepth: 2` разрешает одно поколение вложенных сабагентов (`главный -> прораб -> исполнители`). `perCallModel: "on"` включает поле `model` в `task`, уровень идёт хвостом `:level`. `enableEffort: false` задан явно: поля `effort` в `task` нет (D-243: совпадает с умолчанием OMP 19.8.8, но не зависит от него). Кавычки нужны: голое `on` YAML читает как `true`. `scout` и `sonic` закреплены на Terra. Родные `reviewer` и `security-reviewer` выключены.
+  `capEffortAtParent: false`: усилие главной сессии не режет усилие сабагента. `promptCacheFanout: true`: сабагенты, запущенные вместе, делят начало кеша промпта только на платном API OpenAI (`openai-responses`); со входом `openai-codex` действия нет.
   `agentIdleTtlMs: 60000`: законченный сабагент выгружается из памяти через минуту и оживает с диска, когда ему пишут.
   `completionProbe: false`: побочных запросов об оценке готовности сабагента нет.
-  `agentSoftRequestBudget`: только для `rqw-orch-worker` и `rqw-orch-coordinator` ноль снимает лимит запросов на длинных задачах.
 
 ## Вход
 
@@ -27,7 +27,7 @@ RQW Codex Adapter: одно расширение OMP 19.5.1. Оно делает
 
 Нужно от окружения: вход `openai-codex` для поиска.
 
-## Механика OMP 19.5.1
+## Механика OMP 19.8.8
 
 Каталог исходников: `packages/coding-agent/src`.
 
@@ -61,7 +61,7 @@ RQW Codex Adapter: одно расширение OMP 19.5.1. Оно делает
 
 Их решено пока не трогать.
 
-- Патч `filter` широкий: чужой код с таким же текстом фильтра тоже попадёт под него. Патч привязан к OMP 19.5.1.
+- Патч `filter` широкий: чужой код с таким же текстом фильтра тоже попадёт под него. Патч привязан к OMP 19.8.8.
 - Фильтр `eval` текстовый: псевдоним или код из файла его обходят.
 - Правки описаний не доходят до моделей, которым тулы идут текстом в промпте.
 - Команды `web.run` вне четырёх ключей молча становятся обычным поиском.

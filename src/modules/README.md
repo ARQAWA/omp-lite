@@ -16,7 +16,6 @@ README модуля описывает:
 
 - `rqw-runtime-config` — общие настройки, автоподхват моделей и порог сжатия 400k. Тесты: `dev/tests/harness/rqw-runtime-config/`.
 - `rqw-system-core` — основа: системный промпт, правила общения, памятка главной модели. Тест: `dev/tests/harness/rqw-system-core/`.
-- [`rqw-orch`](rqw-orch/README.md) — режим `/orch` для чата Codex: диспетчер Astra, исходные отчёты и подтверждённые правки. Тест: `dev/tests/harness/rqw-orch/`.
 - `rqw-harness-interface` — пикер модели и усилия, статуслайн и полный ID сессии, лимиты, счётчик компакшенов, время хода, шаблон сводки и запись контекста после компакшена. Тест: `dev/tests/harness/rqw-harness-interface/`.
 - [`rqw-skills`](rqw-skills/README.md) — планирование `lplan`, объяснение процессов `inline-procedure`, приёмка `blindreview` со скрытой процедурой `rqw-gate` и разработка скиллов `rqw-skill-design`. Тесты: `dev/tests/harness/rqw-skills/`.
 - `rqw-base-tools` — тулинг файлов одним расширением: `grep`, `glob`, `read` по образцу Cursor с родным маршрутом для редких целей, свои описания `bash`, `write`, `edit` в режиме `replace`, указания для `eval`, сторож, родной многофайловый `sloppy edit`, метка целого файла; настройки тулов в `rqw-base-tools.yml`. Тест: `dev/tests/harness/rqw-base-tools/`.

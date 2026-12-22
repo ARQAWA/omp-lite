@@ -27,9 +27,9 @@ description: "Используй этот скилл, когда нужно пе
 |роль|модель и порядок приоритета|
 |---|---|
 |Ведущая|текущая разрешённая модель сессии (R0, `contract.json`, `DECISIONS.md`, `verify`, `install`, `probe`, `manage_skill`)|
-|Воркеры R1 (плоско в параллель)|`anthropic/claude-sonnet-5-5:medium` -> `openai-codex/gpt-6.1-terra:medium` -> `google-ai-ultra/gemini-4-hydrogen:medium`|
-|Код-ревью (другое семейство от ведущей)|первая модель вне семейства ведущей из списка: `anthropic/claude-sonnet-5-5:high` -> `openai-codex/gpt-6.1-terra:high` -> `google-ai-ultra/gemini-4-hydrogen:medium` (ведущая Anthropic берёт `terra:high`, иначе `sonnet:high`)|
-|`rqw-gate` / Живые пробы|`rqw-gate`: `anthropic/claude-sonnet-5-5:medium` -> `openai-codex/gpt-6.1-terra:medium` -> `google-ai-ultra/gemini-4-hydrogen:medium`; пробы: `sonnet-5-5:high` + `terra:medium` (`web_search` = `SKIP: Luna`)|
+|Воркеры R1 (плоско в параллель)|`anthropic/claude-sonnet-5-6:medium` -> `openai-codex/gpt-6.1-terra:medium`|
+|Код-ревью (другое семейство от ведущей)|первая модель вне семейства ведущей из списка: `anthropic/claude-sonnet-5-6:high` -> `openai-codex/gpt-6.1-terra:high` (ведущая Anthropic берёт `terra:high`, иначе `sonnet:high`)|
+|`rqw-gate` / Живые пробы|`rqw-gate`: `anthropic/claude-sonnet-5-6:medium` -> `openai-codex/gpt-6.1-terra:medium`; пробы: `sonnet-5-6:high` + `terra:medium` (`web_search` = `SKIP: Luna`)|
 Отработавшего агента гаси: `write`, `path: proc://<id>/kill`, `content: ""`.
 
 ## Скрипты (`S=dev/agents/omp-upgrade/scripts`, `export OMP_UP=$(mktemp -d /tmp/omp-up-XXXXXX)`)

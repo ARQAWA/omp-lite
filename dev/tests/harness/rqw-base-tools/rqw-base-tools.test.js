@@ -51,16 +51,6 @@ const payload = () => ({
 });
 const tool = (body, name) => body.tools.find(entry => entry.name === name);
 
-test("orchestration leaves the first ordinary native check pending", async () => {
-	const { handlers, ctx, seen } = setup();
-	const tools = ["orchestrator", "source", "report_issue"].map(name => ({ name, description: name }));
-	await handlers.before_provider_request({ payload: { tools } }, ctx);
-	expect(seen).toEqual([]);
-	const body = payload();
-	body.tools.splice(body.tools.indexOf(tool(body, "read")), 1);
-	await handlers.before_provider_request({ payload: body }, ctx);
-	expect(seen).toContain("rqw-base-tools: native read is missing");
-});
 // The remaining native texts. The three wrapped tools keep their own descriptions.
 const ours = Object.entries(reference.tools).map(([name, { description }]) => texts.native[name] === undefined ? description : [].concat(texts.native[name])
 	.map(part => typeof part === "string" ? part : description.slice(description.indexOf(part.native))).join(""));
@@ -206,6 +196,8 @@ test("the settings file sets every guarded setting", () => {
 	const flat = (node, prefix = "") => Object.entries(node).flatMap(([key, value]) => typeof value === "object" ? flat(value, `${prefix}${key}.`) : [[prefix + key, value]]);
 	expect(Object.fromEntries(flat(yml))).toMatchObject(reference.settings);
 	expect(yml.tools.intentTracing).toBe(false);
+	// A zero window cuts the whole bash and eval output above the spill threshold.
+	for (const key of ["artifactHeadBytes", "artifactTailBytes", "artifactTailLines"]) expect(yml.tools[key]).toBeGreaterThan(0);
 });
 
 // ---- whole-file mark ----
@@ -227,18 +219,6 @@ test("several ranges that cover the file get the mark: the lines are counted in 
 	expect(setup().handlers.tool_result(ranges([1, 2])).content[0].text).toEndWith("[whole file: 2 lines]");
 	// A part, and one range that did not reach the end of the file.
 	for (const event of [ranges([1]), ranges([1, 2], "a.txt:1-2")]) expect(setup().handlers.tool_result(event)).toBeUndefined();
-}));
-
-test("revision ranges do not count lines in the working tree", () => tmp(async dir => {
-	await writeFile(join(dir, "a.txt"), "one\ntwo\n");
-	const event = read({ displayContent: { lineNumbers: [1, 2] }, meta: { source: { type: "path", value: join(dir, "a.txt") } } }, { input: { path: "a.txt:1,2", rev: "old" } });
-	expect(setup().handlers.tool_result(event)).toBeUndefined();
-	delete event.input.rev; event.details.rev = "old";
-	expect(setup().handlers.tool_result(event)).toBeUndefined();
-	event.details.displayContent.lineNumbers = [1, 3]; event.details.totalLines = 3;
-	expect(setup().handlers.tool_result(event)).toBeUndefined();
-	event.details.displayContent.lineNumbers = [1, 2]; event.details.totalLines = 2;
-	expect(setup().handlers.tool_result(event).content[0].text).toEndWith("[whole file: 2 lines]");
 }));
 
 test("a part, a summary and a non-file get no mark", () => {
@@ -391,19 +371,14 @@ test("read honors positive and negative offsets and delegates native targets", (
 	expect(reader.approvalCacheTargets({ path: "a.txt" })).toEqual(["read a.txt"]);
 }));
 
-test("read delegates revisions and rejects offset or limit with rev", () => tmp(async dir => {
-	await writeFile(join(dir, "present.txt"), "one\n");
-	const { tools, ctx } = setup(undefined, undefined, dir), reader = tools.find(tool => tool.name === "read"), calls = [];
-	ctx.invokeTool = async args => (calls.push(args), { content: [{ type: "text", text: "revision" }] });
-	for (const path of ["deleted.txt", "deleted.txt:1-3"]) {
-		expect((await reader.execute("r", { path, rev: "old" }, undefined, undefined, ctx)).content[0].text).toBe("revision");
-	}
-	for (const range of [{ offset: 1 }, { limit: 1 }]) {
-		expect((await reader.execute("r", { path: "present.txt", rev: "old", ...range }, undefined, undefined, ctx)).isError).toBe(true);
-	}
-	expect(calls).toEqual([{ path: "deleted.txt", rev: "old" }, { path: "deleted.txt:1-3", rev: "old" }]);
-	expect(reader.parameters.toJsonSchema().properties.rev).toEqual({ type: "string" });
-}));
+test("read with rev fails with the git show hint and never reaches the native read", async () => {
+	const { tools, ctx } = setup(), reader = tools.find(tool => tool.name === "read"), calls = [];
+	ctx.invokeTool = async args => (calls.push(args), { content: [] });
+	const result = await reader.execute("r", { path: "a.txt", rev: "HEAD~1" }, undefined, undefined, ctx);
+	expect([result.isError, result.content[0].text, calls]).toEqual([true, texts.readRev, []]);
+	expect(texts.readRev).toContain("git show <rev>:<path>");
+	expect(reader.parameters.toJsonSchema().properties.rev).toBeUndefined();
+});
 
 test("read, grep and glob wait for earlier non-read calls via earlierSettled before examining files", () => tmp(async dir => {
 	const batch = (...calls) => {

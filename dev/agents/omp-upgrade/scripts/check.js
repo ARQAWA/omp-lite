@@ -27,7 +27,8 @@ export function checkArtifacts({ repo = ".", mainRepo = null, up = TMP } = {}) {
 	const vsix = plan?.match(/^vsix:\s*(yes|no)\b/mi)?.[1]?.toLowerCase();
 	if (plan) row("vsix", vsix);
 	if (scan && plan) {
-		const pRows = plan.split("\n").filter((l, i, a) => l.trim()[0] === "|" && !sep(l) && !sep(a[i + 1] ?? "")).map(l => l.split("|").slice(1, -1).map(s => s.trim())).filter(c => c.length >= 4);
+		// A `|` inside a cell is written `\|`.
+		const pRows = plan.split("\n").filter((l, i, a) => l.trim()[0] === "|" && !sep(l) && !sep(a[i + 1] ?? "")).map(l => l.split(/(?<!\\)\|/).slice(1, -1).map(s => s.trim().replaceAll("\\|", "|"))).filter(c => c.length >= 4);
 		const ids = new Set(pRows.map(c => c[0]));
 		const miss = ["broken", "regress", "changed", "fresh"].flatMap(k => scan[k] ?? []).filter(id => !ids.has(id.trim()));
 		row("scan", !miss.length, lim(miss));

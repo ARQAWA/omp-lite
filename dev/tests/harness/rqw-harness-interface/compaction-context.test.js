@@ -7,7 +7,7 @@ const assistant = type => ({ role: "assistant", content: [{ type }] });
 
 async function compact(messages, { idle = true, kind = "main", git = async () => ({ code: 0, stdout: " M a.js\n" }), branch } = {}) {
 	const handlers = {}, sent = [], kept = [];
-	compactionContext({ events: { on: (name, fn) => handlers[name] = fn }, on: (name, fn) => handlers[name] = fn, sendMessage: (...args) => sent.push(args), appendEntry: (...args) => kept.push(args), exec: git });
+	compactionContext({ on: (name, fn) => handlers[name] = fn, sendMessage: (...args) => sent.push(args), appendEntry: (...args) => kept.push(args), exec: git });
 	await handlers.session_compact({}, { agent: { kind }, isIdle: () => idle, sessionManager: { getSessionId: () => "sid-1", getBranch: () => branch ?? [{ type: "compaction" }, ...messages.map(message => ({ type: "message", message }))] } });
 	return { handlers, sent, kept, text: kept[0]?.[1] ?? sent[0]?.[0].content };
 }
@@ -55,20 +55,6 @@ test("the first prompt after a compaction takes the kept record once: only after
 	const start = async branch => (await compact([], { kind: "sub" })).handlers.before_agent_start({}, { sessionManager: { getBranch: () => branch } });
 	for (const branch of [[{ type: "compaction" }, copy], [reset, { type: "compaction" }, copy]]) expect(await start(branch)).toEqual({ message: { customType: TYPE, content: "kept", display: false, attribution: "agent" } });
 	for (const branch of [[], [{ type: "message" }], [{ type: "compaction" }, copy, record], [copy, { type: "compaction" }], [{ type: "compaction" }, copy, reset]]) expect(await start(branch)).toBeUndefined();
-});
-
-test("only the active orchestration session points to source at delivery time", async () => {
-	const { handlers, text } = await compact([user("a".repeat(7500))]);
-	const branch = [{ type: "compaction" }, { type: "custom", customType: TYPE, data: text }];
-	const ctx = { sessionManager: { getSessionId: () => "sid-1", getBranch: () => branch } };
-	handlers["rqw-orch:mode"]({ id: "sid-1" });
-	const { message } = handlers.before_agent_start({}, ctx);
-	expect(message.content).toContain("source chat");
-	expect(message.content).toContain("dialog without ID");
-	expect(message.content).toContain("{reportId}");
-	expect(message.content).not.toContain("archive.");
-	handlers["rqw-orch:mode"](null);
-	expect(handlers.before_agent_start({}, ctx).message.content).toBe(text);
 });
 
 test("after /clear only messages after the last reset_boundary enter the compaction record", async () => {

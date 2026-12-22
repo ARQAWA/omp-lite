@@ -191,7 +191,7 @@ export async function composer(bin, repo) {
 	return { id, ok: !failure, detail: failure };
 }
 
-/** One request, caught before it is sent: a fake key and a scratch agent directory. */
+/** One request, caught before it is sent: a fake key, a scratch agent directory and HOME. */
 async function snapAsync(bin, agent, name, { native = false, extensions = [], env = {} } = {}) {
 	const out = `${TMP}/cap-${name}.json`, proj = `${TMP}/proj`;
 	if (!existsSync(`${proj}/.git`)) run(["git", "init", "-q", proj]);
@@ -259,7 +259,7 @@ const events = (repo, manifest) => [...new Set(manifest.files.filter(file => fil
 	return [...text.matchAll(/pi\.on\("([\w.]+)"/g), ...text.matchAll(/for \(const event of \[([^\]]+)\]\) pi\.on\(event/g)].flatMap(found => found[1].match(/[\w.]+/g));
 }))];
 const leaves = (value, path = []) => (value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value).flatMap(([key, inner]) => leaves(inner, [...path, key])) : [[path, value]]);
-export const settingsOfAsync = async (bin, agent) => JSON.parse((await runAsync([bin, "config", "list", "--json"], { env: { PI_CODING_AGENT_DIR: agent } })).out);
+export const settingsOfAsync = async (bin, agent, env = {}) => JSON.parse((await runAsync([bin, "config", "list", "--json"], { env: { PI_CODING_AGENT_DIR: agent, ...env } })).out);
 /** Setting id of a config path: the longest known prefix; the rest of the path goes into the value. */
 export function settingOf(list, path) {
 	for (let cut = path.length; cut > 0; cut--) {
@@ -296,8 +296,11 @@ export const modelsOf = config => [...new Set([...config.enabledModels, ...Objec
 export async function check(version, repo, { skipSource = false } = {}) {
 	source(version);
 	const bin = binary(version), { dir: agent, config, manifest } = stage(repo, `${TMP}/agent-${version}`);
+	// Every omp run below gets a HOME of its own version: a new binary rewrites ~/.omp (browser relay, natives) at start.
+	const env = { HOME: `${TMP}/home-${version}` };
+	mkdirSync(env.HOME, { recursive: true });
 	const rows = [], row = (id, ok, detail = "") => rows.push({ id, ok: Boolean(ok), detail: ok ? "" : String(detail) });
-	row(`бинарь отвечает omp/${version}`, run([bin, "--version"]).out.trim() === `omp/${version}`);
+	row(`бинарь отвечает omp/${version}`, run([bin, "--version"], { env }).out.trim() === `omp/${version}`);
 
 	// imports: one extension that loads every OMP module the harness loads
 	const reference = json(`${repo}/${contract.guard.reference}`), wanted = imports(repo, manifest, reference), kinds = { ...reference.engine, ...reference.notice };
@@ -307,7 +310,7 @@ export async function check(version, repo, { skipSource = false } = {}) {
 	writeFileSync(probe, `import { writeFileSync } from "node:fs";\nconst out = {};\n${Object.entries(wanted).map(([spec, names]) =>
 		`try { const m = await import(${JSON.stringify(spec)}); out[${JSON.stringify(spec)}] = Object.fromEntries(${JSON.stringify(names)}.map(n => [n, typeof n.split(".").reduce((v, k) => v?.[k], m)])); } catch (error) { out[${JSON.stringify(spec)}] = String(error.message); }`).join("\n")}\nexport default function (pi) { pi.on("session_start", (_event, ctx) => {\nconst session = { cwd: ctx.cwd, settings: pi.pi.settings, hasEditTool: true, getSessionSpawns: () => "*" }, schemas = {}, errors = {};\nout["pi.pi"] = {};\nfor (const [name, Class] of Object.entries(${JSON.stringify(TOOLS)})) { out["pi.pi"][Class] = typeof pi.pi[Class]; try { schemas[name] = new pi.pi[Class](session).parameters.toJsonSchema(); } catch (error) { errors[name] = String(error.message); } }\nwriteFileSync(process.env.IMP_OUT, JSON.stringify({ imports: out, schemas, errors }));\n}); }\n`);
 	// The three runs share nothing but the staged agent directory: they go side by side.
-	const [plain, full, list] = await Promise.all([snapAsync(bin, agent, `${version}-native`, { native: true, extensions: [probe], env: { IMP_OUT: impOut } }), snapAsync(bin, agent, `${version}-full`), settingsOfAsync(bin, agent)]);
+	const [plain, full, list] = await Promise.all([snapAsync(bin, agent, `${version}-native`, { native: true, extensions: [probe], env: { ...env, IMP_OUT: impOut } }), snapAsync(bin, agent, `${version}-full`, { env }), settingsOfAsync(bin, agent, env)]);
 	// An import the extension loader refuses (a removed module path) leaves no file: that is a row, not a crash.
 	const captured = existsSync(impOut) ? json(impOut) : { imports: { "проба импортов": "расширение не загрузилось" }, schemas: {}, errors: {} };
 	for (const [spec, names] of Object.entries(captured.imports)) {

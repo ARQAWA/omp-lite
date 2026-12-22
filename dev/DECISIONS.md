@@ -4321,3 +4321,34 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 - Скрипты приёмки и апгрейда: убраны таймауты запуска агентов (`--print-timeout`, `Bun.spawn` `timeout`, `spec.minutes`), в `skills/run.js` добавлен 3-минутный ticker, в `wait-offer` окно `spec.wake` оставлено только до пробуждения, в `tui.py` ожидание хода без лимита с выходом при падении процесса.
 
 **Опоры OMP 19.5.1 (`packages/coding-agent/src/`):** `task/settings.ts:563`, `task/executor.ts:1973`, `tools/eval.ts:400`, `exec/bash-executor.ts:1024`, `tools/settings.ts:979`, `sdk.ts:3143`, `tools/settings.ts:1408`, `tools/wait.ts`.
+
+## D-264 — апгрейд харнеса на OMP 19.8.8, без VSIX
+
+**Решения владельца (план апгрейда, 22.12):**
+1. **`read`:** поля `rev` нет. Вызов с `rev` получает ошибку с подсказкой `git show <rev>:<path>` через `bash`: родной `read` 19.8.8 молча отдаёт рабочий файл.
+2. **Большой вывод:** `tools.artifactHeadBytes: 25`, `artifactTailBytes: 25`, `artifactTailLines: 5000`. С нулями 19.8.8 вырезает весь ответ `bash` и `eval` больше 100 КБ. Число КБ из нашего текста `bash` убрано.
+3. **Настройки:** `display.usage.enabled: false` вместо `display.showTokenUsage`; `task.capEffortAtParent: false`; `task.promptCacheFanout: true`; `providers.streamIdleTimeoutSeconds: 3600`; закрыты `sarvam`, `stencil`, `subq`. Своих настроек MCP нет, родные строки MCP в описании `bash` остаются.
+4. **Модели:** по умолчанию `anthropic/claude-sonnet-5-6:xhigh`; порядок пикера по ключам `aliases`, модель без ключа перед Luna и Haiku; `persistent` у Astra 6.3 подписан `∞`, только явным выбором, переход с него даёт `high`; убраны Sonnet 5.5, Opus 5.5, Astra 6.2, Hydrogen, Flash-Lite 3.5, из OpenCode Go остался `deepseek-v4.1-flash`; `modelRoles.judge: opencode-go/gemini-decision-2, opencode-go/jev-1.13-free`. Живые вызовы Sonnet 5.5 переведены на 5.6, запасной Hydrogen убран из `rqw-gate` и `omp-upgrade`. `snapshotModel` и модель `composer()` остаются 5.5: 19.5.1 не знает 5.6.
+5. **`/orch` удалён целиком**, установленные пути в `remove`. Записи D-254 и D-256 остаются историей.
+6. **Скрипты апгрейда:** запуски omp в `check()` получают свой временный `HOME` на версию; `check.js` понимает `\|` в строке плана; отличия пина 19.5.1 перечислены по ID в `contract.json` (`pinDiffs`, ключ без точек: ворота версий разрешают там только 19.8.8), новое отличие валит ворота.
+
+**Решение главного агента:** заменяет строку плана про `wake`. OMP 19.8.8 не рисует родные строки про `wake` (`prompts/tools/task.md` ждёт `asyncEnabled`, `task/index.ts` `renderDescription` его не передаёт), замена не сработала бы. Теперь `rqw-codex-adapter` добавляет под `context` одну нашу строку, только когда в схеме `task` есть поле `wake`.
+
+**Решения исполнителя:** цвет `∞` `#4db8ff`; в `dev/agents/README.md` запасной Opus тоже 5.6; в `INSTALL.md` удаляется пустая папка `rqw-orch`; `opus` в эвалах `dev/acceptance/compaction` остаётся 5.5 (план менял только Sonnet).
+
+**Механика OMP 19.8.8** (`~/ai-project/omp-src`, тег `v19.8.8`): `packages/coding-agent/src/{tools/read.ts,tools/output-meta.ts,task/settings.ts,task/executor.ts,task/index.ts,prompts/tools/task.md,session/settings.ts,session/settings-stream-fn.ts,config/settings.ts,config/model-roles.ts,tools/browser/relay/installs.ts,main.ts}`, `packages/ai/src/utils/validation.ts` (лишний `rev` доходит до тула), `packages/catalog/src/{model-thinking.ts,compat/rules/providers/{anthropic,google-ai-ultra,openai-codex,opencode-go}.kdl}`.
+
+**Проверка:**
+- `verify.js`: 229 из 229. Пин 19.5.1: 8 известных отличий (`read` описание, поля, схема; `edit` и `glob` описание; `display.usage.enabled`, `task.capEffortAtParent`, `task.promptCacheFanout`).
+- `bun test dev/tests`: 144 pass, 0 fail (19 файлов); было 179 в 20 файлах: минус 36 тестов `/orch` и 4 удалённого поведения, плюс 5.
+- `scan.js 19.5.1 19.8.8` (сломано 7, изменилось 47, новое 28): `~/.omp/browser-relay` и список `~/.omp/natives` до и после одинаковы.
+- Офлайн на бинаре 19.8.8 с фальшивым `HOME`: `bash` 168 КБ даёт 49631 байт с началом и концом, с кодом 3 — 49671 байт со строкой ошибки; `eval` 168 КБ — 49596 байт с началом и концом; `read` с `rev` — явная ошибка; под ответом одна строка `⏱`, строки расхода нет; пикер показывает 13 моделей в заданном порядке, у Astra `∞`, переход на Sol 6.2 даёт `hi`.
+- Эвалы скиллов (`rqw-gate`, `blindreview`, `omp-upgrade`) не запускались: изменены только ID моделей. Согласование текстов с Neon и Astra не делалось.
+
+**Открыто (R2):**
+- Windows и VDI на 19.8.8 и новый обвес на `omp.exe` 19.5.1 не проверены. После Update сторож там предупредит о текстах `read`, `edit`, `glob`, и часть его проверок в сессии не дойдёт до конца.
+- Долгое молчаливое размышление Opus 5.6 и Sonnet 5.6: починка OMP не выпущена, закрываем пределом в час.
+- `persistent` у Astra: OMP шлёт не все метки родного codex (issue #23807).
+- `opencode-go/gemini-decision-2` нет во встроенном каталоге 19.8.8: если его нет и в живом, судьёй будет `jev-1.13-free`, а строка пробы «модели конфига есть в живом каталоге» станет красной.
+
+**Носители:** `INSTALL.md`, `install.manifest.json`, `dev/{PROCESS.md,DECISIONS.md,agents/,acceptance/,tests/}`, `src/modules/{README.md,rqw-base-tools,rqw-codex-adapter,rqw-harness-interface,rqw-runtime-config,rqw-skills,rqw-system-core,rqw-windows-pack}`; удалены `src/modules/rqw-orch`, `dev/tests/harness/rqw-orch`.

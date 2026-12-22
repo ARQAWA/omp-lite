@@ -3,12 +3,12 @@ import { expect, test } from "bun:test";
 const dir = `${import.meta.dir}/../../../../../src/modules/rqw-skills`;
 const front = async file => Bun.YAML.parse((await Bun.file(`${dir}/${file}`).text()).split("---")[1]);
 
-test("rqw-gate uses one reviewer on Sonnet Medium with Terra and Hydrogen Medium fallbacks and archive extraction", async () => {
+test("rqw-gate uses one reviewer on Sonnet Medium with a Terra Medium fallback and archive extraction", async () => {
 	const gate = await Bun.file(`${dir}/skills/rqw-gate/SKILL.md`).text();
 	const at = model => gate.indexOf(`model: "${model}"`);
-	expect(at("anthropic/claude-sonnet-5-5:medium")).toBeGreaterThan(-1);
-	expect(at("openai-codex/gpt-6.1-terra:medium")).toBeGreaterThan(at("anthropic/claude-sonnet-5-5:medium"));
-	expect(at("google-ai-ultra/gemini-4-hydrogen:medium")).toBeGreaterThan(at("openai-codex/gpt-6.1-terra:medium"));
+	expect(at("anthropic/claude-sonnet-5-6:medium")).toBeGreaterThan(-1);
+	expect(at("openai-codex/gpt-6.1-terra:medium")).toBeGreaterThan(at("anthropic/claude-sonnet-5-6:medium"));
+	expect(gate).not.toContain("hydrogen");
 	expect(gate).toContain('omit `agent`');
 	expect(gate).toContain('const rows = await archive.messages(session, { kinds: ["user", "assistant", "call", "result"], limit: 10000, silent: true })');
 	expect(gate).not.toMatch(/lost\.md|extra\.md|highreview|rqw-contract|## Owner words|## Claims/);

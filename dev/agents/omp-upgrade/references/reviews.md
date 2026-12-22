@@ -9,7 +9,7 @@
 Проверяется: каждая строка `scan.md` имеет решение и класс, нет лишнего сверх отчёта и слов владельца.
 
 ## 2. Ворота 2: стадия «сборка» (код-ревью)
-При отсутствии R1 стадию закрывает зелёный `verify.js`. При наличии R1 — кросс-семейное код-ревью (первая модель вне семейства ведущей из списка: `sonnet:high` -> `terra:high` -> `hydrogen:medium` — для ведущей Anthropic берётся `terra:high`, иначе `sonnet:high`; без `sol`, `luna`, `haiku`, `astra`).
+При отсутствии R1 стадию закрывает зелёный `verify.js`. При наличии R1 — кросс-семейное код-ревью (первая модель вне семейства ведущей из списка: `sonnet:high` -> `terra:high` — для ведущей Anthropic берётся `terra:high`, иначе `sonnet:high`; без `sol`, `luna`, `haiku`, `astra`).
 
 Вызов `task` (`context: "code review, read-only"`, без `agent`, `solutionSpace: "read-only code review of listed edits; findings open"`):
 - Проверить `git -C <worktree> diff <main>` по файлам R1 + затронутым тестам/критериям против `$OMP_UP/PLAN.md`, `$OMP_UP/src-<new>`, `cap-<new>-native.json`, `cap-<new>-full.json`.

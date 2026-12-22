@@ -4,11 +4,10 @@ task:
   maxRecursionDepth: 2
   perCallModel: "on"
   enableEffort: false
+  capEffortAtParent: false
+  promptCacheFanout: true
   agentIdleTtlMs: 60000
   completionProbe: false
-  agentSoftRequestBudget:
-    rqw-orch-worker: 0
-    rqw-orch-coordinator: 0
   agentModelOverrides:
     scout: openai-codex/gpt-6.1-terra:xhigh
     sonic: openai-codex/gpt-6.1-terra:medium

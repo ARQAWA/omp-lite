@@ -11,10 +11,10 @@ tools:
   intentTracing: false
   artifactSpillThreshold: 100
   outputMaxColumns: 0
-  artifactHeadBytes: 50
-  artifactTailBytes: 0
+  artifactHeadBytes: 25
+  artifactTailBytes: 25
   artifactMaxBytes: 32
-  artifactTailLines: 0
+  artifactTailLines: 5000
 inlineToolDescriptors: "off"
 astGrep:
   enabled: false

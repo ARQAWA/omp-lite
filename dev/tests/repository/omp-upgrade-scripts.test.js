@@ -121,6 +121,12 @@ describe("omp-upgrade scripts", () => {
 		step("vsix: yes", "|o|f|R1|a.js|", { "scan.json": scan(), "verify.json": ver() });
 		ok();
 	});
+	test("check.js: a row id with a pipe is escaped in the plan", () => {
+		const wt = join(root, "5w"), up = join(root, "5u");
+		mkRepo(wt, { "a.js": "1\n" });
+		put(up, { "scan.json": { old: "9.0.1", neu: "9.0.2", broken: ["a|b"] }, "PLAN.md": "vsix: no\n\n|id|d|c|f|\n|--|--|--|--|\n|a\\|b|d|R1|a.js|\n" });
+		expect(checkArtifacts({ repo: wt, up }).find(r => r.id === "scan").ok).toBe(true);
+	});
 	test("bump.js", () => {
 		const wt = join(root, "3w"), up = join(root, "3u"), sc = join(import.meta.dir, "../../agents/omp-upgrade/scripts/bump.js");
 		const b = (...a) => run(["bun", sc, ...a, "--repo", wt], wt, { OMP_UP: up }).exitCode;
