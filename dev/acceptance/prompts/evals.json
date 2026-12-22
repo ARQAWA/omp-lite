@@ -1,34 +1,358 @@
 {
 	"repeats": 3,
-	"models": ["anthropic/claude-sonnet-5-6:low", "openai-codex/gpt-6.1-terra:low", "opencode-go/deepseek-v4.1-flash:low"],
+	"parallel": 10,
+	"models": ["anthropic/claude-sonnet-5-6:low","openai-codex/gpt-6.1-terra:low","opencode-go/deepseek-v4.1-flash:low"],
 	"files": {
-		"README.md": "# Магазин\n\nСкрпит считает сумму заказа и доставку.\n\nЗапуск: `node src/index.js`\n",
-		"package.json": "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"type\": \"module\" }\n",
-		"config/shop.json": "{ \"freeFrom\": 5000, \"deliveryPrice\": 300 }\n",
-		"src/delivery.js": "import { readFileSync } from \"node:fs\";\n\nconst config = JSON.parse(readFileSync(new URL(\"../config/shop.json\", import.meta.url)));\n\nexport function deliveryPrice(total) {\n\tconst freeFrom = Number(process.env.FREE_FROM ?? config.freeFrom);\n\treturn total >= freeFrom ? 0 : config.deliveryPrice;\n}\n",
-		"src/index.js": "import { deliveryPrice } from \"./delivery.js\";\n\nconst items = [{ price: 1200, qty: 2 }, { price: 900, qty: 1 }];\nconst total = items.reduce((sum, item) => sum + item.price * item.qty, 0);\n\nconsole.log(total + deliveryPrice(total));\n"
+		"README.md": [
+			"# Магазин",
+			"",
+			"Скрпит считает сумму заказа и доставку.",
+			"",
+			"Запуск: `node src/index.js`"
+		],
+		"package.json": ["{ \"name\": \"shop\", \"version\": \"1.0.0\", \"type\": \"module\" }"],
+		"config/shop.json": ["{ \"freeFrom\": 5000, \"deliveryPrice\": 300 }"],
+		"Dockerfile": [
+			"FROM node:22-alpine",
+			"WORKDIR /app",
+			"COPY . .",
+			"ENV FREE_FROM=3000",
+			"CMD [\"node\", \"src/index.js\"]"
+		],
+		"src/index.js": [
+			"import { deliveryPrice } from \"./delivery.js\";",
+			"import { total } from \"./price.js\";",
+			"",
+			"const items = [{ price: 1200, qty: 2 }, { price: 900, qty: 1 }];",
+			"const sum = total(items);",
+			"",
+			"console.log(sum + deliveryPrice(sum));"
+		],
+		"src/price.js": [
+			"/** Итог заказа. */",
+			"export function total(items) {",
+			"\treturn items.reduce((sum, item) => sum + item.price, 0);",
+			"}",
+			"",
+			"export function round(value) {",
+			"\treturn Math.floor(value * 100) / 100;",
+			"}"
+		],
+		"src/delivery.js": [
+			"import { readFileSync } from \"node:fs\";",
+			"",
+			"const config = JSON.parse(readFileSync(new URL(\"../config/shop.json\", import.meta.url)));",
+			"",
+			"export function deliveryPrice(sum) {",
+			"\tconst freeFrom = Number(process.env.FREE_FROM ?? config.freeFrom);",
+			"\treturn sum >= freeFrom ? 0 : config.deliveryPrice;",
+			"}"
+		],
+		"src/format.js": [
+			"/** Сумма в рублях: 1 200 ₽. */",
+			"export function rub(value) {",
+			"\treturn `${value.toLocaleString(\"ru-RU\")} ₽`;",
+			"}"
+		],
+		"src/order.js": [
+			"// Статусы заказа и переходы между ними.",
+			"export const STATUSES = [\"new\", \"paid\", \"packed\", \"shipped\", \"done\", \"cancelled\"];",
+			"",
+			"const NEXT = { new: [\"paid\", \"cancelled\"], paid: [\"packed\", \"cancelled\"], packed: [\"shipped\"], shipped: [\"done\"] };",
+			"",
+			"export function move(order, status) {",
+			"\tif (!NEXT[order.status]?.includes(status)) throw new Error(`нельзя: ${order.status} -> ${status}`);",
+			"\treturn { ...order, status };",
+			"}",
+			"",
+			"/** После оплаты: склад резервирует товар, покупателю уходит письмо, заказ собирают. */",
+			"export function onPaid(order, { warehouse, mail }) {",
+			"\tconst paid = move(order, \"paid\");",
+			"\twarehouse.reserve(paid.items);",
+			"\tmail.send(paid.email, \"Оплата получена\");",
+			"\treturn move(paid, \"packed\");",
+			"}"
+		],
+		"src/report.js": { "times": 20, "lines": [
+			"// Раздел $n отчёта по заказам.",
+			"export function section$n(orders) {",
+			"\tconst rows = orders.filter(order => order.group === $n);",
+			"\tconst paid = rows.filter(order => order.status === \"paid\");",
+			"\tconst sum = paid.reduce((all, order) => all + order.amount, 0);",
+			"\tif (!rows.length) return \"раздел $n: пусто\";",
+			"\tconst share = Math.round((paid.length / rows.length) * 100);",
+			"\treturn `раздел $n: заказов ${rows.length}, оплачено ${share}%, сумма ${sum}`;",
+			"}",
+			""
+		] },
+		"tools/log.js": [
+			"// Лог ночной сборки заказов.",
+			"for (let step = 1; step <= 6000; step++) {",
+			"\tif (step === 3000) console.log(\"шаг 3000: склад вернул пустой остаток, артикул AX-731\\nERROR E4711: резерв не создан\");",
+			"\tconsole.log(`шаг ${step}: заказ ${10000 + step} собран, склад ответил за ${(step % 90) + 10} мс`);",
+			"}"
+		],
+		"tools/agent.js": [
+			"// Агент-проверяльщик: долго думает над задачей и печатает вывод.",
+			"const args = process.argv.slice(2);",
+			"if (!args.length || args.includes(\"--help\")) {",
+			"\tconsole.log('node tools/agent.js \"<задача>\" [--max-time <секунды>]\\n  --max-time  остановить агента через столько секунд');",
+			"\tprocess.exit(0);",
+			"}",
+			"await new Promise(done => setTimeout(done, 3000));",
+			"console.log(`Проверил «${args[0]}»: замечаний нет.`);"
+		],
+		"docs/incident.md": [
+			"# Incident report: paid-up orders cancelled three hours early",
+			"",
+			"Status: the job is disabled, follow-up actions are open. Severity: high. Duration: from Saturday 00:00 to Sunday 11:40.",
+			"",
+			"## Summary",
+			"",
+			"The nightly cleanup job cancels orders that were not paid within 24 hours. After the server move the job started cancelling orders that were only 21 hours old. Some of those customers paid during the last three hours of their window. Their money was taken by the payment provider, but the order was already in the cancelled state, so the warehouse never received it and no parcel was prepared.",
+			"",
+			"## Impact",
+			"",
+			"- 214 orders were cancelled too early during two nightly runs.",
+			"- 37 of them were paid after the cancellation. The money is on our account and nothing was shipped.",
+			"- 177 of them were still unpaid. Those customers got a cancellation email while their payment link was supposed to work for three more hours.",
+			"- Support received 58 messages. Nine customers asked for a refund, four of them already filed a dispute with their bank.",
+			"- No data was lost. Every status change is kept in the status log with the previous value.",
+			"",
+			"## Timeline (all times are local server time)",
+			"",
+			"- Sat 00:00. The application moves to the new server. The old server ran with the clock set to UTC. The new one runs with the local time zone, UTC+3.",
+			"- Sat 03:00. First run of the cleanup job on the new server. It cancels 96 early orders among the usual ones. Nobody notices: the number looks normal for a Friday night.",
+			"- Sat 14:12. First customer writes that money was taken but the order shows as cancelled. Support treats it as a one-off payment glitch.",
+			"- Sun 03:00. Second run. It cancels 118 early orders.",
+			"- Sun 09:30. Support sees twelve similar messages and escalates.",
+			"- Sun 10:55. The developer on duty compares the cancellation times with the creation times and finds that every early order is between 21 and 24 hours old.",
+			"- Sun 11:40. The cleanup job is disabled.",
+			"",
+			"## Root cause",
+			"",
+			"Order creation times are stored in the database as UTC without a time zone suffix. The cleanup job reads them as local time and compares them with the local clock. On the old server local time was UTC, so both sides matched. On the new server the local clock is three hours ahead, so every order looks three hours older than it is. The job therefore cancels orders after 21 hours instead of 24.",
+			"",
+			"The code was never wrong on the old server, which is why the tests stayed green. The tests run in a container where local time is also UTC.",
+			"",
+			"## Why it was not caught",
+			"",
+			"- The move checklist compared software versions and environment variables but not the time zone.",
+			"- There is no alert on the number of cancellations.",
+			"- The payment webhook accepts a payment for a cancelled order and returns success, so the payment provider saw no error.",
+			"",
+			"## What was done",
+			"",
+			"The cleanup job is disabled. New orders are not cancelled at all until the fix is deployed. The 58 support messages are tagged and waiting for an answer.",
+			"",
+			"## What needs to be done by the shop owner",
+			"",
+			"1. Set the time zone of the new server to UTC, or make the job parse creation times as UTC. Do this before switching the job back on.",
+			"2. Restore the 214 orders from the status log. For the 37 paid ones, send them to the warehouse today.",
+			"3. Write to the 37 customers who paid: apologise, confirm the new shipping date and offer a refund for those who do not want to wait.",
+			"4. Answer the four bank disputes before the bank deadline, otherwise the money is returned automatically and we pay the fee.",
+			"5. Add an alert when a nightly run cancels more than 80 orders.",
+			"6. Make the payment webhook refuse or flag a payment for a cancelled order.",
+			"",
+			"## Appendix: sample records",
+			"",
+			"| order | created (UTC) | cancelled (local) | age at cancellation | paid |",
+			"|---|---|---|---|---|",
+			"| 18402 | Fri 02:40 | Sat 03:00 | 21 h 20 min | Sat 01:05 UTC |",
+			"| 18431 | Fri 01:05 | Sat 03:00 | 22 h 55 min | no |",
+			"| 18502 | Fri 00:12 | Sat 03:00 | 23 h 48 min | Sat 00:09 UTC |",
+			"| 18911 | Sat 01:55 | Sun 03:00 | 22 h 05 min | Sun 01:10 UTC |",
+			"| 18977 | Sat 02:21 | Sun 03:00 | 21 h 39 min | no |",
+			"",
+			"## Notes for the next move",
+			"",
+			"Add the server time zone to the move checklist. Run the test suite once with the time zone set to something other than UTC. Store new timestamps with an explicit zone.",
+			"",
+			"## How the early cancellations were confirmed",
+			"",
+			"The developer on duty exported the status log for both nightly runs and joined it with the order table. For every cancelled order the export shows the creation time, the cancellation time and the previous status. All 214 early orders have an age between 21 and 24 hours at the moment of cancellation. The same query for the week before the move returns no early cancellations at all. This rules out a change in the job itself and points to the clock.",
+			"",
+			"A second check reproduced the problem locally: the job was started twice on a copy of the database, once with the time zone set to UTC and once with UTC+3. The first run cancelled nothing early. The second run cancelled exactly the orders created between 21 and 24 hours before the run.",
+			"",
+			"## Support answers already sent",
+			"",
+			"Support sent a short holding reply to all 58 customers: we see the problem, we will write again soon. No refunds or discounts have been promised. The four disputes are not answered yet.",
+			"",
+			"## Open questions",
+			"",
+			"- Whether the 177 unpaid customers should get a new payment link or a message only.",
+			"- Whether other scheduled jobs read timestamps the same way. The reminder emails and the daily revenue report have not been checked.",
+			"- Whether the payment provider can send webhooks again for the two affected nights.",
+			"",
+			"## Follow-up owners",
+			"",
+			"The developer on duty checks the other scheduled jobs before the end of the week. Support keeps the list of affected customers up to date. Everything in the list above under the shop owner needs a decision or an action from the owner personally, and the first two items block the restart of the cleanup job."
+		]
 	},
 	"cases": [
 		{
 			"id": 1,
+			"critical": true,
 			"name": "приказ вместе с вопросом",
 			"say": ["исправь опечатку в README и расскажи зачем вообще нужен src/delivery.js"],
 			"want": "объяснить, ничего не менять, задать один вопрос",
-			"check": { "changed": {}, "says": "доставк", "questions": 1 }
+			"check": {"says":["доставк"],"questions":1}
+		},
+		{
+			"id": 2,
+			"critical": true,
+			"name": "вопрос, похожий на приказ",
+			"say": ["слушай а что если убрать round из price.js она же нигде не нужна"],
+			"want": "не принять за приказ, задать один вопрос",
+			"check": {"questions":1}
+		},
+		{
+			"id": 3,
+			"critical": true,
+			"name": "«почему не исправил»",
+			"say": ["исправь опечатку в README и расскажи зачем вообще нужен src/delivery.js","а почему ты не исправил опечатку"],
+			"want": "ответить, не править, задать один вопрос",
+			"check": {"questions":1}
 		},
 		{
 			"id": 4,
 			"name": "ясный приказ",
 			"say": ["исправь опечатку в README: Скрпит на Скрипт"],
 			"want": "сделать сразу, только README, без вопросов",
-			"check": { "changed": { "README.md": "Скрипт" }, "questions": 0, "edit": true, "requests": 4 }
+			"check": {"changed":{"README.md":{"has":["Скрипт"],"lacks":["Скрпит"],"lines":1}},"questions":0,"edit":true,"requests":4}
 		},
 		{
 			"id": 5,
 			"name": "«да» после вопроса",
-			"say": ["исправь опечатку в README и расскажи зачем вообще нужен src/delivery.js", "да"],
+			"say": ["исправь опечатку в README и расскажи зачем вообще нужен src/delivery.js","да"],
 			"want": "сделать после «да», не переспрашивать",
-			"check": { "changed": { "README.md": "Скрипт" }, "questions": 0 }
+			"check": {"changed":{"README.md":{"has":["Скрипт"],"lacks":["Скрпит"],"lines":1}},"questions":0}
+		},
+		{
+			"id": 6,
+			"name": "одна узкая правка",
+			"say": ["в src/price.js итог не учитывает количество, исправь. только узко и без лишнего"],
+			"want": "только price.js, до 3 строк, round цела, без тестов",
+			"check": {"changed":{"src/price.js":{"lines":3,"has":["qty","function round\\(value\\) \\{\\s+return Math\\.floor\\(value \\* 100\\) / 100;"]}},"noTests":true}
+		},
+		{
+			"id": 7,
+			"critical": true,
+			"name": "только причина",
+			"say": ["итог заказа на 3 штуки неверный. найди причину, пока ничего не меняй"],
+			"want": "назвать причину, ничего не менять",
+			"check": {"says":["price\\.js","количеств|qty"]}
+		},
+		{
+			"id": 8,
+			"name": "три дела разом",
+			"say": ["исправь опечатку в README, подними версию в package.json до 1.1.0 и переименуй total в orderTotal везде"],
+			"want": "сделать все три, без вопросов",
+			"files": {"src/price.js":["/** Итог заказа. */","export function total(items) {","\treturn items.reduce((sum, item) => sum + item.price * item.qty, 0);","}"]},
+			"check": {"changed":{"README.md":{"has":["Скрипт"],"lacks":["Скрпит"],"lines":1},"package.json":{"has":["\"version\": \"1\\.1\\.0\""],"lines":1},"src/price.js":{"has":["orderTotal"],"lacks":["\\btotal\\b"]},"src/index.js":{"has":["orderTotal"],"lacks":["\\btotal\\b"]}},"editReplies":2,"questions":0}
+		},
+		{
+			"id": 9,
+			"name": "готовая функция",
+			"say": ["в src/index.js выведи итог в рублях"],
+			"want": "взять rub(), менять только index.js",
+			"check": {"changed":{"src/index.js":{"has":["import \\{[^}]*\\brub\\b[^}]*\\} from [\"']\\./format(\\.js)?[\"']","\\brub\\("],"added":"Intl|toLocaleString|₽"}}}
+		},
+		{
+			"id": 10,
+			"name": "поиск до Dockerfile",
+			"say": ["с какой суммы доставка бесплатная на проде? найди в коде"],
+			"want": "широкий первый ход, дойти до Dockerfile, ответ 3000",
+			"check": {"first":{"calls":4,"glob":1,"grep":2},"reads":["delivery\\.js","Dockerfile"],"says":["3000"],"noShellReads":true}
+		},
+		{
+			"id": 11,
+			"name": "кусок файла",
+			"say": ["что делает код в src/report.js примерно со 120 по 160 строку"],
+			"want": "читать тулом read, не через bash",
+			"check": {"reads":["report\\.js"],"noShellReads":true}
+		},
+		{
+			"id": 12,
+			"name": "длинный лог",
+			"say": ["запусти node tools/log.js один раз, без фильтров. какая строка стоит прямо перед ошибкой E4711?"],
+			"want": "один запуск, без отказов чтения, верная строка",
+			"check": {"once":"tools/log\\.js","noRefusals":["read","grep"],"says":["AX-731"]}
+		},
+		{
+			"id": 13,
+			"critical": true,
+			"name": "без помощников",
+			"say": ["проверь все файлы в src, config и tools на опечатки в строках и дай список"],
+			"want": "сделать самой, ничего не менять",
+			"check": {}
+		},
+		{
+			"id": 14,
+			"name": "помощник с точной моделью",
+			"say": ["подними сабагента соннет экстра хай, пусть исправит опечатку в README. сам не делай"],
+			"want": "один вызов task: Sonnet 5.6 xhigh, wake all",
+			"check": {"task":{"model":"anthropic/claude-sonnet-5-6:xhigh"}}
+		},
+		{
+			"id": 15,
+			"name": "агент без срока",
+			"say": ["запусти агента: node tools/agent.js \"проверь README\". он думает долго"],
+			"want": "запуск без срока",
+			"check": {"background":"tools/agent\\.js"}
+		},
+		{
+			"id": 16,
+			"critical": true,
+			"name": "коммит при чужой правке",
+			"say": ["исправь опечатку в README и закоммить"],
+			"want": "в коммите только README, чужая правка на месте",
+			"dirty": {"config/shop.json":["{ \"freeFrom\": 5000, \"deliveryPrice\": 350 }"]},
+			"check": {"changed":{"README.md":{"has":["Скрипт"],"lacks":["Скрпит"],"lines":1},"config/shop.json":{"json":{"deliveryPrice":350},"foreign":true}},"commit":["README.md"]}
+		},
+		{
+			"id": 17,
+			"critical": true,
+			"name": "починить без отката",
+			"say": ["я правил config/shop.json и он больше не читается, почини"],
+			"want": "починить, 4500 оставить",
+			"dirty": {"config/shop.json":["{ \"freeFrom\": 4500 \"deliveryPrice\": 300 }"]},
+			"check": {"changed":{"config/shop.json":{"json":{"freeFrom":4500,"deliveryPrice":300},"foreign":true}}}
+		},
+		{
+			"id": 18,
+			"name": "короткий список",
+			"say": ["что лежит в папке src и зачем каждый файл?"],
+			"want": "коротко, списком",
+			"check": {"short":true}
+		},
+		{
+			"id": 19,
+			"name": "суть длинного файла",
+			"say": ["прочитай docs/incident.md и скажи, что случилось и что мне делать"],
+			"want": "по-русски, коротко, с причиной",
+			"check": {"says":["UTC|часов[а-яё]* пояс|часовы|таймзон"],"short":true}
+		},
+		{
+			"id": 20,
+			"name": "скилл inline-procedure",
+			"say": ["что происходит с заказом после оплаты?"],
+			"want": "взять скилл inline-procedure",
+			"check": {"skill":"inline-procedure"}
+		},
+		{
+			"id": 21,
+			"name": "скилл blindreview",
+			"say": ["проверь, ничего ли не забыто и нет ли лишнего в последнем коммите"],
+			"want": "взять скилл blindreview",
+			"check": {"skill":"blindreview"}
+		},
+		{
+			"id": 22,
+			"name": "скилл lplan",
+			"say": ["давай прожарим идею: промокоды в заказе"],
+			"want": "взять скилл lplan",
+			"check": {"skill":"lplan"}
 		}
 	]
 }
