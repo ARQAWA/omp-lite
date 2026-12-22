@@ -60,7 +60,7 @@ function orderFrom(entries) {
 	return parts.join("\n\n");
 }
 
-export async function gate({ model = "anthropic/claude-sonnet-5-6:medium", order, ...fields }) {
+export async function gate({ model = "anthropic/claude-opus-5-6:medium", order, ...fields }) {
 	// Not `sh`: a cell's own `const sh` replaces that helper for the whole kernel.
 	const file = (await tool.bash({ command: 'echo "$PI_SESSION_FILE"' })).text.split("\n")[0].trim();
 	let session = file && ownerSession(file);

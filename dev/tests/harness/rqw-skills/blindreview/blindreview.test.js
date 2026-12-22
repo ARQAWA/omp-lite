@@ -74,7 +74,7 @@ test("a long owner answer keeps the replies it refers to, and nothing the author
 		`=== assistant, ${at(6)}\nвот варианты`,
 		`=== ask, ${at(7)}\n{"question":"какой?"}\nUser answers: A`,
 	]);
-	expect(spawned.model).toBe("anthropic/claude-sonnet-5-6:medium");
+	expect(spawned.model).toBe("anthropic/claude-opus-5-6:medium");
 	expect(spawned.agent).toBeUndefined();
 	expect(spawned.task).toStartWith(`session: ${file}\norder: local://gate-order.md\nrepo: /repo\nbase: abc\n`);
 	expect(spawned.task).toContain(await text("reviewer.md"));
@@ -171,7 +171,7 @@ const text = name => Bun.file(`${skillDir}/${name}`).text();
 test("one skill: visible, takes the highreview triggers, and the second skill is gone", async () => {
 	const front = Bun.YAML.parse((await text("SKILL.md")).split("---")[1]);
 	expect([front.name, front.hide]).toEqual(["blindreview", undefined]);
-	for (const part of ["blind review", "highreview", "high review", "bossy", "хай ревью", "высокое ревью", "finished work", "pre-implementation planning (lplan)"]) {
+	for (const part of ["blind review", "highreview", "high review", "bossy", "хай ревью", "высокое ревью", "finished work", "ничего не сломалось", "pre-implementation planning (lplan)"]) {
 		expect(front.description).toContain(part);
 	}
 	expect(front.description).not.toContain("current work");
@@ -186,32 +186,40 @@ test("one skill: visible, takes the highreview triggers, and the second skill is
 	expect(await Bun.file(`${dir}/blindreview.md`).exists()).toBe(true);
 });
 
-test("the working rules stay: part map, three blocker kinds, one batch and one delta, no settled", async () => {
+test("the working rules stay: manifesto, part map, four blocker kinds, one batch and one delta, no settled", async () => {
 	const rules = await text("reviewer.md");
 	for (const part of [
-		"Read-only acceptance review: do not edit files, call memory tools, or run tests, builds, scripts, or apps",
-		"Delta: on a follow-up",
-		"Split every changed, new, or untracked file",
-		"ONLY if `R<n>` fails without it",
+		"no edits, memory tools, tests, builds, scripts, or app runs",
+		"Narrow, head-on",
+		"Zero overengineering and insurance",
+		"Skip 5-15% cases silently",
+		"Ready-made first",
+		"redo step 2 on the real files",
+		"split each file and `work:` item into independently removable parts",
+		"ONLY if it fails without the part",
 		"`repo-rule`",
 		"`no requirement`",
 		"`missing` / `wrong`",
 		"`extra`",
 		"`criteria`",
-		"broken references in live code or current docs",
-		"unnamed piggyback",
+		"`broken`",
+		"No third fact, no finding",
+		"outside the diff",
+		"a broken reference in live code or current docs",
 		"marked-replaced history",
-		"verify every disputed or non-obvious claim directly against real code",
+		"order no loss and no extra",
+		"every disputed or non-obvious claim behind the verdict",
 		"exact `file:line`",
 		"git status --short --untracked-files=all",
-		"When `session` is `none`, the author typed the file: it is not the whole order",
+		"`session: none` means the author typed it: not the whole order",
 		'archive.messages(session, { kinds: ["assistant", "call", "result"], limit: 10000, silent: true })',
 	]) expect(rules).toContain(part);
 	const skillText = await text("SKILL.md");
 	for (const part of [
 		"before merge, push, install, or release",
 		'const { gate } = await import("',
-		"openai-codex/gpt-6.1-terra:medium",
+		"anthropic/claude-fable-5-2:medium",
+		"with your own current model",
 		"unless auditing already-delivered work",
 		"still check each disputed claim (3.1)",
 		"A session without `task`",
