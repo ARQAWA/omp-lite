@@ -1,6 +1,6 @@
 ---
 name: lplan
-description: "Use this skill when the user wants pre-implementation planning, option analysis, or proposal-based alignment on what to build and how before any code changes - including 'lplan' or natural Russian requests like 'планерка'/'планёрка', 'прожарка' ('прожарь задачу/идею'), 'планирование', 'спланируй', 'подготовка', or pre-build 'ресерч' and 'аналитика' of approaches and trade-offs. Presents numbered proposals with collapsed rationale and A/B/C alternatives instead of open questions. Not for pure factual Q&A, web lookups, root-cause debugging without design choices, trivial single-path edits, review of finished work (blindreview), or skill audits (rqw-skill-design)."
+description: "Use this skill when the user wants pre-implementation planning, option analysis, or a choice of what to build and how before any code changes: 'lplan', 'планерка'/'планёрка', 'прожарка' ('прожарь задачу/идею'), 'планирование', 'спланируй', 'подготовка', pre-build 'ресерч' and 'аналитика' of approaches. Not for factual Q&A, web lookups, root-cause debugging without design choices, trivial single-path edits, review of finished work (blindreview), or skill audits (rqw-skill-design)."
 ---
 
 # When the users asks for an lplan

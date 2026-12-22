@@ -30,10 +30,14 @@ async function run(transcripts, file, fields = {}, files = {}) {
 	}
 	const written = {}, spawned = [];
 	Object.assign(globalThis, {
-		sh: async () => `${file}\n`,
+		// A cell's own `sh` hides the helper: the session path must come from the bash tool, its wall-time note aside.
+		sh: async () => "\n",
 		read: async path => files[path],
 		write: async (path, text) => { written[path] = text; },
-		tool: { task: async params => { spawned.push(params); return { text: "Spawned agent `BlindReview`" }; } },
+		tool: {
+			bash: async () => ({ text: `${file}\n\n\n[took 1.2s]` }),
+			task: async params => { spawned.push(params); return { text: "Spawned agent `BlindReview`" }; },
+		},
 		print: () => {},
 	});
 	await gate({ repo: "/repo", base: "abc", scope: "all", work: "git", outside: "none", ...fields });

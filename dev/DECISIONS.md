@@ -4500,3 +4500,26 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Открыто:** скилл не проходил живой апгрейд. Блок `INSTALL.md` на другой машине и на Windows не проверен.
 
 **Носители:** `INSTALL.md`, `dev/DECISIONS.md`, `dev/agents/omp-upgrade/{SKILL.md,contract.json,evals/evals.json,references/{delivery,reviews,risk,task}.md,scripts/{scan,lib,reference}.js}`, `dev/tests/repository/omp-upgrade-scripts.test.js`.
+
+## D-272 — мелочь: объяснения, планёрка, паспортный скилл и видео; путь сессии в gate.js
+
+**Решение:**
+1. `inline-procedure`: процесс по-прежнему одним блоком `text` без пересказа. Спросили не только о процессе: остальное обычным текстом вне блока. Запрет списков действует внутри блока. Постоянная памятка не менялась. Новый эвал `process-inside-answer`.
+2. `lplan`: только описание, 669 -> 484 знака (244 -> 186 токенов в каждом запросе). Триггеры и исключения те же.
+3. `midpass-daily-checkin` (`~/.omp/agent/skills/`, вне git): `hide: true`. `video-explainer`: `omp config set skills.manualSkills '["video-explainer"]'`, файлы не менялись. Оба вызываются через `/skill:<имя>` и `skill://`. Это личные настройки этой машины, в репозитории их нет; `install.js` ключ сохраняет (D-195).
+4. `gate.js` берёт путь сессии тулом `bash`, не `sh()`. Причина по транскрипту: своя строка `const sh = ...` в ячейке `eval` заменяет помощника `sh` на всё ядро, и он отдавал пустую строку. `commit` ни при чём.
+
+**Основание:** владелец, 2026-12-22: «максимально оптимизировать все скиллы, чтобы там, где агент не должен тратить токены, все работало на скриптах»; «да, запускай все пять по очереди и потом первый кусок эвалов». Одобренные пункты: 2 «скрипт сам собирает твои слова и зовёт ревьюера», 5 «паспортный скилл и видео убрать из общего списка. вызвать их можно будет командой. планёрке сократить описание. формат объяснений чуть поправить». **Уточняет:** D-262 в части «только один блок».
+
+**Механика OMP 19.8.8** (`~/ai-project/omp-src`): `packages/coding-agent/src/{eval/js/shared/{rewrite-imports,runtime}.ts,tools/bash.ts,extensibility/skills.ts,modes/print-mode.ts,config/settings.ts}`, `docs/skills.md`. `omp config set` заодно записал родную миграцию `display.showTokenUsage: false` в `display.usage.items`: OMP и так читал её так при загрузке.
+
+**Проверка:**
+- `bun test dev/tests`: 174 pass, 0 fail, 21 файл.
+- Старый `gate.js` на новом тесте: 7 из 11 падают с «No owner words», новый 11 из 11.
+- Эвалы на `claude-sonnet-5-6:low`: `inline-procedure` 6 из 6 (старый текст засунул минусы в блок), `lplan` 3 из 3.
+- Согласование текста: Astra 6.3 medium и Neon medium, независимо.
+- Приёмка `blindreview`: две находки и одна в дельте (список носителей), все исправлены.
+
+**Открыто:** путь `/tmp` и контракт ввода `lplan` не вошли: владельцу называли только описание. `read`, `write`, `print` и `tool` в `gate.js` так же заменяются своим `const` в ячейке; таких случаев не было, не менял.
+
+**Носители:** `dev/DECISIONS.md`, `src/modules/rqw-skills/{README.md,skills/{blindreview/gate.js,inline-procedure/SKILL.md,lplan/SKILL.md}}`, `dev/tests/harness/rqw-skills/{blindreview/blindreview.test.js,inline-procedure/evals.json}`.

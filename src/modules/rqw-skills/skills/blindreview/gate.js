@@ -1,4 +1,4 @@
-// Runs inside an OMP `eval` cell: sh, read, write, tool and print are its globals.
+// Runs inside an OMP `eval` cell: read, write, tool and print are its globals.
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -61,7 +61,8 @@ function orderFrom(entries) {
 }
 
 export async function gate({ model = "anthropic/claude-sonnet-5-6:medium", order, ...fields }) {
-	const file = (await sh('echo "$PI_SESSION_FILE"')).trim();
+	// Not `sh`: a cell's own `const sh` replaces that helper for the whole kernel.
+	const file = (await tool.bash({ command: 'echo "$PI_SESSION_FILE"' })).text.split("\n")[0].trim();
 	let session = file && ownerSession(file);
 	let words = session && orderFrom(await branch(session));
 	// A subagent of an unsaved session has only its own transcript, with no owner words in it.
