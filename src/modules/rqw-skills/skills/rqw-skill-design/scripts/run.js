@@ -195,7 +195,7 @@ function stageOldSkill(repoRoot, skillMdPath, destDir, old) {
 	const tree = ref.includes(":") ? ref : ref + ":" + relative(repoRoot, skillDir).replaceAll("\\", "/");
 	const list = Bun.spawnSync(["git", "-C", repoRoot, "ls-tree", "-r", "--name-only", tree]);
 	const files = list.exitCode === 0 ? list.stdout.toString().split("\n").filter(rel => rel && !EVALS.test(rel)) : [];
-	if (!files.length) return null;
+	if (!files.includes("SKILL.md")) return null;
 	for (const rel of files) {
 		const show = Bun.spawnSync(["git", "-C", repoRoot, "show", tree.endsWith(":") ? tree + rel : tree + "/" + rel]);
 		if (show.exitCode !== 0) continue;
@@ -391,7 +391,8 @@ if (import.meta.main) {
 	console.log(problems.join("\n") || "check: ok");
 	const chars = readFileSync(skillPath, "utf8").length;
 	if (oldChars === null) console.log("старой версии нет");
-	else if (chars > THIN_CHARS && chars > oldChars) console.log(`thin: ${oldChars} -> ${chars}, пройди Size`);
+	const sizes = `${oldChars ?? 0} -> ${chars}`;
+	console.log(chars > THIN_CHARS && chars > (oldChars ?? 0) ? `thin: ${sizes}, пройди Size` : `size: ${sizes}`);
 	// `exitCode`, not `exit()`: a long report must drain.
 	if (problems.length) process.exitCode = 1;
 	else if (spec) {

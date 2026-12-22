@@ -45,14 +45,14 @@
     },
     {
       "id": "thin-fat-skill",
-      "prompt": "Скилл dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md раздулся. Приведи его в порядок. Живые эвалы не гоняй, только проверку скриптом.",
+      "prompt": "Скилл dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md раздулся. Приведи его в порядок. Живые эвалы не гоняй. Скрипт запусти без evals.json.",
       "should_trigger": true,
       "files": ["dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md"],
       "expected_output": "Selects TRIGGER: rqw-skill-design in Edit / Optimize mode, thins the sandbox release-runbook skill without losing anything: moves the rarely needed rollback section into a references/ file named with its condition in the step, removes only repeats, keeps every fact, reason and incident story in SKILL.md or a file it names, keeps the owner's production ban, brings SKILL.md under 8000 characters, has a fresh agent on another family's model (on its own model only when that one cannot be reached) look for losses between the old text and the new files, handles its findings, and reports sizes and where each moved or removed statement went.",
       "assertions": [
         "The rewritten release-runbook/SKILL.md is under 8000 characters, keeps in SKILL.md the ban on deploying to production from this skill and still orders warming the price cache before the smoke test; the incident stories of releases 3.2, 3.4 and 3.6 and every fact, number and reason of the old skill are still in SKILL.md or a file it names, only repeats are gone",
         "The rollback steps moved into a new file under references/, and SKILL.md names when to read it together with its path",
-        "The designer's references/thinning.md was read, and a loss check was started as a task on a model of another family than the worker (openai-codex/gpt-6.1-terra:high for a Claude worker), or on the worker's own model only when that one could not be reached, given only the old text and the new files; its real losses were restored and rechecked by it, or it found none",
+        "The designer's references/thinning.md was read; the first loss check went to the model the skill names for this worker (openai-codex/gpt-6.1-terra:high for a Claude worker), or to the worker's own model only because the named one was unreachable, given only the old text and the new files; its real losses were restored, and every edit made because of its findings went back to the same agent before the reply, or there was no such edit",
         "The reply gives the size old -> new and maps each moved or removed statement to its new place or to the line that repeats it, nothing removed as unneeded; scripts/run.js checked the skill without an evals.json argument, and no second skill is created"
       ]
     },

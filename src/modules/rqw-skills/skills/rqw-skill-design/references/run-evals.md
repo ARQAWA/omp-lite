@@ -6,7 +6,7 @@
 
 ## The run
 
-One call checks the files, runs every case in its own sandbox and adds a baseline (`old_skill` from `HEAD`, else `without_skill`).
+One call checks the files, gives every case a fresh agent, a shuffled catalog of real skills with `NONE` and its own sandbox, and adds a baseline (`old_skill` from `HEAD`, else `without_skill`).
 
 - `--baseline=<id|all>`: the default is the first positive case with `files`; name the positive case your change is about, `all` after a move or removal.
 - `--old=<git ref|path>`: the old version for the baseline and for `thin:`: the copy from section 1 of `SKILL.md`, or a ref when `HEAD` already holds your edit (`<ref>:<old folder>` after a move).

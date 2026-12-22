@@ -23,6 +23,7 @@ Verbatim Agent Skills guides; where they say to cut existing text, **Nothing los
 | `references/evaluating-skills.md:125-211` | Writing assertions, grading |
 | `references/evaluating-skills.md:244-296` | Failure patterns across runs, iterating |
 | `references/optimizing-descriptions.md:9-72` | Tuning `description`, near-miss queries |
+| `references/optimizing-descriptions.md:73-189` | Measuring trigger rate over many queries |
 | `references/using-scripts.md:7-122` | Calling CLI tools or wiring `scripts/` from `SKILL.md` |
 | `references/using-scripts.md:123-300` | Writing a new bundled script |
 
@@ -34,7 +35,7 @@ Verbatim Agent Skills guides; where they say to cut existing text, **Nothing los
 
 In one parallel turn read what is missing from context: in every mode the slices above that the task touches (`best-practices.md` whole on Create), `references/run-evals.md` when you write `evals.json` or run evals, the target skill's files and its `evals.json` (in the skill directory or the repo's mirror test directory), `CLAUDE.md` and `AGENTS.md`, `git log -n 10 --oneline`.
 
-Edit / Optimize that will run evals on a skill outside git, or over edits you did not make: copy its folder to a temp dir before writing, for `--old`.
+Edit / Optimize that will run evals, or move or dedupe old text, on a skill outside git, or over edits you did not make: copy its folder to a temp dir before writing, for `--old` and the loss check.
 
 Use only steps that worked in this session, user corrections, observed input/output formats, and project rules. Generic advice ("handle errors properly") is not a source. A required rule is in neither the session nor the files: ask the user before writing.
 
@@ -45,7 +46,7 @@ Create and Edit / Optimize only, in one parallel turn. The script of section 3 c
 - **Name**: kebab-case, up to 64 chars, same as the folder.
 - **Description**: up to 1024 chars, `Use this skill when...` or `Используй этот скилл, когда...`, pushy, with implicit user situations and near-miss exclusions.
 - **Line audit** of new text: no line without which the agent would not fail, no rule twice, no story behind a rule, no retelling of what a script does. A fix replaces only what it corrects, it does not pile up.
-- **Size**: up to 500 lines and 5000 tokens. A `SKILL.md` past 8000 that you create, grow (the script prints `thin:`) or are asked to optimize: read `references/thinning.md` and thin it in this same task to 7200 as far as **Nothing lost** allows. An urgent fix, or 7200 out of reach: deliver larger and say so in the report.
+- **Size**: up to 500 lines and 5000 tokens. Heavy material goes to `references/` (one level deep, with a map of when to read each slice), templates to `assets/`, repeated mechanical logic to `scripts/`. A `SKILL.md` past 8000 that you create, grow (the script prints `thin:`) or are asked to optimize: read `references/thinning.md` and thin it in this same task to 7200 as far as **Nothing lost** allows. An urgent fix, or 7200 out of reach: deliver larger and say so in the report.
   - independent jobs with their own triggers, each useful alone -> propose to the user separate skills behind one entry (it reads `skill://<child>/SKILL.md`, children `hide: true`); never split them yourself.
 - **Nothing lost** in thinning, refactoring, restructuring or optimizing: existing text moves, never condensed or paraphrased; a repeat goes only when the surviving copy holds every detail of both (reasons, exceptions, past incidents). Giving content up is a separate job: only what the user names or confirms; list other candidates apart. Moving or deduping old text: read `references/thinning.md` first and run its loss check after.
 - **Slices**: after editing `references/*.md` re-verify every `:N-M`, the script only checks the bounds.

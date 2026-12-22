@@ -64,7 +64,7 @@ test("checkSkill catches a case without id, a missing input and a bad range, and
 	]);
 });
 
-test("past 8000 characters growth only warns, a fat skill may still shrink, and a wrong --old is an error", () => {
+test("every run prints the size, past 8000 growth or a new skill only warns, and a wrong --old is an error", () => {
 	const repo = join(root, "thin/repo"), outside = join(root, "thin/outside/demo/SKILL.md");
 	const sized = chars => md("demo", "x".repeat(chars - md("demo", "").length));
 	commit(repo, { "grow/demo/SKILL.md": sized(8500), "small/demo/SKILL.md": sized(100), "fat/demo/SKILL.md": sized(21_000), "was/demo/SKILL.md": sized(8500) });
@@ -77,8 +77,10 @@ test("past 8000 characters growth only warns, a fat skill may still shrink, and 
 	const skill = folder => join(repo, folder, "demo/SKILL.md");
 	const thin = [0, "check: ok\nthin: 8500 -> 8600, пройди Size"];
 	expect([check(skill("grow")), check(skill("now"), "--old=HEAD:was/demo")]).toEqual([thin, thin]);
-	expect([check(skill("small")), check(skill("fat"))]).toEqual([[0, "check: ok"], [0, "check: ok"]]);
-	expect(check(outside)).toEqual([0, "check: ok\nстарой версии нет"]);
+	expect([check(skill("small")), check(skill("fat"))]).toEqual([[0, "check: ok\nsize: 100 -> 7000"], [0, "check: ok\nsize: 21000 -> 20500"]]);
+	expect(check(outside)).toEqual([0, "check: ok\nстарой версии нет\nthin: 0 -> 8600, пройди Size"]);
+	put(root, { "thin/outside/demo/SKILL.md": sized(100) });
+	expect(check(outside)).toEqual([0, "check: ok\nстарой версии нет\nsize: 0 -> 100"]);
 	expect(check(skill("grow"), "--old=HEAD:gone")).toEqual([1, expect.stringContaining("no skill at --old=HEAD:gone")]);
 	put(root, { "thin/outside/demo/SKILL.md": sized(20_001) });
 	expect(check(outside)).toEqual([1, expect.stringContaining("size: up to 500 lines and 20000 chars, now 20001")]);
@@ -158,6 +160,10 @@ test("the old skill comes from a ref, a moved folder or a saved file, and a wron
 	// A saved folder is the old skill as it was: nothing of the new one is mixed in.
 	expect(["added.md", "evals.json"].some(file => existsSync(join(root, "old/e/old/demo", file)))).toBe(false);
 	expect(() => old("HEAD~1", "d")).toThrow("no skill at --old=HEAD~1");
+	// A folder committed without `SKILL.md` holds no old skill.
+	commit(repo, { "skills/fresh/README.md": "notes" });
+	put(repo, { "skills/fresh/SKILL.md": md("fresh", "body") });
+	expect(stageEvalSkills(repo, join(repo, "skills/fresh/SKILL.md"), join(root, "old/f"), join(root, "none")).oldSkillPath).toBeNull();
 });
 
 test("the baseline is the first positive case with files, a named one or all positive ones", () => {
