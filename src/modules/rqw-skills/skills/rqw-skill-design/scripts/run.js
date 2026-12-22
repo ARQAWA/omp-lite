@@ -390,9 +390,9 @@ if (import.meta.main) {
 	const problems = checkSkill(skillPath, spec, oldChars);
 	console.log(problems.join("\n") || "check: ok");
 	const chars = readFileSync(skillPath, "utf8").length;
-	if (oldChars === null) console.log("старой версии нет");
-	const sizes = `${oldChars ?? 0} -> ${chars}`;
-	console.log(chars > THIN_CHARS && chars > (oldChars ?? 0) ? `thin: ${sizes}, пройди Size` : `size: ${sizes}`);
+	if (oldChars === null) console.log(`старой версии нет, size: ${chars}${chars > THIN_CHARS ? "; новый скилл: пройди Size" : ""}`);
+	else if (chars > THIN_CHARS && chars > oldChars) console.log(`thin: ${oldChars} -> ${chars}, пройди Size`);
+	else console.log(`size: ${oldChars} -> ${chars}`);
 	// `exitCode`, not `exit()`: a long report must drain.
 	if (problems.length) process.exitCode = 1;
 	else if (spec) {
