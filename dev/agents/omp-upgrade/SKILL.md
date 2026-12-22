@@ -5,7 +5,7 @@ description: "Используй этот скилл, когда нужно пе
 
 # Обновление харнеса omp-lite на другую версию OMP
 
-`<old>` — версия из `INSTALL.md`, `<new>` — целевая. Сверка идёт напрямую `<old>` против `<new>`. Механику OMP читай в исходниках (`AGENTS.md`, `dev/PROCESS.md` правило 36). Выпуск VSIX ведёт `release-ompcli-vsix`, слепое ревью — `skill://rqw-gate/SKILL.md`.
+`<old>` — версия из `INSTALL.md`, `<new>` — целевая. Сверка идёт напрямую `<old>` против `<new>`. Механику OMP читай в исходниках (`AGENTS.md`, `dev/PROCESS.md` правило 36). Выпуск VSIX ведёт `release-ompcli-vsix`, слепое ревью — `skill://blindreview/SKILL.md`.
 
 ## Общий поток (root: `git config --get omp-lite.root` == `true`)
 1. `git pull --ff-only origin main`.
@@ -29,7 +29,7 @@ description: "Используй этот скилл, когда нужно пе
 |Ведущая|текущая разрешённая модель сессии (R0, `contract.json`, `DECISIONS.md`, `verify`, `install`, `probe`, `manage_skill`)|
 |Воркеры R1 (плоско в параллель)|`anthropic/claude-sonnet-5-6:medium` -> `openai-codex/gpt-6.1-terra:medium`|
 |Код-ревью (другое семейство от ведущей)|первая модель вне семейства ведущей из списка: `anthropic/claude-sonnet-5-6:high` -> `openai-codex/gpt-6.1-terra:high` (ведущая Anthropic берёт `terra:high`, иначе `sonnet:high`)|
-|`rqw-gate` / Живые пробы|`rqw-gate`: `anthropic/claude-sonnet-5-6:medium` -> `openai-codex/gpt-6.1-terra:medium`; пробы: `sonnet-5-6:high` + `terra:medium` (`web_search` = `SKIP: Luna`)|
+|`blindreview` / Живые пробы|`blindreview`: `anthropic/claude-sonnet-5-6:medium` -> `openai-codex/gpt-6.1-terra:medium`; пробы: `sonnet-5-6:high` + `terra:medium` (`web_search` = `SKIP: Luna`)|
 Отработавшего агента гаси: `write`, `path: proc://<id>/kill`, `content: ""`.
 
 ## Скрипты (`S=dev/agents/omp-upgrade/scripts`, `export OMP_UP=$(mktemp -d /tmp/omp-up-XXXXXX)`)

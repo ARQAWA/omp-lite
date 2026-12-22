@@ -67,14 +67,14 @@ test("rqw-skill-design replaces the old rqw-skills skill paths", () => {
 });
 
 test("reviewer and inline-procedure install from rqw-skills by name", () => {
-	for (const name of ["blindreview", "rqw-gate", "inline-procedure"]) {
-		const to = `skills/${name}/SKILL.md`;
+	for (const file of ["blindreview/SKILL.md", "blindreview/gate.js", "blindreview/reviewer.md", "inline-procedure/SKILL.md"]) {
+		const to = `skills/${file}`;
 		expect(manifest.files).toContainEqual({ from: `src/modules/rqw-skills/${to}`, to });
 	}
 });
 
 test("the retired reviewer skills and split lenses are not installed and are removed", () => {
-	for (const path of ["skills/highreview/SKILL.md", "skills/rqw-contract/SKILL.md", "skills/rqw-qa/SKILL.md", "skills/rqw-gate/lost.md", "skills/rqw-gate/extra.md"]) {
+	for (const path of ["skills/highreview/SKILL.md", "skills/rqw-contract/SKILL.md", "skills/rqw-qa/SKILL.md", "skills/rqw-gate/SKILL.md", "skills/rqw-gate/lost.md", "skills/rqw-gate/extra.md"]) {
 		expect(manifest.files.some(entry => entry.to === path)).toBe(false);
 		expect(manifest.remove).toContain(path);
 	}

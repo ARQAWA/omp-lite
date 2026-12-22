@@ -1,6 +1,6 @@
 # RQW Skills
 
-**Приёмка:** `/skill:blindreview` сверяет готовую работу с заказом через скрытый `rqw-gate`. [Процедура и модели](blindreview.md). Сценарии: `dev/tests/harness/rqw-skills/blindreview/evals.json`.
+**Приёмка:** `/skill:blindreview` сверяет готовую работу с заказом: скрипт `gate.js` собирает заказ и запускает ревьюера. [Процедура и модели](blindreview.md). Сценарии: `dev/tests/harness/rqw-skills/blindreview/evals.json`.
 
 **Объяснение процессов:** `/skill:inline-procedure` или вопрос «как это работает». Агент показывает бизнес-логику, движение данных, алгоритм или план работы фичи только в одном блоке `text` без текста до и после, с простым отсевом через `▽` и обязательным итогом `⇒` на общем уровне. Не для мелких правок, сырых диффов и коротких фактов. Сценарии: `dev/tests/harness/rqw-skills/inline-procedure/evals.json`.
 
@@ -22,12 +22,12 @@
 - `skills/rqw-skill-design/references/optimizing-descriptions.md` — дословный гайд `agentskills.io/skill-creation/optimizing-descriptions.md`.
 - `skills/rqw-skill-design/references/using-scripts.md` — дословный гайд `agentskills.io/skill-creation/using-scripts.md`.
 
-**Границы:** `rqw-skill-design` — тексты и stdlib-скрипт `scripts/run.js` (сеть только через запущенные им `omp` и `agy`), `lplan` включает шаблон `fallback-render.html` и stdlib-скрипт `scripts/render.js` без сетевых обращений. Тесты и `evals.json` самого модуля лежат вне продуктового дерева в `dev/tests/harness/rqw-skills/` по контракту `AGENTS.md`.
+**Границы:** `blindreview` — тексты и stdlib-скрипт `gate.js`, который работает в `eval`, `rqw-skill-design` — тексты и stdlib-скрипт `scripts/run.js` (сеть только через запущенные им `omp` и `agy`), `lplan` включает шаблон `fallback-render.html` и stdlib-скрипт `scripts/render.js` без сетевых обращений. Тесты и `evals.json` самого модуля лежат вне продуктового дерева в `dev/tests/harness/rqw-skills/` по контракту `AGENTS.md`.
 
 ## Установка и проверка
 
-`install.manifest.json` копирует `skills/<имя>/SKILL.md` каждого скилла, шаблон и скрипт `lplan`, пять справочников и скрипт `rqw-skill-design`. Старые пути `skills/rqw-skills/*` удаляются блоком `remove`. Зависимостей нет. Нужна новая сессия.
+`install.manifest.json` копирует `skills/<имя>/SKILL.md` каждого скилла, `gate.js` и `reviewer.md` приёмки, шаблон и скрипт `lplan`, пять справочников и скрипт `rqw-skill-design`. Старые пути `skills/rqw-skills/*` удаляются блоком `remove`. Зависимостей нет. Нужна новая сессия.
 
-**Выключить:** удалить `~/.omp/agent/skills/<имя>` (для ревьюера оба каталога: `blindreview` и `rqw-gate`).
+**Выключить:** удалить `~/.omp/agent/skills/<имя>`.
 
 **Тест:** `bun test dev/tests/harness/rqw-skills`.

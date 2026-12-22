@@ -1,63 +1,224 @@
-import { expect, test } from "bun:test";
+import { afterAll, afterEach, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { gate } from "../../../../../src/modules/rqw-skills/skills/blindreview/gate.js";
 
 const dir = `${import.meta.dir}/../../../../../src/modules/rqw-skills`;
-const front = async file => Bun.YAML.parse((await Bun.file(`${dir}/${file}`).text()).split("---")[1]);
-
-test("rqw-gate uses one reviewer on Sonnet Medium with a Terra Medium fallback and archive extraction", async () => {
-	const gate = await Bun.file(`${dir}/skills/rqw-gate/SKILL.md`).text();
-	const at = model => gate.indexOf(`model: "${model}"`);
-	expect(at("anthropic/claude-sonnet-5-6:medium")).toBeGreaterThan(-1);
-	expect(at("openai-codex/gpt-6.1-terra:medium")).toBeGreaterThan(at("anthropic/claude-sonnet-5-6:medium"));
-	expect(gate).not.toContain("hydrogen");
-	expect(gate).toContain('omit `agent`');
-	expect(gate).toContain('const rows = await archive.messages(session, { kinds: ["user", "assistant", "call", "result"], limit: 10000, silent: true })');
-	expect(gate).not.toMatch(/lost\.md|extra\.md|highreview|rqw-contract|## Owner words|## Claims/);
-	for (const name of ["lost", "extra"]) expect(await Bun.file(`${dir}/skills/rqw-gate/${name}.md`).exists()).toBe(false);
+const skillDir = `${dir}/skills/blindreview`;
+const root = mkdtempSync(join(tmpdir(), "blindreview-test-"));
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+	for (const name of ["sh", "read", "write", "tool", "print"]) delete globalThis[name];
 });
 
-test("blindreview is visible and rqw-gate is hidden", async () => {
-	for (const name of ["blindreview", "rqw-gate"]) {
-		const s = await front(`skills/${name}/SKILL.md`);
-		expect([s.name, typeof s.description, s.hide]).toEqual([name, "string", name === "rqw-gate" || undefined]);
-		expect(s.description.startsWith("Use this skill when")).toBe(true);
-		expect(s.description.length).toBeLessThanOrEqual(1024);
+// Transcript entries as OMP writes them; each chains to the one before unless it names another `parentId`.
+const at = second => `2026-12-22T10:00:${String(second).padStart(2, "0")}.000Z`;
+const chain = (...entries) => entries.map((entry, i) => ({ id: `e${i}`, parentId: i ? `e${i - 1}` : null, timestamp: at(i), ...entry }));
+const message = (role, content, extra) => ({ type: "message", message: { role, content, ...extra } });
+const user = (text, extra) => message("user", [{ type: "text", text }], { attribution: "user", ...extra });
+const reply = (text, ...calls) => message("assistant", [{ type: "text", text }, ...calls]);
+const call = (id, name, args = {}) => ({ type: "toolCall", id, name, arguments: args });
+const result = (toolCallId, text) => message("toolResult", [{ type: "text", text }], { toolCallId });
+const skill = details => ({ type: "custom_message", customType: "skill-prompt", attribution: "user", details });
+
+// Fakes of the OMP eval globals around real transcript files.
+async function run(transcripts, file, fields = {}, files = {}) {
+	for (const [path, entries] of Object.entries(transcripts)) {
+		mkdirSync(dirname(path), { recursive: true });
+		writeFileSync(path, entries.map(entry => `${JSON.stringify(entry)}\n`).join(""));
+	}
+	const written = {}, spawned = [];
+	Object.assign(globalThis, {
+		sh: async () => `${file}\n`,
+		read: async path => files[path],
+		write: async (path, text) => { written[path] = text; },
+		tool: { task: async params => { spawned.push(params); return { text: "Spawned agent `BlindReview`" }; } },
+		print: () => {},
+	});
+	await gate({ repo: "/repo", base: "abc", scope: "all", work: "git", outside: "none", ...fields });
+	return { order: written["local://gate-order.md"], ...spawned[0].tasks[0] };
+}
+const blocks = async (name, entries) => {
+	const file = join(root, `${name}/S.jsonl`);
+	return (await run({ [file]: entries }, file)).order.split("\n\n");
+};
+
+const long = `да, исправь пункты 1-5, только максимально узко и без лишнего, деплой пока не трогай. ${"и ещё раз: ничего сверх этих пяти пунктов не добавляй. ".repeat(3)}`.trim();
+
+test("a long owner answer keeps the replies it refers to, and nothing the author said afterwards", async () => {
+	const file = join(root, "long/S.jsonl");
+	const entries = chain(
+		user("Сделай аудит"),
+		reply("СПИСОК 1-5"),
+		reply("читаю логи", call("b", "bash")),
+		result("b", "вывод bash"),
+		reply("запускаю? да / нет"),
+		user(long),
+		reply("вот варианты", call("q", "ask", { question: "какой?" })),
+		result("q", "User answers: A"),
+		user("[continue]", { synthetic: true }),
+		reply("я всё сделал"),
+	);
+	const spawned = await run({ [file]: entries }, file, { order: "выборка автора" });
+	expect(long.length).toBeGreaterThan(200);
+	expect(spawned.order.split("\n\n")).toEqual([
+		`=== owner, ${at(0)}\nСделай аудит`,
+		`=== assistant, ${at(1)}\nСПИСОК 1-5`,
+		`=== assistant, ${at(4)}\nзапускаю? да / нет`,
+		`=== owner, ${at(5)}\n${long}`,
+		`=== assistant, ${at(6)}\nвот варианты`,
+		`=== ask, ${at(7)}\n{"question":"какой?"}\nUser answers: A`,
+	]);
+	expect(spawned.model).toBe("anthropic/claude-sonnet-5-6:medium");
+	expect(spawned.agent).toBeUndefined();
+	expect(spawned.task).toStartWith(`session: ${file}\norder: local://gate-order.md\nrepo: /repo\nbase: abc\n`);
+	expect(spawned.task).toContain(await text("reviewer.md"));
+});
+
+test("a rewound turn, with its ask answer, is not part of the order", async () => {
+	const entries = chain(
+		user("сделай A"),
+		reply("вариант?", call("q", "ask")),
+		result("q", "User answers: отменённое"),
+		user("откаченное"),
+		{ ...user("новое"), parentId: "e0" },
+	);
+	expect(await blocks("rewind", entries)).toEqual([`=== owner, ${at(0)}\nсделай A`, `=== owner, ${at(4)}\nновое`]);
+});
+
+test("what stands before /clear and before a compaction stays, the /clear marked", async () => {
+	const entries = chain(
+		user("старый заказ"),
+		reply("сделано"),
+		{ type: "reset_boundary" },
+		user("новый заказ"),
+		{ type: "compaction", summary: "СВОДКА", firstKeptEntryId: "e3" },
+		user("дальше"),
+		{ type: "model_usage", parentId: "e0", activeLeafId: "e5" },
+	);
+	expect(await blocks("clear", entries)).toEqual([
+		`=== owner, ${at(0)}\nстарый заказ`,
+		`=== assistant, ${at(1)}\nсделано`,
+		`=== /clear, ${at(2)}`,
+		`=== owner, ${at(3)}\nновый заказ`,
+		`=== owner, ${at(5)}\nдальше`,
+	]);
+});
+
+test("a fork keeps the /skill: order it copied from its parent", async () => {
+	const entries = [
+		{ type: "session", id: "child", parentSession: "parent" },
+		...chain(
+			skill({ name: "highreview", args: "Проверь всё" }),
+			reply("план: A, B"),
+			skill({ name: "lplan", args: "другое" }),
+		),
+	];
+	expect(await blocks("fork", entries)).toEqual([
+		`=== owner, ${at(0)}\n/skill:highreview Проверь всё`,
+		`=== assistant, ${at(1)}\nплан: A, B`,
+		`=== owner, ${at(2)}\n/skill:lplan другое`,
+	]);
+});
+
+test("a transcript that cannot be followed to the root is an error, not a shorter order", async () => {
+	const lost = chain(user("раз"), { ...user("два"), parentId: "нет такой" });
+	await expect(blocks("lost", lost)).rejects.toThrow("Broken transcript");
+	const loop = chain({ ...user("раз"), parentId: "e1" }, user("два"));
+	await expect(blocks("loop", loop)).rejects.toThrow("Broken transcript");
+});
+
+test("a subagent's run reads the owner's session", async () => {
+	const owner = join(root, "sub/S.jsonl"), middle = join(root, "sub/S/A.jsonl");
+	const { task, order } = await run(
+		{ [owner]: chain(user("заказ владельца")), [middle]: chain(user("поручение", { attribution: "agent" })) },
+		join(root, "sub/S/A/B.jsonl"),
+	);
+	expect(task).toStartWith(`session: ${owner}\n`);
+	expect(order).toContain("заказ владельца");
+});
+
+test("a manual order needs a session without owner words and is labelled as the author's", async () => {
+	const orphan = join(root, "omp-task-x/B.jsonl");
+	const transcripts = { [orphan]: chain(user("поручение автора", { attribution: "agent" })) };
+	for (const file of [orphan, ""]) {
+		const { task, order } = await run(transcripts, file, { order: "owner: сделай X" });
+		expect(order).toBe("owner: сделай X");
+		expect(task).toStartWith("session: none\norder: local://gate-order.md (typed by the author, not the whole order)\n");
+		await expect(run(transcripts, file)).rejects.toThrow("pass `order`");
 	}
 });
 
-test("blindreview takes the highreview triggers and rqw-gate enforces part coverage and 1+1 delta cap without settled", async () => {
-	const { description } = await front("skills/blindreview/SKILL.md");
-	for (const word of ["highreview", "high review", "bossy", "хай ревью", "высокое ревью"]) expect(description).toContain(word);
-	expect(description).toContain("finished work");
-	expect(description).toContain("pre-implementation planning (lplan)");
-	expect(description).not.toContain("current work");
-	const gate = await Bun.file(`${dir}/skills/rqw-gate/SKILL.md`).text();
-	expect(gate).toContain("before merge, push, install, or release");
-	expect(gate).toContain("Never self-close a blocker as `settled`");
-	expect(gate).toContain("at most one delta check");
-	expect(gate).toContain("agent://<id>");
-	expect(gate).toContain("ONLY if `R<n>` fails without it");
-	expect(gate).toContain('role: "user"');
-	expect(gate).toContain("never substitute the subagent archive");
-	expect(gate).toContain("complete template below verbatim");
-	expect(gate).toContain("verify every disputed or non-obvious claim directly against real code");
-	expect(gate).toContain("exact `file:line`");
-	const template = gate.split("```text")[1]?.split("```")[0] ?? "";
-	expect(template).toContain("5. Delta:");
-	const fixDelta = gate.split("\n## 3. Fix and Delta")[1] ?? "";
-	expect(fixDelta.indexOf("verify every disputed or non-obvious reviewer claim")).toBeGreaterThan(-1);
-	expect(fixDelta.indexOf("On a read-only audit")).toBeGreaterThan(fixDelta.indexOf("verify every disputed or non-obvious reviewer claim"));
-	expect(fixDelta).toContain("(and `order` when `session: none`)");
-	for (const token of ["`missing` / `wrong`", "`extra`", "`criteria`", "broken references in live code or current docs", "unnamed piggyback", "marked-replaced history"]) {
-		expect(gate).toContain(token);
-	}
-	const gotchas = gate.split("## Gotchas")[1] ?? "";
-	expect(gotchas).not.toMatch(/50 KB|history:\/\/<caller>|Spinning Round 3\+/);
+test("a scope quoting agent() arrives as a file and still starts, on the model asked for", async () => {
+	const file = join(root, "scope/S.jsonl");
+	const { task, model } = await run(
+		{ [file]: chain(user("x")) },
+		file,
+		{ scope: "local://gate-scope.md", model: "openai-codex/gpt-6.1-terra:medium" },
+		{ "local://gate-scope.md": "проверь, что вызовов agent() нет" },
+	);
+	expect(task).toContain("\nscope: проверь, что вызовов agent() нет\n");
+	expect(model).toBe("openai-codex/gpt-6.1-terra:medium");
 });
 
-test("reviewer ships only the two SKILL.md texts", async () => {
+const text = name => Bun.file(`${skillDir}/${name}`).text();
+
+test("one skill: visible, takes the highreview triggers, and the second skill is gone", async () => {
+	const front = Bun.YAML.parse((await text("SKILL.md")).split("---")[1]);
+	expect([front.name, front.hide]).toEqual(["blindreview", undefined]);
+	for (const part of ["blind review", "highreview", "high review", "bossy", "хай ревью", "высокое ревью", "finished work", "pre-implementation planning (lplan)"]) {
+		expect(front.description).toContain(part);
+	}
+	expect(front.description).not.toContain("current work");
+	expect(front.description).toStartWith("Use this skill when");
+	expect(front.description.length).toBeLessThanOrEqual(1024);
 	const files = new Bun.Glob("skills/{blindreview,rqw-gate}/**");
-	expect((await Array.fromAsync(files.scan(dir))).sort()).toEqual(["skills/blindreview/SKILL.md", "skills/rqw-gate/SKILL.md"]);
+	expect((await Array.fromAsync(files.scan(dir))).sort()).toEqual([
+		"skills/blindreview/SKILL.md",
+		"skills/blindreview/gate.js",
+		"skills/blindreview/reviewer.md",
+	]);
 	expect(await Bun.file(`${dir}/blindreview.md`).exists()).toBe(true);
+});
+
+test("the working rules stay: part map, three blocker kinds, one batch and one delta, no settled", async () => {
+	const rules = await text("reviewer.md");
+	for (const part of [
+		"Read-only acceptance review: do not edit files, call memory tools, or run tests, builds, scripts, or apps",
+		"Delta: on a follow-up",
+		"Split every changed, new, or untracked file",
+		"ONLY if `R<n>` fails without it",
+		"`repo-rule`",
+		"`no requirement`",
+		"`missing` / `wrong`",
+		"`extra`",
+		"`criteria`",
+		"broken references in live code or current docs",
+		"unnamed piggyback",
+		"marked-replaced history",
+		"verify every disputed or non-obvious claim directly against real code",
+		"exact `file:line`",
+		"git status --short --untracked-files=all",
+		"When `session` is `none`, the author typed the file: it is not the whole order",
+		'archive.messages(session, { kinds: ["assistant", "call", "result"], limit: 10000, silent: true })',
+	]) expect(rules).toContain(part);
+	const skillText = await text("SKILL.md");
+	for (const part of [
+		"before merge, push, install, or release",
+		'const { gate } = await import("',
+		"openai-codex/gpt-6.1-terra:medium",
+		"unless auditing already-delivered work",
+		"still check each disputed claim (3.1)",
+		"A session without `task`",
+		"Not a verdict",
+		"one batch, one delta check",
+		"Never self-close a blocker as `settled`",
+		"on the same `model`",
+		"what was added beyond the order",
+		"local://gate-scope.md",
+	]) expect(skillText).toContain(part);
+	expect(`${rules}${skillText}${await text("gate.js")}`).not.toMatch(/lost\.md|extra\.md|rqw-contract|## Owner words|## Claims|hydrogen/);
 });
 
 test("blindreview evals.json keeps its regression cases", async () => {

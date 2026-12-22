@@ -4433,3 +4433,20 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Открыто:** Windows и VDI не проверены (`diff`, `bun`). Воркеры идут с полными правами и живым окружением: скилл с доступом к серверам обязан останавливать кейс до вызова. Проектные проверки по файлам песочницы после прогона невозможны. Правило эвалов в superbot не трогалось.
 
 **Носители:** `install.manifest.json`, `src/modules/rqw-skills/{README.md,skills/rqw-skill-design/{SKILL.md,scripts/run.js}}`, `dev/{PROCESS.md,DECISIONS.md,agents/README.md,acceptance/README.md}`, `dev/agents/omp-upgrade/evals/evals.json`, `dev/tests/{harness/rqw-skills,repository/omp-upgrade-scripts.test.js}`; удалён `dev/acceptance/skills/`.
+
+## D-269 — blindreview: один скилл, заказ собирает gate.js
+
+**Решение:**
+1. `rqw-gate` слит в `blindreview`: `SKILL.md` (шаги исполнителя), `reviewer.md` (задание ревьюеру), `gate.js` (собирает заказ и запускает ревьюера одной ячейкой `eval`). Два новых файла в `files` манифеста, `skills/rqw-gate/SKILL.md` в `remove`. Команда и `description` не менялись.
+2. `gate.js` читает транскрипт сессии владельца по активной ветке, от leaf по `parentId`, как OMP: откаты отсеяны, история до сжатия, до `/clear` (помечен `=== /clear`) и скопированная форком на месте, разорванная или зацикленная цепочка даёт ошибку. В `local://gate-order.md`: сообщения владельца вместе с `/skill:`, отвеченные `ask`, перед каждым сообщением ответы ассистента (все, которыми кончался ход после прошлого сообщения, и последний: одна последняя реплика теряла список, на который ссылается «да, пять по очереди»). Сабагент получает сессию владельца. `order` берётся, только когда в сессии нет слов владельца, и помечен как выборка автора. `scope` с `agent(` идёт файлом `local://`.
+3. Ревьюер читает файл заказа, архив запрашивает, только когда на нём держится тезис.
+4. Без изменений: один свежий ревьюер, Sonnet 5.6 medium, запасная Terra 6.1 medium, одна пачка правок и одна дельта, сверка спорного по `file:line`, read-only аудит, уже доставленная работа.
+5. После `CLEAN` исполнитель простыми словами называет добавленное сверх заказа, только когда оно есть.
+
+**Заменена строка решения приёмки по пункту 2:** «сверка с `history://<caller>` для `/clear` и откатов». Причина: `history://` не помечает `/clear` (путь `transcript` в `session-context.ts`), а чтение истории ревьюером повторяло бы разбор скрипта (на этой сессии 14 тыс. знаков на приёмку). Замену подтвердила основная сессия с условиями: ветка как у OMP вместе с форком, `/clear` помечен и не удалён, сжатие ничего не теряет, непроходимый транскрипт даёт ошибку, тесты держат откат, `/clear`, форк и сжатие.
+
+**Основание:** владелец, 2026-12-22: «максимально оптимизировать все скиллы, чтобы там, где агент не должен тратить токены, все работало на скриптах ... во всех местах, где можно инженерно выполнить действие, нужно делать его инженерно»; «у blind reviewer должна быть Sonnet 5.6 Medium, запасная Terra Medium»; «да, запускай все пять по очереди и потом первый кусок эвалов». **Заменяет:** D-251 п. 2 (ревьюер сам читает архив и `history://`) и D-259 п. 2 в части запрета подставлять `$PI_SESSION_FILE` сабагента: теперь это делает код.
+
+**Механика OMP 19.8.8** (`~/ai-project/omp-src`): `packages/coding-agent/src/{session/{session-entries,session-manager,session-context,messages}.ts,extensibility/skills.ts,eval/{shell-bridge,tool-bridge}.ts,eval/js/shared/local-module-loader.ts,tools/wait.ts}`; формат транскрипта закреплён в `dev/agents/omp-upgrade/contract.json`.
+
+**Носители:** `install.manifest.json`, `src/modules/{README.md,rqw-skills/{README.md,blindreview.md,skills/blindreview/{SKILL.md,gate.js,reviewer.md}}}`, `dev/{DECISIONS.md,agents/omp-upgrade/{SKILL.md,contract.json,references/reviews.md}}`, `dev/tests/{install/manifest.test.js,harness/rqw-skills/{rqw-skills.test.js,rqw-skill-design.test.js,blindreview/{blindreview.test.js,evals.json}}}`; удалён `skills/rqw-gate/`.

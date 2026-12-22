@@ -103,8 +103,12 @@
 			"to": "skills/blindreview/SKILL.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/rqw-gate/SKILL.md",
-			"to": "skills/rqw-gate/SKILL.md"
+			"from": "src/modules/rqw-skills/skills/blindreview/gate.js",
+			"to": "skills/blindreview/gate.js"
+		},
+		{
+			"from": "src/modules/rqw-skills/skills/blindreview/reviewer.md",
+			"to": "skills/blindreview/reviewer.md"
 		},
 		{
 			"from": "src/modules/rqw-skills/skills/inline-procedure/SKILL.md",
@@ -301,6 +305,7 @@
 		"skills/highreview/SKILL.md",
 		"skills/rqw-contract/SKILL.md",
 		"skills/rqw-qa/SKILL.md",
+		"skills/rqw-gate/SKILL.md",
 		"skills/rqw-gate/lost.md",
 		"skills/rqw-gate/extra.md",
 		"skills/grill-me/SKILL.md",
