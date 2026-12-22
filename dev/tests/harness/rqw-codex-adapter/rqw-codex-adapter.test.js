@@ -134,13 +134,15 @@ const search = (fetch, accounts = [{ accessToken: "a" }]) => {
 test("web search: a 401 moves to the next account; only text commands are sent on", async () => {
 	const kept = { search_query: [{ q: "a" }], open: [{ ref_id: "r" }], click: [{ ref_id: "r", id: 1 }], find: [{ ref_id: "r", pattern: "p" }], response_length: "long" };
 	let planned = false;
-	let sent; const versions = [];
+	let sent; const versions = [], keys = new Set();
 	const result = await search(
 		(url, options) => {
 			if (options.headers.Authorization === "Bearer a") return new Response("no", { status: 401 });
 			versions.push([url.endsWith("/alpha/search") ? "search" : "planner", options.headers.version]);
+			const body = JSON.parse(options.body);
+			keys.add(url.endsWith("/alpha/search") ? body.id : body.prompt_cache_key);
 			if (url.endsWith("/alpha/search")) {
-				sent = JSON.parse(options.body).commands;
+				sent = body.commands;
 				return Response.json({ output: "source" });
 			}
 			if (planned) return sse({ type: "response.completed", response: { output: [] } });
@@ -151,6 +153,8 @@ test("web search: a 401 moves to the next account; only text commands are sent o
 	);
 	expect(result.content[0].text).toBe("[fetch 1]\nsource");
 	expect(sent).toEqual(kept);
+	// Both planner rounds and the search share one cache key.
+	expect(keys.size).toBe(1);
 	expect(versions).toEqual([["planner", "99.88.77"], ["search", "99.88.77"], ["planner", "99.88.77"]]);
 	await expect(search(() => new Response("no", { status: 401 }), [{ accessToken: "a" }, { accessToken: "b" }])).rejects.toThrow("Codex /responses failed: 401 no");
 	await expect(search(() => new Response("no", { status: 500 }), [{ accessToken: "a" }, { accessToken: "b" }])).rejects.toThrow("500");
@@ -194,7 +198,7 @@ test("profiles: task and sonic have an empty role at medium; scout lists only en
 	expect(scout.body).toContain("Your report is the complete deliverable at the requested depth");
 });
 
-test("settings: any model per spawn, scout and sonic on Terra, the native reviewers off", async () => {
+test("settings: any model per spawn, scout and sonic on Sonnet with a Terra fallback, the native reviewers off", async () => {
 	const { task } = Bun.YAML.parse(await Bun.file(new URL("../../../../src/modules/rqw-codex-adapter/rqw-codex-adapter.yml", import.meta.url)).text());
 	expect(task).toEqual({
 		showResolvedModelBadge: true,
@@ -206,7 +210,10 @@ test("settings: any model per spawn, scout and sonic on Terra, the native review
 		promptCacheFanout: true,
 		agentIdleTtlMs: 60000,
 		completionProbe: false,
-		agentModelOverrides: { scout: "openai-codex/gpt-6.1-terra:xhigh", sonic: "openai-codex/gpt-6.1-terra:medium" },
+		agentModelOverrides: {
+			scout: "anthropic/claude-sonnet-5-6:xhigh, openai-codex/gpt-6.1-terra:xhigh",
+			sonic: "anthropic/claude-sonnet-5-6:medium, openai-codex/gpt-6.1-terra:medium",
+		},
 		disabledAgents: ["reviewer", "security-reviewer"],
 	});
 });

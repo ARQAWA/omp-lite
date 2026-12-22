@@ -87,7 +87,7 @@ export async function research(query, instructions, access, signal) {
 				include: ["reasoning.encrypted_content"],
 				reasoning: { effort: "xhigh", context: "all_turns" },
 				service_tier: "priority",
-				prompt_cache_key: crypto.randomUUID(),
+				prompt_cache_key: id,
 				input,
 			};
 			const produced = items(await post("/responses", body, access, signal));

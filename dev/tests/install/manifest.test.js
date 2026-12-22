@@ -114,6 +114,7 @@ test("every setting lives in one config fragment", () => {
 	}
 	expect(seen["claudeResets.autoRedeem5h"]).toBe('"no"');
 	expect(seen["claudeResets.autoRedeemWeekly"]).toBe('"no"');
+	expect(seen["claudeResets.autoRedeemFable"]).toBe('"no"');
 	expect(seen["read.summarize.enabled"]).toBe("false");
 	expect(seen["secrets.enabled"]).toBe('"off"');
 	expect(Object.keys(seen).filter(key => key !== "secrets.enabled" && /token$|secret|password/i.test(key))).toEqual([]);

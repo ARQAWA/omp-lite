@@ -4367,3 +4367,21 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Границы:** Windows и VDI не проверены.
 
 **Носители:** `src/modules/rqw-windows-pack/vscode/{package.json,runtime.json}`, `dev/agents/omp-upgrade/contract.json`; `dist/ompcli-0.0.34-win32-x64.vsix` (после выпуска `dist/` удалён); Marketplace `arqawa.ompcli`.
+
+## D-266 — мелкие правки конфига: вывод bash, бюджет запросов, окно wait, scout и sonic
+
+**Решение:**
+1. `shellMinimizer.enabled: false`: по умолчанию OMP молча укорачивает `git diff` и другой вывод `bash`.
+2. `task.softRequestBudget: 0`: бюджета запросов у сабагентов нет, в том числе у `scout` и `sonic`.
+3. `wait.idleTimeout: 15m` вместо `3m` и `every 15 minutes` в `SYSTEM.md`. Заменяет окно из D-263. Законченная или упавшая работа будит `wait` сразу, как раньше.
+4. `web_search`: `prompt_cache_key` равен `id` поиска, общий для всех раундов планировщика.
+5. `claudeResets.autoRedeemFable: "no"`.
+6. `scout`: Sonnet 5.6 `xhigh`, запас Terra 6.1 `xhigh`. `sonic`: Sonnet 5.6 `medium`, запас Terra 6.1 `medium`. Штатный список через запятую, своего кода нет.
+
+**Основание:** владелец: «Давай сделаем проверку раз в 15 минут», «мелкие правки я все принимаю», «пусть фейбл тоже стоит на нет», «у разведчика скаута должен быть, короче, этот Sonnet Extra High», «Sonet 56 Medium на запасе всегда Terra».
+
+**Механика OMP 19.8.8** (`~/ai-project/omp-src`, `packages/coding-agent/src`): `exec/settings.ts` (`shellMinimizer.enabled`), `task/settings.ts` и `task/executor.ts` (`resolveSoftRequestBudget`, `installSubagentRetryFallbackChain`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveEffectiveAgentModelSelection`, `resolveModelOverrideWithAuthFallback`: запас берётся и при старте, когда у первой модели нет входа), `tools/settings.ts` (`wait.idleTimeout`), `session/settings.ts` (`claudeResets.autoRedeemFable`).
+
+**Проверка:** тесты затронутых модулей и установки: 73 pass, 0 fail. `bun test dev/tests`: 144 pass, 0 fail, 19 файлов. Строка промпта: независимо Astra 6.3 medium и Opus 5.6 medium, обе `ok` (Neon здесь не запустить). `verify.js`, эвалы и живые пробы не запускались.
+
+**Носители:** `src/modules/{rqw-base-tools,rqw-runtime-config,rqw-codex-adapter}`, `src/modules/rqw-system-core/SYSTEM.md`, `dev/tests/{harness/rqw-base-tools,harness/rqw-runtime-config,harness/rqw-codex-adapter,install}`.

@@ -178,10 +178,11 @@ tools:
 computer:
   enabled: true
 wait:
-  idleTimeout: 3m
+  idleTimeout: 15m
 task:
   crossInstance: false
   maxRuntimeMs: 0
+  softRequestBudget: 0
 stt:
   enabled: true
 startup:
@@ -193,6 +194,7 @@ lsp:
 claudeResets:
   autoRedeem5h: "no"
   autoRedeemWeekly: "no"
+  autoRedeemFable: "no"
 codexResets:
   autoRedeem5h: "no"
   autoRedeemWeekly: "no"

@@ -17,8 +17,9 @@ test("the removed scrollback setting stays absent", () => {
 
 test("computer, wait snapshots, and unlimited subagent runtime are configured", () => {
 	expect(config.computer.enabled).toBe(true);
-	expect(config.wait.idleTimeout).toBe("3m");
+	expect(config.wait.idleTimeout).toBe("15m");
 	expect(config.task.maxRuntimeMs).toBe(0);
+	expect(config.task.softRequestBudget).toBe(0);
 });
 
 test("compaction tries remote then soft and opens Haiku's 1M window", () => {
