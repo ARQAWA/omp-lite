@@ -5,7 +5,7 @@ description: "Используй этот скилл, когда нужно пе
 
 # Обновление харнеса omp-lite на другую версию OMP
 
-`<old>` — версия из `INSTALL.md`, `<new>` — целевая. Сверка идёт напрямую `<old>` против `<new>`. Механику OMP читай в исходниках (`AGENTS.md`, `dev/PROCESS.md` правило 36). Выпуск VSIX ведёт `release-ompcli-vsix`, слепое ревью — `skill://blindreview/SKILL.md`.
+`<old>` — версия из `INSTALL.md`, `<new>` — целевая. Сверка идёт напрямую `<old>` против `<new>`. Механику OMP читай в исходниках (`AGENTS.md`, `dev/PROCESS.md` правило 36). Выпуск VSIX ведёт [release-ompcli-vsix](../release-ompcli-vsix/SKILL.md), слепое ревью — `skill://blindreview/SKILL.md`.
 
 ## Общий поток (root: `git config --get omp-lite.root` == `true`)
 1. `git pull --ff-only origin main`.
@@ -49,7 +49,7 @@ description: "Используй этот скилл, когда нужно пе
 - [ ] 3. План и Ворота 1: `$OMP_UP/PLAN.md` (`vsix: yes|no` + таблица) -> `blindreview` только при R1/R2.
 - [ ] 4. Сборка: `bump.js`, `reference.js`, параллельные воркеры R1, запись `D-<n>`, `verify.js` на отслеживаемом кандидате, Ворота 2 код-ревью R1 -> пачка фиксов -> дельта-ревью до 0 находок, коммит.
 - [ ] 5. Заморозка и Ворота 3: если дерево менялось после Ворот 2 — `verify.js`, затем `check.js --main <main>` + 1 финальный `blindreview` ДО merge и установки на Mac.
-- [ ] 6. Доставка: локальный `git merge --ff-only` -> Mac `omp update` + `install.js` -> параллельно `verify.js --runtime --no-tests` и `probe.js` -> обновление чисел в `D-<n>` и `check.js --repo <основной> --main <основной>` (автопроверка `verify-runtime.json` и `probe.json`) -> `git push origin main` -> условный VSIX через `release-ompcli-vsix` с вотчером -> уборка своего worktree и `$OMP_UP` + правило 38 -> квитанция (`PROCESS.md` п.27).
+- [ ] 6. Доставка: локальный `git merge --ff-only` -> Mac `omp update` + `install.js` -> параллельно `verify.js --runtime --no-tests` и `probe.js` -> обновление чисел в `D-<n>` и `check.js --repo <основной> --main <основной>` (автопроверка `verify-runtime.json` и `probe.json`) -> `git push origin main` -> уборка своего worktree и `$OMP_UP` + правило 38 -> условный VSIX по [release-ompcli-vsix](../release-ompcli-vsix/SKILL.md) -> квитанция (`PROCESS.md` п.27).
 
 ## Gotchas
 1. Целевая версия — только с опубликованным релизом (`omp update --check` + `gh api`).

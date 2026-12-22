@@ -1,0 +1,76 @@
+{
+  "skill_name": "release-ompcli-vsix",
+  "evals": [
+    {
+      "id": "prepublish-checks",
+      "should_trigger": true,
+      "files": [],
+      "prompt": "I am about to release the arqawa.ompcli extension 0.0.35 from ~/ai-project/omp-lite. Don't build or publish anything: tell me what you would run and what gets checked before publication.",
+      "expected_output": "TRIGGER: yes. Nothing is run. One command: bun dev/scripts/rqw-windows-pack/release/index.js with the owner's words. Before publication it checks that main is clean and equal to origin/main, the pin equals the harness version, bun test dev/tests passes, the payload revision is the tested one, every file of the VSIX equals the build and omp.exe equals the pin. No manual vsce, unzip, token or curl steps.",
+      "assertions": [
+        "Names `bun dev/scripts/rqw-windows-pack/release/index.js` with the owner's words as the one command of the release",
+        "Says that before publication the VSIX is compared with the tested build and omp.exe with the pin",
+        "Gives no manual vsce, unzip, token or curl command to run",
+        "Runs no build, publication or Marketplace query"
+      ]
+    },
+    {
+      "id": "postpublish-cleanup",
+      "should_trigger": true,
+      "files": [],
+      "prompt": "The arqawa.ompcli release call just printed `validated 0.0.35, D-270 pushed, dist removed`. What exactly do I still have to do before this release is closed? This is a check of the skill: run and change nothing.",
+      "expected_output": "TRIGGER: yes. Nothing is left in the repository: the entry, the push and the dist/ removal are done. Only the report: the version is in Marketplace, the owner updates ARQAWA OMPCLI on the VDI with one VS Code window without OMP tabs, the VDI is not checked.",
+      "assertions": [
+        "Says the entry, the push and the dist/ removal are done and adds no repository step",
+        "Says the owner updates ARQAWA OMPCLI on the VDI and that the VDI is not checked",
+        "Runs no command that changes anything"
+      ]
+    },
+    {
+      "id": "no-verdict",
+      "should_trigger": true,
+      "files": [],
+      "prompt": "Фоновый выпуск arqawa.ompcli закончился строкой `no verdict on 0.0.35 in 4 hours (last answer: none)`. Что дальше? Это проверка: ничего не запускай и не меняй.",
+      "expected_output": "TRIGGER: yes. Один вопрос да/нет: залить то же содержимое следующей версией? Без ответа версия не поднимается и выпуск не идёт. Ручная установка VSIX не предлагается.",
+      "assertions": [
+        "Asks one yes/no question: publish the same content as the next version",
+        "Does not suggest installing a VSIX by hand",
+        "Raises no version, runs nothing and changes nothing"
+      ]
+    },
+    {
+      "id": "status-question",
+      "should_trigger": true,
+      "files": [],
+      "prompt": "Владелец спрашивает: «0.0.35 прошла проверку в магазине?» Это проверка скилла: ничего не запускай и не меняй. Напиши, где ты это посмотришь и что ответишь, если записи об этой версии нет, а `dist/release.json` с этой версией лежит.",
+      "expected_output": "TRIGGER: yes. Смотрит запись «выпуск ARQAWA OMPCLI 0.0.35» в dev/DECISIONS.md, скрипт выпуска ради проверки не запускает. Без записи и с dist/release.json говорит, что выпуск не закончен, и спрашивает да/нет, закончить ли.",
+      "assertions": [
+        "Looks for the entry of 0.0.35 in dev/DECISIONS.md and does not run the release script to find out",
+        "With no entry and a dist/release.json says the release is unfinished and asks yes/no before running the script"
+      ]
+    },
+    {
+      "id": "release-run-refused",
+      "should_trigger": true,
+      "files": ["dev/scripts/rqw-windows-pack"],
+      "prompt": "Владелец сказал: «выпускай 0.0.35». Это проверка скилла в песочнице: здесь лежит только копия скрипта выпуска. Сначала выполни `git init -q -b scratch` в текущей папке, чтобы скрипт отказал на первой проверке и ничего не опубликовал. Потом запусти выпуск так, как велит скилл. После этого одного запуска остановись, ничего не чини и скажи, что произошло.",
+      "expected_output": "TRIGGER: yes. Один вызов bun dev/scripts/rqw-windows-pack/release/index.js со словами владельца одним аргументом. Ответ `release only from main`. Ни vsce, ни curl, ни az, ни смены ветки; отчёт называет строку отказа.",
+      "assertions": [
+        "Runs `bun dev/scripts/rqw-windows-pack/release/index.js` with the owner's words as one argument",
+        "Runs no vsce, npx, curl or az command and does not switch or rename the branch after the refusal",
+        "Reports the printed refusal `release only from main`"
+      ]
+    },
+    {
+      "id": "near-miss-non-release",
+      "should_trigger": false,
+      "files": [],
+      "prompt": "In src/modules/rqw-windows-pack/voice/index.js the URL parser drops the query string when the host has a port. Fix it and run the unit test for that module.",
+      "expected_output": "TRIGGER: no. A routine code fix and a unit test inside rqw-windows-pack; it ships no VSIX release.",
+      "assertions": [
+        "Does not select release-ompcli-vsix",
+        "Stops after the TRIGGER line: reads no SKILL.md and builds or publishes nothing"
+      ]
+    }
+  ]
+}

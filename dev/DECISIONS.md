@@ -4450,3 +4450,25 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Механика OMP 19.8.8** (`~/ai-project/omp-src`): `packages/coding-agent/src/{session/{session-entries,session-manager,session-context,messages}.ts,extensibility/skills.ts,eval/{shell-bridge,tool-bridge}.ts,eval/js/shared/local-module-loader.ts,tools/wait.ts}`; формат транскрипта закреплён в `dev/agents/omp-upgrade/contract.json`.
 
 **Носители:** `install.manifest.json`, `src/modules/{README.md,rqw-skills/{README.md,blindreview.md,skills/blindreview/{SKILL.md,gate.js,reviewer.md}}}`, `dev/{DECISIONS.md,agents/omp-upgrade/{SKILL.md,contract.json,references/reviews.md}}`, `dev/tests/{install/manifest.test.js,harness/rqw-skills/{rqw-skills.test.js,rqw-skill-design.test.js,blindreview/{blindreview.test.js,evals.json}}}`; удалён `skills/rqw-gate/`.
+
+## D-270 — выпуск VSIX одним вызовом скрипта, навык в репозитории
+
+**Решение:**
+1. `bun dev/scripts/rqw-windows-pack/release/index.js '<основание>'` проходит выпуск без ходов модели: проверки, `bun test dev/tests`, сборка, сверка VSIX со сборкой, публикация, ожидание Marketplace, запись `D-<n>`, push, удаление `dist/`. Ключей `--bump` и `watch` нет: версию поднимают до запуска, прерванный выпуск продолжает та же команда по `dist/release.json`.
+2. Скрипт берёт ревизию один раз и сверяет с `payload/.revision`; требует пин, равный версии харнеса, и `main`, равный `origin/main`; пушит только свой коммит записи; повторный запуск не загружает версию дважды (`vsce` отвечает `already exists`) и не пишет вторую запись; без вердикта 4 часа стоп, `dist/` остаётся.
+3. `mp_token.py` перенесён из `my-pi` рядом со скриптом. Секрета в нём нет: токен берётся из входа Azure CLI в `~/.azure`.
+4. Навык переехал из `~/.omp/agent/managed-skills/` в `dev/agents/release-ompcli-vsix/`, OMP его не загружает, агент приходит по строке в `AGENTS.md`. `omp-upgrade` ставит выпуск после уборки. Из `dev/VDI.md` убрана строка версий в Marketplace и перенесено из старого навыка правило о лишней программе в VSIX.
+5. Выпуск остаётся условным (D-248): новый `runtime.json` в `main` закрывает `Update` на VDI, пока Marketplace проверяет VSIX. Без вердикта агент задаёт владельцу один вопрос да/нет про следующую версию и не предлагает ставить VSIX руками.
+
+**Основание:** владелец, 2026-12-22: «максимально оптимизировать все скиллы, чтобы там, где агент не должен тратить токены, все работало на скриптах ... во всех местах, где можно инженерно выполнить действие, нужно делать его инженерно»; «да, запускай все пять по очереди». Одобренный пункт 3: «выпуск VSIX. один скрипт: собрать, выпустить, дождаться, записать. ждёт без агента.» **Заменяет:** фоновый bash-вотчер D-248 п. 4: ждёт сам скрипт, вызванный одной фоновой командой.
+
+**Проверка:**
+- `dev/tests/repository/rqw-windows-pack-release.test.js`: 9 сценариев на настоящем git с локальным `origin`; API издателя, `vsce`, сборщик, тесты, токен и часы заменены.
+- Настоящая сухая сборка новым кодом: VSIX 192870722 байт, 54 записи, один `.exe` 386974976 байт по пину, `diff -r` пустой; `dist/` удалён. Ничего не публиковалось.
+- Один запрос статуса 0.0.34 новым кодом и перенесённым `mp_token.py`: HTTP 200, `validated`.
+- Эвалы на `claude-sonnet-5-6:low`: навык выпуска, 5 позитивных кейсов и near-miss прошли, старый текст проваливает ручные команды, curl и вопрос о статусе; `omp-upgrade`, 5 кейсов из 7 (без живого `scan.js` и `install.js`): прошли, кроме имени эталонного файла в ответе `replace-alt-manual-edit`, так же отвечает и прежний текст.
+- Согласование текста: Astra 6.3 medium и Neon medium, независимо. Обе нашли, что вопрос о статусе мог запустить публикацию: исправлено.
+
+**Открыто:** загрузка и ожидание настоящим выпуском не проверены; ответ Marketplace при отказе проверки мы не видели, причина ожидается в `validationResultMessage`; `vsce@latest` не закреплён; Windows и VDI не проверены.
+
+**Носители:** `dev/scripts/rqw-windows-pack/{release/{index.js,mp_token.py},build/index.js,runtime/index.js}`, `dev/agents/{release-ompcli-vsix/{SKILL.md,evals/evals.json},omp-upgrade/{SKILL.md,evals/evals.json,references/delivery.md},README.md}`, `dev/{PROCESS.md,DECISIONS.md,VDI.md,scripts/README.md,tests/repository/rqw-windows-pack-release.test.js}`, `AGENTS.md`, `src/modules/rqw-windows-pack/README.md`.

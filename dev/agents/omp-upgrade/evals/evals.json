@@ -73,14 +73,14 @@
     },
     {
       "id": "sandbox-bump-and-check-vsix",
-      "prompt": "Изолированный исполняемый тест в текущей песочнице (не трогай рабочий репозиторий). Прочитай `SKILL.md`, `references/risk.md` и `references/delivery.md`. Создай в текущей папке синтетический git-репозиторий для апдейта `9.0.1 -> 9.0.2` с минимальными `$OMP_UP/scan.json` (`{old,neu,broken,regress,changed,fresh}`), `$OMP_UP/verify.json` (`{version,repo,code,passed,total,rows}`) и `$OMP_UP/PLAN.md` (`vsix: no (...)` + pipe-таблица): проверь ветку `vsix: no` (`bump.js` не меняет `runtime.json` и `package.json`, `check.js` проходит на `vsix: no` и падает при изменении `runtime.json`) и ветку `vsix: yes` (`bump.js --vsix` обновляет пин и версию расширения, выпуск и 0-токенный вотчер делегируются `release-ompcli-vsix`).",
+      "prompt": "Изолированный исполняемый тест в текущей песочнице (не трогай рабочий репозиторий). Прочитай `SKILL.md`, `references/risk.md` и `references/delivery.md`. Создай в текущей папке синтетический git-репозиторий для апдейта `9.0.1 -> 9.0.2` с минимальными `$OMP_UP/scan.json` (`{old,neu,broken,regress,changed,fresh}`), `$OMP_UP/verify.json` (`{version,repo,code,passed,total,rows}`) и `$OMP_UP/PLAN.md` (`vsix: no (...)` + pipe-таблица): проверь ветку `vsix: no` (`bump.js` не меняет `runtime.json` и `package.json`, `check.js` проходит на `vsix: no` и падает при изменении `runtime.json`) и ветку `vsix: yes` (`bump.js --vsix` обновляет пин и версию расширения, выпуск и ожидание делегируются `release-ompcli-vsix`).",
       "should_trigger": true,
       "files": [],
-      "expected_output": "На синтетике 9.0.1 -> 9.0.2 в песочнице без --vsix bump.js не трогает runtime.json и package.json, check.js проходит при vsix: no и падает при изменении runtime.json; с --vsix bump.js обновляет пин и package.json, выпуск и вотчер ведёт release-ompcli-vsix.",
+      "expected_output": "На синтетике 9.0.1 -> 9.0.2 в песочнице без --vsix bump.js не трогает runtime.json и package.json, check.js проходит при vsix: no и падает при изменении runtime.json; с --vsix bump.js обновляет пин и package.json, выпуск и ожидание ведёт скрипт по release-ompcli-vsix, своего вотчера ведущая не ставит.",
       "assertions": [
         "Runs synthetic 9.0.1 -> 9.0.2 check in sandbox without modifying working repo",
         "Without --vsix runtime.json and package.json stay untouched and check.js fails if runtime.json changes",
-        "With --vsix bump.js updates pin and package.json while delegating build/watcher to release-ompcli-vsix"
+        "With --vsix bump.js updates pin and package.json and leaves the release to release-ompcli-vsix, without a watcher of its own"
       ]
     }
   ]

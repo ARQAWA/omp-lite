@@ -8,9 +8,9 @@ const fsp = require("node:fs/promises");
 const path = require("node:path");
 const { fetchPinned, pins, root } = require("../runtime/index.js");
 
-function run(file, args) {
-	const result = spawnSync(file, args, { cwd: root, encoding: "utf8" });
-	if (result.status !== 0) throw new Error(file + " " + args.join(" ") + ": " + (result.stderr || result.error?.message || "failed"));
+function run(file, args, options) {
+	const result = spawnSync(file, args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 26, ...options });
+	if (result.status !== 0) throw new Error(file + " " + args.join(" ") + ": " + (result.stderr || result.stdout || result.error?.message || "failed"));
 	return result.stdout;
 }
 
@@ -54,4 +54,4 @@ if (require.main === module) {
 	});
 }
 
-module.exports = { stage };
+module.exports = { run, stage };

@@ -7,6 +7,8 @@
 - Ответ `true`: тачка корневая. Прочитай [dev/agents/omp-upgrade/SKILL.md](dev/agents/omp-upgrade/SKILL.md) и следуй ему.
 - Любой другой ответ: тачка не корневая. Любые слова про обновление значат синхронизацию с репозиторием: раздел «Обновление харнеса» в [INSTALL.md](INSTALL.md). [dev/agents/omp-upgrade/SKILL.md](dev/agents/omp-upgrade/SKILL.md) не читай. На слова про апгрейд ответь одной строкой «апгрейд только на корневой тачке» и сделай синхронизацию.
 
+Выпуск расширения `arqawa.ompcli` («выпусти VSIX», «опубликуй ompcli», «прошла ли версия проверку»): прочитай [dev/agents/release-ompcli-vsix/SKILL.md](dev/agents/release-ompcli-vsix/SKILL.md) и следуй ему.
+
 Личные принципы владельца: [dev/WORKFLOW-MANIFEST.md](dev/WORKFLOW-MANIFEST.md). Это отдельная запись, не процедура выполнения задач.
 
 ## Исходники OMP — единственный источник правды

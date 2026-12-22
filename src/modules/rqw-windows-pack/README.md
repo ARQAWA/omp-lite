@@ -118,3 +118,5 @@ node-pty из VS Code
 `bun test dev/tests/harness/rqw-windows-pack`. Тесты идут на Mac и Windows не запускают; проверка VDI за владельцем.
 
 Сборка папки расширения: `bun dev/scripts/rqw-windows-pack/build/index.js`, результат в `dist/ompcli`. Сборщик требует чистого рабочего дерева. Упаковка: `vsce package --target win32-x64`.
+
+Выпуск в Marketplace идёт одним вызовом по [навыку выпуска](../../../dev/agents/release-ompcli-vsix/SKILL.md).

@@ -35,7 +35,7 @@ node-pty из VS Code
 7. Второго bash и файла-обёртки перед программой нет.
 
 **Запрещено:** `child_process.spawn`, `exec`, `execFile` для программ из поставки (`omp.exe`, `bun.exe` и любых новых).
-В ompcli такая программа одна: `omp.exe`. Диктовку ведёт сам OMP внутри своего процесса, отдельной программы для неё нет. Установка харнеса и распаковка обновления идут внутри extension host, без программ.
+В ompcli такая программа одна: `omp.exe`. Новую программу в VSIX не добавляют, если то же делает Node в extension host: каждый лишний `exe` VDI может запретить. Диктовку ведёт сам OMP внутри своего процесса, отдельной программы для неё нет. Установка харнеса и распаковка обновления идут внутри extension host, без программ.
 Extension host сам запускает только две вещи: `curl.exe` из `System32` (видел: работает) и сам VS Code как Node (так делает CCLI; код).
 
 Так запускают все три расширения: PCLI `pi.exe`, CCLI `codex.exe`, ompcli `omp.exe`.
@@ -95,7 +95,6 @@ Extension host сам запускает только две вещи: `curl.exe
 |что|PCLI `arqawa.pcli`|CCLI `arqawa.ccli`|ompcli `arqawa.ompcli`|
 |---|---|---|---|
 |исходники|`~/ai-project/my-pi/pcli-vscode`, ветка `origin/pcli`|`~/Documents/ChatGPT/my-codex-harness/codex-cli-vscode`|`src/modules/rqw-windows-pack/vscode`|
-|версия в Marketplace|0.0.10|0.0.1|0.0.31|
 |программа|`pi.exe` в VSIX|`codex.exe` ставит npm в каталог расширения|`omp.exe` в VSIX|
 |запуск программы|цепочка|цепочка|цепочка с 0.0.5|
 |прямой запуск из extension host|нет|VS Code как Node для npm|`curl.exe` из `System32`|
