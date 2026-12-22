@@ -9,18 +9,7 @@
 		"open": ["anthropic", "google-ai-ultra", "openai-codex", "opencode-go"]
 	},
 	"pin": "src/modules/rqw-windows-pack/vscode/runtime.json",
-	"pinDiffs": {
-		"19_5_1": [
-			"эталон сторожа: read описание",
-			"эталон сторожа: read поля",
-			"эталон сторожа: read схема",
-			"эталон сторожа: edit описание",
-			"эталон сторожа: glob описание",
-			"настройка display.usage.enabled",
-			"настройка task.capEffortAtParent",
-			"настройка task.promptCacheFanout"
-		]
-	},
+	"pinDiffs": {},
 	"exports": {
 		"@oh-my-pi/pi-coding-agent/config/registry": ["lookup"],
 		"@oh-my-pi/pi-coding-agent/config/model-settings": ["cfgEnabledModels"],
