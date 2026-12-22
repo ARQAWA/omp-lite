@@ -4344,11 +4344,12 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 - `scan.js 19.5.1 19.8.8` (сломано 7, изменилось 47, новое 28): `~/.omp/browser-relay` и список `~/.omp/natives` до и после одинаковы.
 - Офлайн на бинаре 19.8.8 с фальшивым `HOME`: `bash` 168 КБ даёт 49631 байт с началом и концом, с кодом 3 — 49671 байт со строкой ошибки; `eval` 168 КБ — 49596 байт с началом и концом; `read` с `rev` — явная ошибка; под ответом одна строка `⏱`, строки расхода нет; пикер показывает 13 моделей в заданном порядке, у Astra `∞`, переход на Sol 6.2 даёт `hi`.
 - Эвалы скиллов (`rqw-gate`, `blindreview`, `omp-upgrade`) не запускались: изменены только ID моделей. Согласование текстов с Neon и Astra не делалось.
+- После установки на Mac: `verify.js --runtime --no-tests` 232 из 232. Первый прогон дал 231 из 232: синхронная загрузка бинаря 19.5.1 остановила таймер `composer`; с бинарём в кеше зелено. `probe.js` полный: PASS на `terra`, `sonnet` 5.6 и в интерфейсе.
+- Живая сессия на 19.8.8: `bash` `seq 1 30000` отдал строки 1-5000 и 25735-30000, вырезано 116,6 КБ; `read` с `rev` — явная ошибка; `judge` ответил `opencode-go/gemini-decision-2`; `native-host` ведёт на `~/.local/bin/omp`, в `installs.json` 19.8.8.
 
 **Открыто (R2):**
 - Windows и VDI на 19.8.8 и новый обвес на `omp.exe` 19.5.1 не проверены. После Update сторож там предупредит о текстах `read`, `edit`, `glob`, и часть его проверок в сессии не дойдёт до конца.
 - Долгое молчаливое размышление Opus 5.6 и Sonnet 5.6: починка OMP не выпущена, закрываем пределом в час.
 - `persistent` у Astra: OMP шлёт не все метки родного codex (issue #23807).
-- `opencode-go/gemini-decision-2` нет во встроенном каталоге 19.8.8: если его нет и в живом, судьёй будет `jev-1.13-free`, а строка пробы «модели конфига есть в живом каталоге» станет красной.
 
 **Носители:** `INSTALL.md`, `install.manifest.json`, `dev/{PROCESS.md,DECISIONS.md,agents/,acceptance/,tests/}`, `src/modules/{README.md,rqw-base-tools,rqw-codex-adapter,rqw-harness-interface,rqw-runtime-config,rqw-skills,rqw-system-core,rqw-windows-pack}`; удалены `src/modules/rqw-orch`, `dev/tests/harness/rqw-orch`.
