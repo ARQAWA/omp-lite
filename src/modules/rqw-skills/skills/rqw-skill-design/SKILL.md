@@ -50,7 +50,7 @@ Create and Edit / Optimize only, in one parallel turn. The script of section 3 c
   - text only a subagent reads -> its own file; pass the path, do not read it;
   - a branch of 1500+ characters, needed in under half of the runs or on a condition the request already shows -> a lazy file (`references/`, templates to `assets/`, one level deep). That step keeps `<condition>: read <file>`; bans, stop conditions and gotchas stay. Add a case that must open the file and one that must not;
   - independent jobs with their own triggers, each useful alone -> propose to the user separate skills behind one entry (it reads `skill://<child>/SKILL.md`, children `hide: true`); never split them yourself.
-- **Nothing lost** in thinning, refactoring, restructuring or optimizing: existing text moves, never condensed or paraphrased; a repeat goes only when the surviving copy holds every detail of both (reasons, exceptions, past incidents). Giving content up is a separate job: only what the user names or confirms; list other candidates apart. After a move or removal run the evals with `--baseline=all`.
+- **Nothing lost** in thinning, refactoring, restructuring or optimizing: existing text moves, never condensed or paraphrased; a repeat goes only when the surviving copy holds every detail of both (reasons, exceptions, past incidents). Giving content up is a separate job: only what the user names or confirms; list other candidates apart. Old text moved/deduped: a fresh `openai-codex/gpt-6.1-terra:high` agent (GPT lead: `anthropic/claude-sonnet-5-6:high`) gets only it and new files, lists each statement missing, weaker or changed; restore real losses, it rechecks those. Unreachable: report unchecked, no same-family stand-in. After a move or removal run the evals with `--baseline=all`.
 - **Slices**: after editing `references/*.md` re-verify every `:N-M`, the script only checks the bounds.
 - **Structure**: one coherent unit, reusable procedures over one-off declarations, strict commands for fragile steps, rationale plus one default for judgment calls, a `## Gotchas` section updated from user corrections.
 - **Bundled scripts**: only arguments the skill calls, existing repo helpers first. The CLI ergonomics of `using-scripts.md` (`--help`, `--dry-run`) never widen the order.
@@ -65,9 +65,9 @@ Mandatory after Create and Edit / Optimize; general test-execution limits do not
 bun skill://rqw-skill-design/scripts/run.js <SKILL.md> <evals.json>
 ```
 
-Run it with `timeout: 0`, without reading its source; options and grading: `references/run-evals.md`. No `bun`: `BUN_BE_BUN=1 omp "$(realpath skill://rqw-skill-design/scripts/run.js)" <SKILL.md> <evals.json>`. Never build prompts, sandboxes or `task` workers yourself.
+Run it with `timeout: 0`, without reading its source; options and grading: `references/run-evals.md`. No `bun`: `BUN_BE_BUN=1 omp "$(realpath skill://rqw-skill-design/scripts/run.js)" <SKILL.md> <evals.json>`. For evals, never build prompts, sandboxes or `task` workers yourself.
 
-Every eval, baseline and grader included, runs on one cheap model, the first that answers: `anthropic/claude-sonnet-5-6:low`, `openai-codex/gpt-6.1-terra:low`, `gemini-helium-low` (`agy`), `opencode-go/deepseek-v4.1-flash:low`. Never add a second or stronger model to confirm a result.
+Every eval, baseline and grader included, runs on one cheap model, the first that answers: `anthropic/claude-sonnet-5-6:low`, `openai-codex/gpt-6.1-terra:low`, `gemini-helium-low` (`agy`), `opencode-go/deepseek-v4.1-flash:low`. Never add a second or stronger model to confirm an eval result.
 
 Report: files changed; after a move or removal, size old -> new and one line per moved or removed statement: its new place, the line that repeats it or the user's order; trigger, `PASS`/`FAIL` and evidence per case; baseline delta; the worker model the script printed; what stays unverified.
 
