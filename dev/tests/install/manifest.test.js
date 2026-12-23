@@ -66,8 +66,8 @@ test("rqw-skill-design replaces the old rqw-skills skill paths", () => {
 	expect(manifest.remove).toContain("skills/rqw-skills/SKILL.md");
 });
 
-test("reviewer and inline-procedure install from rqw-skills by name", () => {
-	for (const file of ["blindreview/SKILL.md", "blindreview/gate.js", "blindreview/reviewer.md", "inline-procedure/SKILL.md"]) {
+test("reviewer, consensus and inline-procedure install from rqw-skills by name", () => {
+	for (const file of ["blindreview/SKILL.md", "blindreview/gate.js", "blindreview/reviewer.md", "consensus/SKILL.md", "consensus/consensus.js", "consensus/member.md", "inline-procedure/SKILL.md"]) {
 		const to = `skills/${file}`;
 		expect(manifest.files).toContainEqual({ from: `src/modules/rqw-skills/${to}`, to });
 	}

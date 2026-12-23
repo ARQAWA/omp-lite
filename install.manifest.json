@@ -111,6 +111,18 @@
 			"to": "skills/blindreview/reviewer.md"
 		},
 		{
+			"from": "src/modules/rqw-skills/skills/consensus/SKILL.md",
+			"to": "skills/consensus/SKILL.md"
+		},
+		{
+			"from": "src/modules/rqw-skills/skills/consensus/consensus.js",
+			"to": "skills/consensus/consensus.js"
+		},
+		{
+			"from": "src/modules/rqw-skills/skills/consensus/member.md",
+			"to": "skills/consensus/member.md"
+		},
+		{
 			"from": "src/modules/rqw-skills/skills/inline-procedure/SKILL.md",
 			"to": "skills/inline-procedure/SKILL.md"
 		},

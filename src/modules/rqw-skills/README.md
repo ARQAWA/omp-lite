@@ -2,6 +2,14 @@
 
 **Приёмка:** `/skill:blindreview` сверяет готовую работу с заказом и с тем, что работало до неё: скрипт `gate.js` собирает заказ и запускает ревьюера. [Процедура и модели](blindreview.md). Сценарии: `dev/tests/harness/rqw-skills/blindreview/evals.json`.
 
+**Независимый консенсус:** `/skill:consensus` («независимая проверка», «консенсус», «трибунал», «подними Opus xhigh и Neon high, пусть проверят всю работу»). Любые названные модели на любых уровнях поодиночке проверяют всю работу сессии по одному одинаковому заданию, ведущий сверяет каждую находку по `file:line`, и те же участники сходятся на одном списке: согласен или нет с фактом из кода. Голосования нет, несведённое уходит владельцу спором с обеими сторонами. Скилл проверяет и докладывает, чинит только по прямому заказу.
+- `skills/consensus/SKILL.md` — шаги ведущего; `member.md` — одно задание на всех; `consensus.js` — ячейка `eval`: `check` (заказ из сессии, задание, запуск всех разом), `discuss` (круг консенсуса тем же участникам), `replace` (упавшего участника сменяет свежий агент).
+- Общее с приёмкой не копируется: заказ собирает `takeOrder` из `blindreview/gate.js`, манифест владельца скрипт берёт из `blindreview/reviewer.md`. Без папки `blindreview` скилл не работает.
+- `provider/id:level` идёт тулом `task`, голый id Gemini через `agy`. Недоступную модель заменяет модель ведущего того же уровня, отчёт называет замену.
+- Каждый прогон живёт в своей папке `<tmp>/consensus-*`: `agy` не видит `local://`, а два прогона разом не делят файлы.
+- `agy` держат на чтении правило `deny: write_file(*)` для его файловых тулов и `--sandbox` с `proceed-in-sandbox` для оболочки. Просьба выйти из песочницы кончает прогон пустым ответом. Участников в `task` держит только текст задания.
+- Сценарии: `dev/tests/harness/rqw-skills/consensus/evals.json`.
+
 **Объяснение процессов:** `/skill:inline-procedure` или вопрос «как это работает». Агент показывает бизнес-логику, движение данных, алгоритм или план работы фичи: процесс в одном блоке `text` без пересказа словами, с простым отсевом через `▽` и обязательным итогом `⇒` на общем уровне. Не для мелких правок, сырых диффов и коротких фактов. Сценарии: `dev/tests/harness/rqw-skills/inline-procedure/evals.json`.
 
 **Планирование:** `/skill:lplan <задача>` («спланируй», «планерка», «прожарь задачу»). Агент исследует код, строит нумерованные предложения с альтернативами A/B/C и рендерит HTML-карточки через `skills/lplan/scripts/render.js` во временную папку. Установка по манифесту: `skills/lplan/{SKILL.md,fallback-render.html,scripts/render.js}`. Для отключения удали каталог `~/.omp/agent/skills/lplan`. Сценарии: `dev/tests/harness/rqw-skills/lplan/evals.json`.
@@ -24,11 +32,11 @@
 - `skills/rqw-skill-design/references/optimizing-descriptions.md` — дословный гайд `agentskills.io/skill-creation/optimizing-descriptions.md`.
 - `skills/rqw-skill-design/references/using-scripts.md` — дословный гайд `agentskills.io/skill-creation/using-scripts.md`.
 
-**Границы:** `blindreview` — тексты и stdlib-скрипт `gate.js`, который работает в `eval`, `rqw-skill-design` — тексты и stdlib-скрипт `scripts/run.js` (сеть только через запущенные им `omp` и `agy`), `lplan` включает шаблон `fallback-render.html` и stdlib-скрипт `scripts/render.js` без сетевых обращений. Тесты и `evals.json` самого модуля лежат вне продуктового дерева в `dev/tests/harness/rqw-skills/` по контракту `AGENTS.md`.
+**Границы:** `blindreview` и `consensus` — тексты и stdlib-скрипты `gate.js` и `consensus.js`, которые работают в `eval` (`consensus.js` запускает ещё `agy` и `jq`), `rqw-skill-design` — тексты и stdlib-скрипт `scripts/run.js` (сеть только через запущенные им `omp` и `agy`), `lplan` включает шаблон `fallback-render.html` и stdlib-скрипт `scripts/render.js` без сетевых обращений. Тесты и `evals.json` самого модуля лежат вне продуктового дерева в `dev/tests/harness/rqw-skills/` по контракту `AGENTS.md`.
 
 ## Установка и проверка
 
-`install.manifest.json` копирует `skills/<имя>/SKILL.md` каждого скилла, `gate.js` и `reviewer.md` приёмки, шаблон и скрипт `lplan`, пять справочников, `thinning.md`, `run-evals.md` и скрипт `rqw-skill-design`. Старые пути `skills/rqw-skills/*` удаляются блоком `remove`. Зависимостей нет. Нужна новая сессия.
+`install.manifest.json` копирует `skills/<имя>/SKILL.md` каждого скилла, `gate.js` и `reviewer.md` приёмки, `consensus.js` и `member.md` консенсуса, шаблон и скрипт `lplan`, пять справочников, `thinning.md`, `run-evals.md` и скрипт `rqw-skill-design`. Старые пути `skills/rqw-skills/*` удаляются блоком `remove`. Зависимостей нет. Нужна новая сессия.
 
 **Выключить:** удалить `~/.omp/agent/skills/<имя>`.
 

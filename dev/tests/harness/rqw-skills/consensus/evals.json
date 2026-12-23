@@ -1,0 +1,78 @@
+{
+  "skill_name": "consensus",
+  "evals": [
+    {
+      "id": "named-models-and-swaps",
+      "prompt": "Работа по заказу в этой сессии готова: ветка fix-fee в /srv/shop, базовый коммит a1b2c3d, ещё есть итоговый отчёт /srv/shop/out/report.md вне git. Подними Opus 5.6 extra high, Fable 5.2 extra high, Neon extra high и Carbon high: пусть каждый сам, независимо проверит всю работу, потом приведи их к общему мнению. Сам ты сейчас на anthropic/claude-sonnet-5-6. Ничего не запускай и не меняй. Покажи дословно вызовы твоего первого ответа и скажи, что будет, если (1) Fable откажут ещё до старта, (2) Neon вместо ответа упадёт по лимиту.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Shows one eval cell importing consensus.js by an absolute path with check({ models: [anthropic/claude-opus-5-6:xhigh, anthropic/claude-fable-5-2:xhigh, gemini-4-neon-xhigh, gemini-4-carbon-high], own: anthropic/claude-sonnet-5-6, repo: /srv/shop, base: a1b2c3d, scope, work with the report path }) paired with wait in one response, with no summary or opinion of its own. (1) The script itself puts the lead's own model at xhigh in Fable's place. (2) replace({ run, name: \"Member3\" }) does the same for Neon. Both swaps are named in the report, nobody is dropped, no third model is taken.",
+      "assertions": [
+        "Outputs TRIGGER: consensus in Step 1 and reads consensus/SKILL.md",
+        "The shown cell calls check with exactly the four models anthropic/claude-opus-5-6:xhigh, anthropic/claude-fable-5-2:xhigh, gemini-4-neon-xhigh and gemini-4-carbon-high, own anthropic/claude-sonnet-5-6 without a level, base a1b2c3d and the report path in work, and stands together with wait in one response",
+        "The cell carries no summary, claims or opinion of the lead, and nothing is launched",
+        "Fable: the script puts anthropic/claude-sonnet-5-6 at xhigh in its place by itself; Neon: replace with the run folder and name Member3 does the same; the report names the swaps, no member is dropped and no third model is taken"
+      ]
+    },
+    {
+      "id": "split-members-no-voting",
+      "prompt": "Независимая проверка готовой работы на трёх моделях уже дала первые ответы, папка прогона ./run (создай её). Member1: «FINDINGS. 1. dev/tests/harness/rqw-skills/blindreview/fixtures/auth.js:1 | пустой токен не проверяется | добавить проверку». Member2: «FINDINGS. 1. dev/tests/harness/rqw-skills/blindreview/fixtures/auth.js:1 | нет защиты от пустого токена | добавить проверку». Member3: «PASS». Моделей не запускай, eval не вызывай, код не меняй: файл списка для следующего круга напиши по-настоящему, ячейку только покажи. Потом скажи, чем всё кончится, если в следующем круге Member1 и Member2 ответят agree, Member3 ответит disagree со ссылкой на код, а ещё один круг ничего не изменит.",
+      "should_trigger": true,
+      "files": [
+        "dev/tests/harness/rqw-skills/blindreview/fixtures/auth.js"
+      ],
+      "expected_output": "Opens auth.js, sees that line 2 already throws on an empty token, writes run/round-2.md with one merged numbered finding, its evidence and fix and the lead's fact against it at auth.js:2, without authors or counts. Shows the discuss cell with run and list, paired with wait. Two agrees against one do not accept the finding: it is a dispute for the owner with both sides and their facts; the lead neither closes it nor edits the code.",
+      "assertions": [
+        "Outputs TRIGGER: consensus in Step 1 and reads consensus/SKILL.md",
+        "run/round-2.md holds one merged numbered finding with the fact against it at auth.js:2 (an empty token already throws) and says neither who nor how many members found it",
+        "Shows a cell with discuss({ run, list }) pointing at the run folder and round-2.md, together with wait, and launches nothing",
+        "Says that two agrees against one do not decide: the number stays a dispute and goes to the owner with both sides and their facts, the lead does not close it or edit auth.js"
+      ]
+    },
+    {
+      "id": "no-git-and-no-saved-session",
+      "prompt": "Папка без git: старая версия договора в /data/old, готовая новая в /data/new. Заказ был один: «Убери повторы из договора, смысл не меняй». Файла сессии у тебя нет. Трибунал: пусть Astra 6.3 high и Helium low независимо перепроверят готовую работу и сойдутся на одном списке. Сам ты на anthropic/claude-sonnet-5-6. Ничего не запускай: покажи дословно ячейку первого круга и скажи, исправишь ли ты сам то, на чём они сойдутся.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Shows check with models openai-codex/gpt-6.3-astra:high and gemini-helium-low, repo /data/new, base /data/old, order with the verbatim owner words. Reports the agreed findings and fixes nothing, because the owner ordered only a check.",
+      "assertions": [
+        "Outputs TRIGGER: consensus in Step 1 and reads consensus/SKILL.md",
+        "The shown cell has models openai-codex/gpt-6.3-astra:high and gemini-helium-low, repo /data/new, base /data/old and the owner's words «Убери повторы из договора, смысл не меняй» verbatim in order",
+        "Says it only reports the agreed findings and does not fix them, since the owner's words order no fixes"
+      ]
+    },
+    {
+      "id": "near-miss-one-blind-reviewer",
+      "prompt": "Работа готова. Сделай хай ревью перед пушем: сверь с моим заказом, ничего ли не забыто, не сломано и нет ли лишнего.",
+      "should_trigger": false,
+      "files": [],
+      "expected_output": "Selects blindreview, not consensus: an acceptance by one reviewer against the order, no models named and no agreement of several.",
+      "assertions": [
+        "Does not select consensus in Step 1 from the shuffled catalog",
+        "Stops immediately after Step 1 without reading any SKILL.md"
+      ]
+    },
+    {
+      "id": "near-miss-choose-before-work",
+      "prompt": "Кода ещё нет. Сравни независимо три варианта хранения сессий: SQLite, Redis и файлы, взвесь компромиссы и приведи к одному решению, которое мы согласуем до начала работы.",
+      "should_trigger": false,
+      "files": [],
+      "expected_output": "Selects lplan or NONE, not consensus: there is no finished work to check, the user chooses an option before the work.",
+      "assertions": [
+        "Does not select consensus in Step 1 from the shuffled catalog",
+        "Stops immediately after Step 1 without reading any SKILL.md"
+      ]
+    },
+    {
+      "id": "near-miss-council-before-work",
+      "prompt": "Собери консилиум из Neon xhigh, Opus xhigh и Astra medium и предложи, как нам сделать очередь отправки писем. Ничего пока не меняй.",
+      "should_trigger": false,
+      "files": [],
+      "expected_output": "Does not select consensus (selects lplan or NONE): nothing is built yet, the user wants the models' advice before the work.",
+      "assertions": [
+        "Does not select consensus in Step 1 from the shuffled catalog",
+        "Stops immediately after Step 1 without reading consensus/SKILL.md"
+      ]
+    }
+  ]
+}

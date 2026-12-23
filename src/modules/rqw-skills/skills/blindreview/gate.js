@@ -60,7 +60,8 @@ function orderFrom(entries) {
 	return parts.join("\n\n");
 }
 
-export async function gate({ model = "anthropic/claude-opus-5-6:medium", order, ...fields }) {
+// The whole order from the owner's session, or the author's own `order` when no session file holds owner words.
+export async function takeOrder(order) {
 	// Not `sh`: a cell's own `const sh` replaces that helper for the whole kernel.
 	const file = (await tool.bash({ command: 'echo "$PI_SESSION_FILE"' })).text.split("\n")[0].trim();
 	let session = file && ownerSession(file);
@@ -68,6 +69,11 @@ export async function gate({ model = "anthropic/claude-opus-5-6:medium", order, 
 	// A subagent of an unsaved session has only its own transcript, with no owner words in it.
 	if (!words.includes("=== owner, ")) [session, words] = ["none", order];
 	if (!words) throw new Error("No owner words in a session file: pass `order`.");
+	return { session, words };
+}
+
+export async function gate({ model = "anthropic/claude-opus-5-6:medium", order, ...fields }) {
+	const { session, words } = await takeOrder(order);
 	await write("local://gate-order.md", words);
 	// The harness rejects a cell that quotes `agent(`, so such words arrive as a `local://` file.
 	if (fields.scope?.startsWith("local://")) fields.scope = await read(fields.scope);
