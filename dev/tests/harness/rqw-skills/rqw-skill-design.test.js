@@ -30,6 +30,7 @@ test.each([
 	["src/modules/rqw-skills/skills/rqw-skill-design", "dev/tests/harness/rqw-skills/evals.json"],
 	["src/modules/rqw-skills/skills/blindreview", "dev/tests/harness/rqw-skills/blindreview/evals.json"],
 	["src/modules/rqw-skills/skills/consensus", "dev/tests/harness/rqw-skills/consensus/evals.json"],
+	["src/modules/rqw-skills/skills/council", "dev/tests/harness/rqw-skills/council/evals.json"],
 	["src/modules/rqw-skills/skills/inline-procedure", "dev/tests/harness/rqw-skills/inline-procedure/evals.json"],
 	["src/modules/rqw-skills/skills/lplan", "dev/tests/harness/rqw-skills/lplan/evals.json"],
 	["dev/agents/omp-upgrade", "dev/agents/omp-upgrade/evals/evals.json"],

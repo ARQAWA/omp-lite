@@ -123,6 +123,14 @@
 			"to": "skills/consensus/member.md"
 		},
 		{
+			"from": "src/modules/rqw-skills/skills/council/SKILL.md",
+			"to": "skills/council/SKILL.md"
+		},
+		{
+			"from": "src/modules/rqw-skills/skills/council/member.md",
+			"to": "skills/council/member.md"
+		},
+		{
 			"from": "src/modules/rqw-skills/skills/inline-procedure/SKILL.md",
 			"to": "skills/inline-procedure/SKILL.md"
 		},

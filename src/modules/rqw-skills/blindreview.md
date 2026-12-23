@@ -18,6 +18,6 @@
 
 **Установка:** три записи в `install.manifest.json` (`skills/blindreview/SKILL.md`, `gate.js`, `reviewer.md`). Снятые `skills/rqw-gate/SKILL.md`, `lost.md` и `extra.md` стоят в `remove` вместе с ранее удалёнными файлами. Зависимостей нет. Нужна новая сессия.
 
-**Выключить:** удалить каталог `~/.omp/agent/skills/blindreview`. Вместе с ним перестаёт работать `consensus`.
+**Выключить:** удалить каталог `~/.omp/agent/skills/blindreview`. Вместе с ним перестают работать `consensus` и `council`.
 
 **Тест:** `bun test dev/tests/harness/rqw-skills/blindreview`.

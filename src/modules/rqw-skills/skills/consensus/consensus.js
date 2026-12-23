@@ -45,17 +45,18 @@ async function start(state, name, model) {
 	}
 }
 
-export async function check({ models, own, order, ...fields }) {
+// `rules`: the task text of the members; the `council` skill passes its own.
+export async function check({ models, own, order, rules = `${import.meta.dir}/member.md`, ...fields }) {
 	// A real folder of its own: `agy` cannot read `local://`, and two runs must not share files.
 	const run = mkdtempSync(join(tmpdir(), "consensus-"));
 	const { session, words } = await takeOrder(order);
 	writeFileSync(`${run}/order.md`, words);
 	const head = Object.entries({ session, order: `${run}/order.md`, ...fields }).map(([key, value]) => `${key}: ${value}`);
-	const rules = readFileSync(`${import.meta.dir}/member.md`, "utf8");
+	const text = readFileSync(rules, "utf8");
 	// The manifesto has one source: the rules of the blind reviewer.
 	const reviewer = readFileSync(`${import.meta.dir}/../blindreview/reviewer.md`, "utf8");
 	const [manifesto] = reviewer.match(/\*\*The owner's manifesto[\s\S]*?(?=\n\n1\. )/);
-	writeFileSync(`${run}/task.md`, `${head.join("\n")}\n\n${rules.replace("{{manifesto}}", () => manifesto)}`);
+	writeFileSync(`${run}/task.md`, `${head.join("\n")}\n\n${text.replace("{{manifesto}}", () => manifesto)}`);
 
 	const ask = `Read ${run}/task.md to the end and do exactly what it says.`;
 	const state = { run, repo: fields.repo, own, round: 1, ask };
@@ -75,7 +76,7 @@ export async function discuss({ run, list }) {
 	const state = load(run);
 	state.round += 1;
 	// No apostrophes: the text goes to `agy` in single quotes.
-	state.ask = `Consensus round. The lead checked the findings of all members and merged them into one numbered list without authors: ${list}. The order, the work and the rules of judgment are in ${run}/task.md. Read the list, open the real place behind every number yourself, and reply with one line per number and nothing else: "<n> agree" (true and worth fixing as written) or "<n> disagree: <the fact at file:line that refutes it>". Only facts count: not how many may think so, and not that a finding was yours.`;
+	state.ask = `Consensus round. The lead checked the answers of all members and merged them into one numbered list without authors: ${list}. The order, the material and the rules of judgment are in ${run}/task.md. Read the list, open the real place behind every number yourself, and reply with one line per number and nothing else: "<n> agree" (true and worth doing as written) or "<n> disagree: <the fact at file:line, or the words of the owner, that refutes it>". A number with two sides: "<n> <the side you hold>: <the fact or the reason that decides it>". Only facts count: not how many may think so, and not that a point was yours.`;
 	save(state);
 	await Promise.all(Object.entries(state.members).map(async ([name, { model, id }]) => {
 		if (id) return await write(`agent://${id}`, state.ask);

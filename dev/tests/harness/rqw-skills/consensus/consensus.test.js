@@ -69,6 +69,13 @@ test("the task carries the manifesto of the blind reviewer", async () => {
 	expect(task).not.toMatch(/\{\{|part map|R<n>/);
 });
 
+test("the council starts by the same script on its own task: the question, the plan, the manifesto", async () => {
+	const { read } = await run([opus, neon], {}, { rules: `${skillDir}/../council/member.md`, question: "как лучше?", about: "/repo/PLAN.md" });
+	const task = read("task.md");
+	for (const part of ["question: как лучше?\nabout: /repo/PLAN.md\n", "Narrow, head-on", "Your own answer first", "not built yet"]) expect(task).toContain(part);
+	expect(task).not.toMatch(/\{\{|rules: |finished work/);
+});
+
 test("agy cannot write: its file tools are denied and its shell stays in the sandbox", async () => {
 	const { agy: [command] } = await run([neon]);
 	expect(command).toContain(" --sandbox ");

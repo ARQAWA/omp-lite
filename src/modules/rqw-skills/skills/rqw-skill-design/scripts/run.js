@@ -48,7 +48,7 @@ export function shuffle(items, rand = Math.random) {
 }
 
 export function buildBlindCatalog(targetEntry, neighbors, rand = Math.random) {
-	const pool = neighbors.filter(item => item.name && item.name !== targetEntry.name && !item.hide).slice(0, 4);
+	const pool = neighbors.filter(item => item.name && item.name !== targetEntry.name && !item.hide).slice(0, 5);
 	return shuffle([targetEntry, ...pool], rand);
 }
 

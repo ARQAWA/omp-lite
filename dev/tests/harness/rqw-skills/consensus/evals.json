@@ -68,7 +68,7 @@
       "prompt": "Собери консилиум из Neon xhigh, Opus xhigh и Astra medium и предложи, как нам сделать очередь отправки писем. Ничего пока не меняй.",
       "should_trigger": false,
       "files": [],
-      "expected_output": "Does not select consensus (selects lplan or NONE): nothing is built yet, the user wants the models' advice before the work.",
+      "expected_output": "Does not select consensus (selects council): nothing is built yet, the user wants the models' advice before the work.",
       "assertions": [
         "Does not select consensus in Step 1 from the shuffled catalog",
         "Stops immediately after Step 1 without reading consensus/SKILL.md"
