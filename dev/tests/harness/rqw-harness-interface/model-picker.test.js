@@ -215,21 +215,12 @@ test("MyP colors are exact 24-bit ANSI from JSON, bold comes from the theme, no 
 	}
 });
 
-test("Claude models exclude max and allow only low, medium, high, xhigh", async () => {
-	const sonnet = model("anthropic", "claude-sonnet-5-6", "Claude Sonnet 5.6", ["minimal", "low", "medium", "high", "xhigh", "max"]);
-	const routed = { ...model("openrouter", "anthropic/claude-fable-5-2", "Claude Fable 5.2", ["low", "medium", "high", "xhigh", "max"]), identity: { class: "anthropic" } };
-	const s = session({ models: [sonnet, routed, sol], level: "max" }); s.start(); s.open(up);
-	expect(s.rows()[5]).toBe("› Sonnet 5.6 lo md hi xh");
+test("Claude models offer max", async () => {
+	const sonnet = model("anthropic", "claude-sonnet-5-6", "Claude Sonnet 5.6", ["low", "medium", "high", "xhigh", "max"]);
+	const s = session({ models: [sonnet, sol], level: "xhigh" }); s.start(); s.open(up);
+	expect(s.rows()[5]).toBe("› Sonnet 5.6 lo md hi xh mx");
 	s.key("right"); s.key("enter"); await flush();
-	expect(s.calls).toEqual([["effort", "xhigh"]]);
-	const x = session({ models: [sol, routed], level: "max" }); x.start(); x.open(down);
-	expect(x.rows()[5]).toBe("› Fable 5.2 lo md hi xh");
-	x.key("right"); x.key("enter"); await flush();
-	expect(x.calls).toEqual([["model", routed], ["effort", "xhigh"]]);
-	const y = session({ models: [sonnet, sol], level: "xhigh" }); y.start(); y.open(down);
-	expect(y.rows()[5]).toBe("› Sol 6.2 lo hi mx");
-	y.key("right"); y.key("enter"); await flush();
-	expect(y.calls).toEqual([["model", sol], ["effort", "max"]]);
+	expect(s.calls).toEqual([["effort", "max"]]);
 });
 
 test("subagents, non-TUI and headless sessions do not subscribe", () => {

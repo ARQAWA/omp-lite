@@ -5,8 +5,7 @@ import data from "./model-picker.json";
 
 const id = model => `${model.provider}/${model.id}`;
 const same = (a, b) => !!a && !!b && id(a) === id(b);
-const claude = model => model?.provider === "anthropic" || model?.identity?.class === "anthropic";
-const levels = model => data.effortOrder.filter(level => !(claude(model) && level === "max") && model?.thinking?.efforts?.includes(level));
+const levels = model => data.effortOrder.filter(level => model?.thinking?.efforts?.includes(level));
 const tag = level => data.effortLabels[level];
 const nearest = (model, effort) => {
 	const list = levels(model);

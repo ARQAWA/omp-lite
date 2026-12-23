@@ -4871,3 +4871,17 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Открыто:** на Terra, Helium и DeepSeek новый текст не гонялся. Windows, VDI и настоящий телефон не проверены. Прогоны `dev/acceptance/{prompts,compaction,wait-offer}` на `medium` не запускались.
 
 **Носители:** `src/modules/rqw-skills/{README.md,skills/{lplan/{SKILL.md,fallback-render.html,scripts/render.js},rqw-skill-design/{SKILL.md,scripts/run.js}}}`, `dev/{DECISIONS.md,agents/README.md,acceptance/{prompts/{README.md,evals.json},compaction/{README.md,evals.json},wait-offer/{README.md,evals.json}}}`, `dev/tests/harness/rqw-skills/{rqw-skills.test.js,rqw-skill-design.test.js,lplan/evals.json}`.
+
+## D-287 — вернуть усилие max моделям Claude в пикере
+
+**Решение:** в `model-picker.js` снят запрет `max` для Claude. Пикер показывает все уровни из `effortOrder`, которые модель отдаёт в `thinking.efforts`. В `task` уровень `max` уже был разрешён. Уровень новой сессии прежний: `xhigh`.
+
+**Заменяет:** D-205.
+
+**Основание:** владелец, 2026-12-24: «добавил мне в пикер и вообще все, что связано с моделями ... на моделях лод-кода выбирать ... макс резинг добавить надо».
+
+**Механика OMP 19.8.8:** `omp models anthropic`: у Opus 5.6, Sonnet 5.6, Fable 5.2 и Haiku 5.5 есть `low,medium,high,xhigh,max`; `packages/catalog/src/effort.ts` (`Effort.Max`).
+
+**Проверка:** `bun test dev/tests`.
+
+**Носители:** `src/modules/rqw-harness-interface/{model-picker.js,README.md}`, `dev/tests/harness/rqw-harness-interface/model-picker.test.js`, `dev/DECISIONS.md`.
