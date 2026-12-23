@@ -40,10 +40,10 @@ test.each([
 
 test("one list of cheap eval models, named in the same order by SKILL.md", () => {
 	expect(RUNNERS.map(runner => `${runner.bin} ${runner.model}`)).toEqual([
-		"omp anthropic/claude-sonnet-5-6:low",
-		"omp openai-codex/gpt-6.1-terra:low",
-		"agy gemini-helium-low",
-		"omp opencode-go/deepseek-v4.1-flash:low",
+		"omp anthropic/claude-sonnet-5-6:medium",
+		"omp openai-codex/gpt-6.1-terra:medium",
+		"agy gemini-helium-medium",
+		"omp opencode-go/deepseek-v4.1-flash:medium",
 	]);
 	const skill = read(join(repoDir, "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md"));
 	const named = RUNNERS.map(runner => skill.indexOf(`\`${runner.model}\``));
@@ -190,7 +190,7 @@ test("workers run without deadlines and BUN_BE_BUN, with a 3 minute ticker", asy
 		}
 		const options = spawn.mock.calls.map(([o]) => o);
 		expect(options.map(o => o.cmd[0])).toEqual(["omp", "agy"]);
-		expect(options[0].cmd).toContain("openai-codex/gpt-6.1-terra:low");
+		expect(options[0].cmd).toContain("openai-codex/gpt-6.1-terra:medium");
 		expect(options[1].cmd).not.toContain("--print-timeout");
 		expect(options.every(o => !("timeout" in o) && o.env.BUN_BE_BUN === undefined)).toBe(true);
 		expect(set.mock.calls.map(c => c[1])).toEqual([180_000, 180_000]);
@@ -222,14 +222,14 @@ test("a batch with no provider moves to the next model; the report keeps full re
 	const which = spyOn(Bun, "which").mockImplementation(bin => bin === "omp" ? "/bin/omp" : null);
 	const spawn = spyOn(Bun, "spawn").mockImplementation(({ cmd, cwd }) => {
 		boxes.push(cwd);
-		const down = cmd.includes("anthropic/claude-sonnet-5-6:low");
+		const down = cmd.includes("anthropic/claude-sonnet-5-6:medium");
 		return { pid: 1, stdout: down ? "" : reply(cwd, cmd.at(-1)), stderr: down ? "No API key found for anthropic." : "", exited: Promise.resolve(down ? 1 : 0) };
 	});
 	try {
 		const { ok, report } = await runEvalSuite(spec, join(repo, "skills/demo/SKILL.md"), { homeSkillsDir: join(root, "none") });
 		expect(ok).toBe(false);
 		expect(spawn).toHaveBeenCalledTimes(8);
-		expect(report.split("\n")[0]).toBe("worker: omp openai-codex/gpt-6.1-terra:low");
+		expect(report.split("\n")[0]).toBe("worker: omp openai-codex/gpt-6.1-terra:medium");
 		expect(report.match(/^## .*/gm)).toEqual([
 			"## works | TRIGGER demo | trigger ok",
 			"## stops | TRIGGER demo | FAIL",

@@ -65,7 +65,7 @@ bun skill://rqw-skill-design/scripts/run.js <SKILL.md> <evals.json>
 
 Run it with `timeout: 0`, without reading its source; options and grading: `references/run-evals.md`. No `bun`: `BUN_BE_BUN=1 omp "$(realpath skill://rqw-skill-design/scripts/run.js)" <SKILL.md> <evals.json>`. For evals, never build prompts, sandboxes or `task` workers yourself.
 
-Every eval, baseline and grader included, runs on one cheap model, the first that answers: `anthropic/claude-sonnet-5-6:low`, `openai-codex/gpt-6.1-terra:low`, `gemini-helium-low` (`agy`), `opencode-go/deepseek-v4.1-flash:low`. Never add a second or stronger model to confirm an eval result.
+Every eval, baseline and grader included, runs on one cheap model, the first that answers: `anthropic/claude-sonnet-5-6:medium`, `openai-codex/gpt-6.1-terra:medium`, `gemini-helium-medium` (`agy`), `opencode-go/deepseek-v4.1-flash:medium`. Never add a second or stronger model to confirm an eval result.
 
 Report: files changed; after a move or removal, size old -> new and one line per moved or removed statement: its new place, the line that repeats it or the user's order; trigger, `PASS`/`FAIL` and evidence per case; baseline delta; the worker model the script printed; what stays unverified.
 

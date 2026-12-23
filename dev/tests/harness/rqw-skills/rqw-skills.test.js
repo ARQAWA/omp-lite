@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const dir = `${import.meta.dir}/../../../../src/modules/rqw-skills`;
 const skillDir = `${dir}/skills/rqw-skill-design`;
@@ -77,23 +78,26 @@ test("lplan SKILL.md and render.js obey contract", async () => {
 	expect(raw).not.toContain("reminder.md");
 	const tmp = mkdtempSync(join(tmpdir(), "lplan-test-"));
 	try {
-		const out = join(tmp, "round-1.html");
+		const out = join(tmp, "lplan-test-round-1.html");
 		const payload = JSON.stringify({
 			round: 1,
-			task: "тест",
+			task: "**тест**",
 			context: "контекст",
 			proposals: [
-				{ proposal: "первый", title: "почему?", rationale: "причина", alternatives: ["вариант А", "вариант Б"] },
-				{ proposal: "второй", title: "зачем?", rationale: "основа", alternatives: ["вариант В"] },
+				{ problem: "беда {{SOLUTION}}", proposal: "первый", solution: "как будет", title: "почему?", rationale: "причина", alternatives: [{ option: "вариант А", good: "плюс А", passed: "минус А" }, { option: "вариант Б", good: "плюс Б", passed: "минус Б" }] },
+				{ problem: "ещё беда", proposal: "второй", solution: "как станет", title: "зачем?", rationale: "основа", alternatives: [{ option: "вариант В", good: "плюс В", passed: "минус В" }] },
 			],
 		});
-		const run = Bun.spawnSync(["bun", `${lplanDir}/scripts/render.js`, out], { stdin: new TextEncoder().encode(payload) });
+		const render = () => Bun.spawnSync(["bun", `${lplanDir}/scripts/render.js`, "test"], { stdin: new TextEncoder().encode(payload), env: { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp } });
+		const run = render();
 		expect(run.exitCode).toBe(0);
 		const html = readFileSync(out, "utf8");
-		expect(html).toContain('id="p1"');
-		expect(html).toContain('id="p2"');
-		expect(html).not.toMatch(/<details\b[^>]*\bopen\b/i);
-		expect(html).toContain("function openTarget()");
+		expect(run.stdout.toString().trim()).toBe(`${pathToFileURL(out).href}\n1. первый\n2. второй`);
+		expect(html.match(/<section class="proposal"/g)).toHaveLength(2);
+		for (const text of ["<title>тест</title>", "<h1><strong>тест</strong></h1>", "беда {{SOLUTION}}", "как будет", "ещё беда", "как станет", "вариант Б", "плюс Б", "минус Б", "вариант В"]) expect(html).toContain(text);
+		expect(html).not.toContain("<details");
+		for (const button of ["назад", "дальше"]) expect(html).toContain(`>${button}</button>`);
+		expect(render().stdout.toString()).toStartWith(`${pathToFileURL(join(tmp, "lplan-test-round-1-2.html")).href}\n`);
 	} finally {
 		rmSync(tmp, { recursive: true, force: true });
 	}

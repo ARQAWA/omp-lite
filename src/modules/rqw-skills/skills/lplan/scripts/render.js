@@ -2,16 +2,21 @@
 "use strict";
 
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 
-const out = process.argv[2];
-if (!out) { console.error("Missing output path"); process.exit(1); }
+const tag = process.argv[2] ?? "";
+if (!/^[\p{L}\p{N}_-]+$/u.test(tag)) { console.error("Usage: render.js <tag>, a short name of the task, not a path"); process.exit(1); }
 
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const fmt = s => esc(s).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
-const paras = s => String(s).trim().split(/\r?\n\s*\r?\n/).map(p => `<p>${fmt(p.trim()).replace(/\r?\n/g, "<br>")}</p>`).join("\n        ");
-const put = (tpl, key, val) => tpl.split(`{{${key}}}`).join(String(val));
+const fmt = s => esc(s).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>").replace(/\r?\n/g, "<br>");
+const paras = s => String(s).trim().split(/\r?\n\s*\r?\n/).map(p => `<p>${fmt(p.trim())}</p>`).join("\n        ");
+// One pass per level: a {{...}} inside the user's own text stays text.
+const fill = (tpl, values) => tpl.replace(/\{\{(\w+)\}\}/g, (mark, key) => {
+	if (!(key in values)) throw new Error("Unreplaced placeholder " + mark);
+	return values[key];
+});
 
 const data = JSON.parse(fs.readFileSync(0, "utf8"));
 if (!Number.isInteger(data.round) || data.round < 1) throw new Error("Invalid round");
@@ -20,36 +25,30 @@ if (typeof data.context !== "string" || !data.context.trim()) throw new Error("I
 if (!Array.isArray(data.proposals) || !data.proposals.length) throw new Error("Invalid proposals");
 
 const tpl = fs.readFileSync(path.join(__dirname, "..", "fallback-render.html"), "utf8").replace(/<!--[\s\S]*?-->\s*/g, "");
-const secMatch = tpl.match(/<section class="proposal"[\s\S]*?<\/section>/);
-const liMatch = secMatch?.[0].match(/<li><span class="letter">[\s\S]*?<\/li>/);
-if (!secMatch || !liMatch) throw new Error("Template markers missing");
+const section = tpl.match(/<section class="proposal"[\s\S]*?<\/section>/)?.[0];
+const item = section?.match(/<li><span class="letter">[\s\S]*?<\/li>/)?.[0];
+if (!item) throw new Error("Template markers missing");
 
-const sections = data.proposals.map((p, idx) => {
-	if (!p || typeof p.proposal !== "string" || !p.proposal.trim() || typeof p.title !== "string" || !p.title.trim() || typeof p.rationale !== "string" || !p.rationale.trim()) {
+const proposals = data.proposals.map((p, idx) => {
+	if (!p || [p.problem, p.proposal, p.solution, p.title, p.rationale].some(text => typeof text !== "string" || !text.trim())) {
 		throw new Error("Invalid proposal #" + (idx + 1));
 	}
-	if (!Array.isArray(p.alternatives) || !p.alternatives.length || p.alternatives.length > 26 || p.alternatives.some(a => typeof a !== "string" || !a.trim())) {
+	if (!Array.isArray(p.alternatives) || !p.alternatives.length || p.alternatives.length > 26 || p.alternatives.some(a => [a?.option, a?.good, a?.passed].some(text => typeof text !== "string" || !text.trim()))) {
 		throw new Error("Invalid alternatives in proposal #" + (idx + 1));
 	}
-	const items = p.alternatives.map((a, i) => put(put(liMatch[0], "LETTER", String.fromCharCode(65 + i)), "ALTERNATIVE", fmt(a))).join("\n          ");
-	let sec = secMatch[0].split(liMatch[0]).join(items).split("<p>{{RATIONALE}}</p>").join(paras(p.rationale));
-	for (const [k, v] of [["N", idx + 1], ["PROPOSAL", fmt(p.proposal)], ["BACKGROUND_TITLE", fmt(p.title)]]) sec = put(sec, k, v);
-	return sec;
-}).join("\n\n  ");
+	const alternatives = p.alternatives.map((a, i) => fill(item, { LETTER: String.fromCharCode(65 + i), OPTION: fmt(a.option), GOOD: fmt(a.good), PASSED: fmt(a.passed) }));
+	return fill(section.replace(item, "{{ALTERNATIVES}}"), {
+		PROBLEM: fmt(p.problem), PROPOSAL: fmt(p.proposal), SOLUTION: fmt(p.solution), RATIONALE: paras(p.rationale), BACKGROUND_TITLE: fmt(p.title), ALTERNATIVES: alternatives.join("\n      "),
+	});
+});
 
-let html = tpl.split(secMatch[0]).join(sections);
-for (const [k, v] of [["ROUND", data.round], ["TASK", esc(data.task)], ["ONE_SENTENCE_CONTEXT", fmt(data.context)]]) html = put(html, k, v);
+const html = fill(tpl.replace(section, "{{PROPOSALS}}"), {
+	TITLE: esc(data.task.replace(/\*\*|`/g, "")), TASK: fmt(data.task), ONE_SENTENCE_CONTEXT: fmt(data.context), ROUND: data.round, PROPOSALS: proposals.join("\n\n  "),
+});
 
-const count = re => (html.match(re) || []).length;
-if (/\{\{(?:TASK|ROUND|ONE_SENTENCE_CONTEXT|N|PROPOSAL|BACKGROUND_TITLE|RATIONALE|LETTER|ALTERNATIVE|PLACEHOLDER)\}\}/.test(html)) throw new Error("Unreplaced placeholder");
-if (/<details\b[^>]*\bopen\b/i.test(html)) throw new Error("Details must start collapsed");
-if (!html.includes("function openTarget()")) throw new Error("Missing openTarget script");
-if (count(/<section class="proposal"/g) !== data.proposals.length || count(/<details>/g) !== data.proposals.length || count(/<\/details>/g) !== data.proposals.length) {
-	throw new Error("Proposal/details count mismatch");
-}
-for (let i = 1; i <= data.proposals.length; i++) if (!html.includes(`id="p${i}"`)) throw new Error("Missing anchor #p" + i);
-
-fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-fs.writeFileSync(out, html, "utf8");
-const base = pathToFileURL(path.resolve(out)).href;
-for (let i = 1; i <= data.proposals.length; i++) console.log(`${i}: ${base}#p${i}`);
+// A name already taken belongs to an earlier page whose link must keep working.
+const name = path.join(os.tmpdir(), `lplan-${tag}-round-${data.round}`);
+let out = `${name}.html`;
+for (let i = 2; fs.existsSync(out); i++) out = `${name}-${i}.html`;
+fs.writeFileSync(out, html, { flag: "wx" });
+console.log([pathToFileURL(out).href, ...data.proposals.map((p, i) => `${i + 1}. ${p.proposal}`)].join("\n"));

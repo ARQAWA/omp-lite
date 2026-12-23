@@ -7,10 +7,10 @@ import { parseArgs } from "node:util";
 
 // Evals run on one cheap model: the first that answers takes the whole batch.
 export const RUNNERS = [
-	{ bin: "omp", model: "anthropic/claude-sonnet-5-6:low" },
-	{ bin: "omp", model: "openai-codex/gpt-6.1-terra:low" },
-	{ bin: "agy", model: "gemini-helium-low" },
-	{ bin: "omp", model: "opencode-go/deepseek-v4.1-flash:low" },
+	{ bin: "omp", model: "anthropic/claude-sonnet-5-6:medium" },
+	{ bin: "omp", model: "openai-codex/gpt-6.1-terra:medium" },
+	{ bin: "agy", model: "gemini-helium-medium" },
+	{ bin: "omp", model: "opencode-go/deepseek-v4.1-flash:medium" },
 ];
 
 // Stock `bash` cuts the middle out of output above 50 KB (`tools.artifactSpillThreshold`).
