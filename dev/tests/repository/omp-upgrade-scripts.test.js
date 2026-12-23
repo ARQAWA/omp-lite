@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installRuntime } from "../../agents/omp-upgrade/scripts/install.js";
 import { checkArtifacts } from "../../agents/omp-upgrade/scripts/check.js";
-import { roleDrift } from "../../agents/omp-upgrade/scripts/verify.js";
+import { roleDrift, runtimeDrift } from "../../agents/omp-upgrade/scripts/verify.js";
 
 const rd = (d, f) => readFileSync(join(d, f), "utf8"), rj = (d, f) => JSON.parse(rd(d, f));
 const rm = (d, f = "") => rmSync(join(d, f), { recursive: true, force: true });
@@ -28,6 +28,10 @@ describe("omp-upgrade scripts", () => {
 	test("verify roleDrift", () => {
 		expect(roleDrift({ default: "a/s", web: "o/l" }, { default: "g/n", web: "o/l" })).toBe(false);
 		expect(roleDrift({ default: "a/s", web: "o/l" }, { default: "g/n", web: "other" })).toBe(true);
+	});
+	test("verify runtimeDrift skips the personal keys of the machine", () => {
+		const list = { "a.b": { value: 1 }, personal: { value: [] } }, live = b => ({ "a.b": { value: b }, personal: { value: ["mine"] } });
+		expect([runtimeDrift({ a: { b: 1 } }, list, live(1)), runtimeDrift({ a: { b: 1 } }, list, live(2))]).toEqual([[], ["a.b"]]);
 	});
 	test("check.js", () => {
 		const wt = join(root, "2w"), up = join(root, "2u"), chk = () => checkArtifacts({ repo: wt, up });

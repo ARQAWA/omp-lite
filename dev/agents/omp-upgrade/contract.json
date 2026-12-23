@@ -1,5 +1,5 @@
 {
-	"snapshotModel": "anthropic/claude-sonnet-5-5",
+	"snapshotModel": "anthropic/claude-sonnet-5-6",
 	"guard": {
 		"reference": "src/modules/rqw-base-tools/rqw-base-tools.reference.json",
 		"texts": "src/modules/rqw-base-tools/rqw-base-tools.texts.json"

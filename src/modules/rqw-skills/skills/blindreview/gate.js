@@ -74,11 +74,13 @@ export async function takeOrder(order) {
 
 export async function gate({ model = "anthropic/claude-opus-5-6:medium", order, ...fields }) {
 	const { session, words } = await takeOrder(order);
-	await write("local://gate-order.md", words);
+	// Two reviews at once must not share the file.
+	const orderFile = `local://gate-order-${crypto.randomUUID()}.md`;
+	await write(orderFile, words);
 	// The harness rejects a cell that quotes `agent(`, so such words arrive as a `local://` file.
 	if (fields.scope?.startsWith("local://")) fields.scope = await read(fields.scope);
 	const source = session === "none" ? " (typed by the author, not the whole order)" : "";
-	const head = Object.entries({ session, order: `local://gate-order.md${source}`, ...fields });
+	const head = Object.entries({ session, order: `${orderFile}${source}`, ...fields });
 	const rules = await Bun.file(`${import.meta.dir}/reviewer.md`).text();
 	const task = `${head.map(([key, value]) => `${key}: ${value}`).join("\n")}\n\n${rules}`;
 	const spawned = await tool.task({ context: "acceptance review", tasks: [{ name: "BlindReview", model, solutionSpace: "fixed procedure", task }] });

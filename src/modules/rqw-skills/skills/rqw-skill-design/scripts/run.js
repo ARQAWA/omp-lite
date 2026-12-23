@@ -123,7 +123,7 @@ function findRepoRoot(start) {
 // An eval input path is relative to the repo root or to the skill folder.
 const findInput = (rel, repoRoot, skillDir) => [repoRoot, skillDir].map(base => join(base, rel)).find(path => existsSync(path));
 
-export function checkSkill(skillPath, spec, oldChars = 0) {
+export function checkSkill(skillPath, spec) {
 	const dir = dirname(resolve(skillPath));
 	const raw = readFileSync(skillPath, "utf8");
 	const { name = "", description = "" } = parseFrontmatter(raw);
@@ -133,9 +133,7 @@ export function checkSkill(skillPath, spec, oldChars = 0) {
 	};
 	rule(KEBAB.test(name) && name.length <= 64 && name === basename(dir), "name: kebab-case, up to 64 chars, same as the folder");
 	rule(description && description.length <= 1024, "description: 1-1024 chars, now " + String(description).length);
-	// A fatter old skill may still shrink.
-	const limit = Math.max(20_000, oldChars);
-	rule(raw.split("\n").length <= 500 && raw.length <= limit, "size: up to 500 lines and " + limit + " chars, now " + raw.length);
+	rule(raw.split("\n").length <= 500 && raw.length <= 20_000, "size: up to 500 lines and 20000 chars, now " + raw.length);
 	// Only this skill's own references: `references/x.md` or `skill://<name>/references/x.md`, not a longer path.
 	const references = /(?:skill:\/\/([\w-]+)\/|(?<![\w./-]))(references\/[\w./-]+?\.md)(?::(\d+)-(\d+))?/g;
 	for (const [link, other, file, start = 1, end = start] of raw.matchAll(references)) {
@@ -387,7 +385,7 @@ if (import.meta.main) {
 	const skillPath = realpathSync(skillArg);
 	const spec = evalsPath ? JSON.parse(readFileSync(evalsPath, "utf8")) : null;
 	const oldChars = oldSize(skillPath, values.old);
-	const problems = checkSkill(skillPath, spec, oldChars);
+	const problems = checkSkill(skillPath, spec);
 	console.log(problems.join("\n") || "check: ok");
 	const chars = readFileSync(skillPath, "utf8").length;
 	if (oldChars === null) console.log(`старой версии нет, size: ${chars}${chars > THIN_CHARS ? "; новый скилл: пройди Size" : ""}`);

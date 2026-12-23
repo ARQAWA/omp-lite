@@ -41,7 +41,8 @@ async function run(transcripts, file, fields = {}, files = {}) {
 		print: () => {},
 	});
 	await gate({ repo: "/repo", base: "abc", scope: "all", work: "git", outside: "none", ...fields });
-	return { order: written["local://gate-order.md"], ...spawned[0].tasks[0] };
+	const [[path, order]] = Object.entries(written);
+	return { path, order, ...spawned[0].tasks[0] };
 }
 const blocks = async (name, entries) => {
 	const file = join(root, `${name}/S.jsonl`);
@@ -76,7 +77,7 @@ test("a long owner answer keeps the replies it refers to, and nothing the author
 	]);
 	expect(spawned.model).toBe("anthropic/claude-opus-5-6:medium");
 	expect(spawned.agent).toBeUndefined();
-	expect(spawned.task).toStartWith(`session: ${file}\norder: local://gate-order.md\nrepo: /repo\nbase: abc\n`);
+	expect(spawned.task).toStartWith(`session: ${file}\norder: ${spawned.path}\nrepo: /repo\nbase: abc\n`);
 	expect(spawned.task).toContain(await text("reviewer.md"));
 });
 
@@ -147,11 +148,16 @@ test("a manual order needs a session without owner words and is labelled as the 
 	const orphan = join(root, "omp-task-x/B.jsonl");
 	const transcripts = { [orphan]: chain(user("поручение автора", { attribution: "agent" })) };
 	for (const file of [orphan, ""]) {
-		const { task, order } = await run(transcripts, file, { order: "owner: сделай X" });
+		const { task, order, path } = await run(transcripts, file, { order: "owner: сделай X" });
 		expect(order).toBe("owner: сделай X");
-		expect(task).toStartWith("session: none\norder: local://gate-order.md (typed by the author, not the whole order)\n");
+		expect(task).toStartWith(`session: none\norder: ${path} (typed by the author, not the whole order)\n`);
 		await expect(run(transcripts, file)).rejects.toThrow("pass `order`");
 	}
+});
+
+test("two reviews of one session do not share the order file", async () => {
+	const first = await run({}, "", { order: "owner: A" }), second = await run({}, "", { order: "owner: B" });
+	expect(first.path).not.toBe(second.path);
 });
 
 test("a scope quoting agent() arrives as a file and still starts, on the model asked for", async () => {

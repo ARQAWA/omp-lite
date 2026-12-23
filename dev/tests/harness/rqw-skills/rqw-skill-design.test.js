@@ -78,7 +78,8 @@ test("every run prints the size, past 8000 growth or a new skill only warns, and
 	const skill = folder => join(repo, folder, "demo/SKILL.md");
 	const thin = [0, "check: ok\nthin: 8500 -> 8600, пройди Size"];
 	expect([check(skill("grow")), check(skill("now"), "--old=HEAD:was/demo")]).toEqual([thin, thin]);
-	expect([check(skill("small")), check(skill("fat"))]).toEqual([[0, "check: ok\nsize: 100 -> 7000"], [0, "check: ok\nsize: 21000 -> 20500"]]);
+	expect(check(skill("small"))).toEqual([0, "check: ok\nsize: 100 -> 7000"]);
+	expect(check(skill("fat"))).toEqual([1, expect.stringContaining("size: up to 500 lines and 20000 chars, now 20500")]);
 	expect(check(outside)).toEqual([0, "check: ok\nстарой версии нет, size: 8600; новый скилл: пройди Size"]);
 	put(root, { "thin/outside/demo/SKILL.md": sized(100) });
 	expect(check(outside)).toEqual([0, "check: ok\nстарой версии нет, size: 100"]);

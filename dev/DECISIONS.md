@@ -4801,3 +4801,23 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Открыто:** падение участника посреди круга вживую не проверено. Остальное принятое (общий `local://gate-order.md`, предел 20 000 в `run.js`, Opus 5.5 в `dev/acceptance/compaction`, Sonnet 5.5 в `snapshotModel` и `composer()`) ждёт слова владельца: заказ был проверить и свести, не чинить. Участников в `task` держит на чтении только текст, как и в `blindreview`. Windows и VDI не проверены. В `agy` скилл не поставляется.
 
 **Носители:** `install.manifest.json`, `src/modules/{README.md,rqw-skills/{README.md,blindreview.md,skills/{blindreview/gate.js,consensus/{SKILL.md,consensus.js,member.md}}}}`, `dev/{DECISIONS.md,agents/omp-upgrade/contract.json}`, `dev/tests/{install/manifest.test.js,harness/rqw-skills/{rqw-skills.test.js,rqw-skill-design.test.js,consensus/{consensus.test.js,evals.json}}}`.
+
+## D-284 — хвосты сессии по консенсусу моделей
+
+**Решение:**
+1. `rqw-skill-design/scripts/run.js`: предел размера снова твёрдый, 20 000 знаков для любого скилла. Параметр `oldChars` у `checkSkill` убран, предупреждение `thin:` прежнее.
+2. `blindreview/gate.js`: файл заказа свой на каждый запуск, `local://gate-order-<id>.md`. Раньше две приёмки разом с вписанным вручную `order` читали один файл, и одна получала чужой заказ.
+3. `dev/acceptance/compaction/evals.json`: модель `opus` теперь `anthropic/claude-opus-5-6`.
+4. `dev/agents/omp-upgrade`: `snapshotModel` и модель `composer()` теперь `claude-sonnet-5-6`. Причина оставить 5.5 («19.5.1 не знает 5.6») кончилась вместе с тем апгрейдом.
+5. `dev/agents/omp-upgrade/scripts/verify.js`: `--runtime` сверяет только настройки из наших фрагментов (`runtimeDrift`). Раньше сверял все, что знает OMP, и личный ключ `skills.manualSkills` из D-272 ронял ворота: 242 из 243. Цена: ключ, убранный из фрагментов, но оставшийся в живом конфиге, эта строка больше не замечает.
+
+**Заменяет:** D-276 п. 1 в части `max(20 000, старый размер)`; D-264 в части `snapshotModel`, `composer()` и `opus` в эвалах `dev/acceptance/compaction`; «Открыто» в D-282 про общий `local://gate-order.md` и в D-283 про эти четыре пункта.
+
+**Основание:** пункты 1-4: консенсус Opus 5.6 `xhigh`, Fable 5.2 `xhigh`, Neon `xhigh` и Carbon `high` (D-283); владелец, 2026-12-23: «да, исправляй все четыре пункта и доведи до конца». Пункт 5: вторая независимая проверка всей сессии, те же четверо и Astra 6.3 `medium`, с планом доведения; владелец в том же сообщении: «пусть они независимо все проверят и предложат свой план доведения работы до конца». Владельцу раньше обещано: «старый предел в 20000 был и раньше, его не трогаю» и «скрипты апгрейда и проверок тоже» на 5.6.
+
+**Проверка:** `bun test dev/tests` 206 из 206; `verify.js --runtime --no-tests` после установки 243 из 243, `composer` PASS; `check: ok` у обоих скиллов. Тексты `SKILL.md` не менялись, эвалы не гонялись. Живой прогон `dev/acceptance/compaction` на Opus 5.6 не запускался.
+- Вторая проверка: Opus 5.6, Fable 5.2 и Neon `xhigh`, Carbon `high`, Astra 6.3 `medium`, одно задание (скилл `consensus`, в `member.md` на этот прогон дописан «план доведения»), четыре круга, согласие всех по всем десяти номерам. Приняты: пункт 5; неверные слова владельцу про VDI (харнес туда приносит `OMP CLI: Update` на 0.0.34, новый VSIX не нужен); запись про `council` ниже. Сняты: порядок действий в случае 5 эвалов промптов (в шести сохранённых прогонах правка шла после «да»); двойная выгрузка старой версии в `run.js` (вся проверка 0,1 с).
+
+**Открыто:** скилл второго мнения до начала работы (`council`, 2 SP), третий кусок плана «трибунал и консилиум», ждёт слова владельца.
+
+**Носители:** `src/modules/rqw-skills/{README.md,blindreview.md,skills/{blindreview/gate.js,rqw-skill-design/scripts/run.js}}`, `dev/{DECISIONS.md,acceptance/compaction/evals.json,agents/omp-upgrade/{contract.json,scripts/{lib,verify}.js}}`, `dev/tests/{repository/omp-upgrade-scripts.test.js,harness/rqw-skills/{rqw-skill-design.test.js,blindreview/blindreview.test.js}}`.

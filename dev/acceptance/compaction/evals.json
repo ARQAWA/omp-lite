@@ -17,7 +17,7 @@
 		"luna": ["openai-codex/gpt-6-luna", "max"],
 		"haiku": ["anthropic/claude-haiku-5-5", "xhigh"],
 		"deepseek": ["opencode-go/deepseek-v4.1-flash", "max"],
-		"opus": ["anthropic/claude-opus-5-5", "medium"],
+		"opus": ["anthropic/claude-opus-5-6", "medium"],
 		"fable": ["anthropic/claude-fable-5-2", "low"],
 		"sonnet": ["anthropic/claude-sonnet-5-6", "high"],
 		"terra": ["openai-codex/gpt-6.1-terra", "high"]

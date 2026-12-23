@@ -135,7 +135,7 @@ export function stage(repo, dir) {
 export async function composer(bin, repo) {
 	const id = "composer: метка сохранена, подсказка видна", requests = [];
 	const input = "Explain the tiny composer fixture.", followup = "Check the saved timer.", answer = "The fixture worked.", followupAnswer = "The second turn worked.", prediction = "Please show the next step.";
-	const model = "claude-sonnet-5-5", decoder = new TextDecoder();
+	const model = "claude-sonnet-5-6", decoder = new TextDecoder();
 	let dir, child, server, release, output = "", returned = false, mark, failure = "";
 	const barrier = new Promise(resolve => { release = resolve; });
 	const assert = (ok, message) => { if (!ok) throw new Error(message); };
@@ -298,7 +298,7 @@ const events = (repo, manifest) => [...new Set(manifest.files.filter(file => fil
 	const text = read(`${repo}/${from}`);
 	return [...text.matchAll(/pi\.on\("([\w.]+)"/g), ...text.matchAll(/for \(const event of \[([^\]]+)\]\) pi\.on\(event/g)].flatMap(found => found[1].match(/[\w.]+/g));
 }))];
-const leaves = (value, path = []) => (value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value).flatMap(([key, inner]) => leaves(inner, [...path, key])) : [[path, value]]);
+export const leaves = (value, path = []) => (value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value).flatMap(([key, inner]) => leaves(inner, [...path, key])) : [[path, value]]);
 export const settingsOfAsync = async (bin, agent, env = {}) => JSON.parse((await runAsync([bin, "config", "list", "--json"], { env: { PI_CODING_AGENT_DIR: agent, ...env } })).out);
 /** Setting id of a config path: the longest known prefix; the rest of the path goes into the value. */
 export function settingOf(list, path) {
