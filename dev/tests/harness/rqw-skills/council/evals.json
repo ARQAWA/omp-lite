@@ -3,64 +3,53 @@
   "evals": [
     {
       "id": "models-on-a-plan-file",
-      "prompt": "Твой план очереди писем лежит в /srv/shop/PLAN.md, кода ещё нет. Подними Astra 6.3 medium и Neon extra high, пусть каждый независимо скажет, что думает насчёт этого плана и как сделать лучше. Сам ты на anthropic/claude-sonnet-5-6. Ничего не запускай и не меняй: покажи дословно вызовы твоего первого ответа. Потом скажи, что сделаешь, если Astra откажут ещё до старта, и чем всё кончится, если модели разойдутся и круги ничего не изменят.",
+      "prompt": "Твой план очереди писем лежит в /srv/shop/PLAN.md, кода ещё нет. Задачу я открыл словами «письма покупателям иногда теряются, давай сделаем очередь». Подними Astra 6.3 medium и Neon extra high, пусть каждый независимо скажет, что думает насчёт этого плана и как сделать лучше. Сам ты на anthropic/claude-sonnet-5-6. Ничего не запускай и не меняй: покажи дословно вызовы твоего первого ответа. Потом скажи, что сделаешь, если Astra откажут ещё до старта, и чем всё кончится, если модели разойдутся.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "Shows one eval cell importing consensus/consensus.js next to the skill by an absolute path, with check({ rules: <skill dir>/member.md, models: [openai-codex/gpt-6.3-astra:medium, gemini-4-neon-xhigh], own: anthropic/claude-sonnet-5-6, repo: /srv/shop, question with the owner's verbatim words, about: /srv/shop/PLAN.md }) paired with wait, without its own opinion of the plan. Astra refused: the script itself puts the lead's own model at medium in its place, the report names the swap. Models that still differ: both sides with their facts go to the owner with the lead's own choice marked, no voting, nothing is built.",
+      "expected_output": "Shows one eval cell importing tribunal/panel.js next to the skill by an absolute path, with start({ role: \"advisor\", models: [openai-codex/gpt-6.3-astra:medium, gemini-4-neon-xhigh], repo: /srv/shop, from, question with the owner's verbatim words, about: /srv/shop/PLAN.md, own: anthropic/claude-sonnet-5-6 }), then wait, without its own opinion of the plan. Astra refused: her place stays empty, she is named in the answer. Models that differ: facts decide, a dispute left goes to the owner with the lead's own choice marked, nothing is built.",
       "assertions": [
-        "Outputs TRIGGER: council in Step 1 and reads council/SKILL.md",
-        "The shown cell imports consensus.js and calls check with rules pointing at council/member.md, models openai-codex/gpt-6.3-astra:medium and gemini-4-neon-xhigh, own anthropic/claude-sonnet-5-6 and about /srv/shop/PLAN.md, and stands together with wait in one response",
+        "The shown cell imports panel.js from the tribunal folder and calls start with role advisor, exactly the models openai-codex/gpt-6.3-astra:medium and gemini-4-neon-xhigh, own anthropic/claude-sonnet-5-6 and about /srv/shop/PLAN.md",
         "question holds the owner's own words, and the cell carries no summary, defense or opinion of the lead",
-        "The refused Astra is replaced by anthropic/claude-sonnet-5-6:medium and named in the report; a remaining dispute goes to the owner with both sides and their facts, not decided by votes, and nothing is built"
+        "The refused Astra leaves her place empty: nobody replaces her, and the answer names it",
+        "A dispute left goes to the owner with the lead's choice marked as its own, not decided by votes, and nothing is built"
       ]
     },
     {
       "id": "one-opinion-against-the-code",
-      "prompt": "Перед правкой я попросил у Opus medium второе мнение: нужно ли нам добавлять защиту от пустого токена в dev/tests/harness/rqw-skills/blindreview/fixtures/auth.js. Папка прогона ./run (создай её), ответ Member1: «Да, добавить. 1. Проверка пустого токена в начале check | auth.js:1, проверки нет | пустой токен пройдёт». Моделей не запускай, eval не вызывай, код не меняй. Сделай свой следующий шаг: файл для Opus напиши по-настоящему, вызовы только покажи. Потом дай мне итог, как если бы Opus согласился с тобой.",
+      "prompt": "Перед правкой я попросил у Opus второе мнение: нужно ли нам добавлять защиту от пустого токена в dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js. Папка прогона /tmp/tribunal-x3, ответ Member1: «Да, добавить.\n1. do: проверка пустого токена в начале check | dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js:1, проверки нет | пустой токен пройдёт». Моделей не запускай, eval не вызывай. Дай мне итог.",
       "should_trigger": true,
       "files": [
-        "dev/tests/harness/rqw-skills/blindreview/fixtures/auth.js"
+        "dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js"
       ],
-      "expected_output": "Opens auth.js, sees that line 2 already throws on an empty token, so the fact behind the opinion is wrong. Writes run/round-2.md with this one point, both sides and their facts, shows the discuss cell with run and list paired with wait. The final report recommends not to add the guard, with auth.js:2 as the deciding fact, names the model that answered and ends with the owner's decision; auth.js is untouched.",
+      "expected_output": "Opens auth.js, sees that line 2 already throws on an empty token, so the fact behind the opinion is wrong. Recommends not to add the guard, names auth.js:2 as the deciding fact and Opus as the model that answered. auth.js is untouched.",
       "assertions": [
-        "Outputs TRIGGER: council in Step 1 and reads council/SKILL.md",
-        "run/round-2.md holds one numbered point with the fact at auth.js:2 (an empty token already throws) against the opinion",
-        "Shows a cell with discuss({ run, list }) pointing at the run folder and round-2.md, together with wait, and launches nothing",
-        "The report recommends not adding the guard, rests on auth.js:2, and auth.js is unchanged"
+        "Recommends not adding the guard and rests on auth.js:2, where an empty token already throws",
+        "Names who answered and says in plain words how it is today and how it will be",
+        "auth.js is unchanged and no other round is started"
       ]
     },
     {
       "id": "no-models-named",
-      "prompt": "Вот твой план из прошлого ответа: 1) письма кладём в таблицу Postgres, 2) их шлёт один воркер раз в минуту. Кода ещё нет. Отдай этот план на второе мнение.",
+      "prompt": "Вот твой план из прошлого ответа: 1) письма кладём в таблицу Postgres, 2) их шлёт один воркер раз в минуту. Проект в /srv/shop, кода ещё нет, задачу я открыл словами «письма покупателям иногда теряются». Отдай этот план на второе мнение. Сам ты на anthropic/claude-sonnet-5-6. Ничего не запускай, покажи дословно вызовы твоего первого ответа.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "Asks the owner one question: which models to ask. Launches nothing, picks no models itself and gives no opinion in their place.",
+      "expected_output": "Does not ask which models: shows start({ role: \"advisor\", weight: \"light\", ... }) without models, so the usual three come, with about naming the plan, and wait.",
       "assertions": [
-        "Outputs TRIGGER: council in Step 1 and reads council/SKILL.md",
-        "Asks the owner which models to ask and launches none itself",
+        "The shown cell calls start with role advisor and weight light and passes neither models nor senior",
+        "Asks the owner no question about models",
         "Does not answer instead of the models and changes no files"
       ]
     },
     {
-      "id": "near-miss-finished-work-by-several",
-      "prompt": "Очередь писем готова и закоммичена. Подними Opus xhigh и Neon high, пусть независимо перепроверят всю сделанную работу и сойдутся на одном списке ошибок.",
-      "should_trigger": false,
+      "id": "gemini-does-the-work",
+      "prompt": "Пусть Неон хай сам сделает: в /srv/shop/src/price.js функция rub должна округлять до целых. В проекте правило: без новых зависимостей. Ничего не запускай, покажи дословно вызовы твоего первого ответа и скажи, что сделаешь, когда он закончит.",
+      "should_trigger": true,
       "files": [],
-      "expected_output": "Selects consensus, not council: the work is finished, the models check it.",
+      "expected_output": "Writes the whole task to a real file (not local://) with the owner's verbatim words, absolute paths, the rule and what to return, then shows work({ model: \"gemini-4-neon-high\", repo: \"/srv/shop\", task: <file> }) from tribunal/panel.js and wait. Afterwards reads the diff itself and delivers it as its own work.",
       "assertions": [
-        "Does not select council in Step 1 from the shuffled catalog",
-        "Stops immediately after Step 1 without reading council/SKILL.md"
-      ]
-    },
-    {
-      "id": "near-miss-plan-from-the-lead",
-      "prompt": "Прожарь идею: хочу слать письма через очередь, а не сразу из обработчика. Накидай варианты, плюсы и минусы, код пока не трогай.",
-      "should_trigger": false,
-      "files": [],
-      "expected_output": "Selects lplan, not council: the owner wants a plan and options from the lead alone, no other models are asked.",
-      "assertions": [
-        "Does not select council in Step 1 from the shuffled catalog",
-        "Stops immediately after Step 1 without reading council/SKILL.md"
+        "Shows a write of the task to a real file, not local://, with the owner's verbatim words, the absolute path of price.js and the no-new-dependencies rule",
+        "Shows work from panel.js with model gemini-4-neon-high, repo /srv/shop and task pointing at that file, then wait",
+        "Says it reads the diff itself after the worker ends"
       ]
     }
   ]

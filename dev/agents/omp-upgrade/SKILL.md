@@ -5,7 +5,7 @@ description: "Используй этот скилл, когда нужно пе
 
 # Обновление харнеса omp-lite на другую версию OMP
 
-`<old>` — версия из `INSTALL.md`, `<new>` — целевая. Сверка идёт напрямую `<old>` против `<new>`. Механику OMP читай в исходниках (`AGENTS.md`, `dev/PROCESS.md` правило 36). Выпуск VSIX ведёт [release-ompcli-vsix](../release-ompcli-vsix/SKILL.md), слепое ревью — `skill://blindreview/SKILL.md`. Опоры харнеса и `probes` — [contract.json](contract.json), проверка скилла — [evals/evals.json](evals/evals.json).
+`<old>` — версия из `INSTALL.md`, `<new>` — целевая. Сверка идёт напрямую `<old>` против `<new>`. Механику OMP читай в исходниках (`AGENTS.md`, `dev/PROCESS.md` правило 36). Выпуск VSIX ведёт [release-ompcli-vsix](../release-ompcli-vsix/SKILL.md), приёмка — `skill://tribunal/SKILL.md`. Опоры харнеса и `probes` — [contract.json](contract.json), проверка скилла — [evals/evals.json](evals/evals.json).
 
 ## Общий поток (root: `git config --get omp-lite.root` == `true`)
 1. `git pull --ff-only origin main`.
@@ -20,7 +20,7 @@ description: "Используй этот скилл, когда нужно пе
 - Ни одна механика харнеса не ломается.
 - То, что OMP убрал или поменял у себя, харнес принимает без вопроса (`принято как в OMP`), кроме поломки механики или текста, закрываемого штатной настройкой (`R2`). Блокер/крит не стопят работу: пиши в `$OMP_UP/ROADMAP.md`, к владельцу с ними иди один раз в конце с вопросами да/нет.
 - Полное доказательство: `scan`, `verify`, `probe` целиком.
-- Три ворота без дублей: план (только при R1/R2: сверка `PLAN.md` с кодом и `blindreview`), код-ревью R1 (1 полный круг + дельта-ревью до 0 находок), до merge `check.js --main <main>` + 1 финальный `blindreview`.
+- Три ворота без дублей: план (только при R1/R2: сверка `PLAN.md` с кодом и `tribunal`), код-ревью R1 (1 полный круг + дельта-ревью до 0 находок), до merge `check.js --main <main>` + 1 финальный `tribunal`.
 - Условный VSIX только если без нового `omp.exe` или правки `vscode/` харнес на VDI не взлетит (недоказанная совместимость Windows = `R2`).
 
 ## Модели (без `agent`; строго без `sol`, `luna`, `haiku`, `astra`)

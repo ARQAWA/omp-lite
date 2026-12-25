@@ -1,6 +1,6 @@
 ---
 name: lplan
-description: "Use this skill when the user wants pre-implementation planning, option analysis, or a choice of what to build and how before any code changes: 'lplan', 'планерка'/'планёрка', 'прожарка' ('прожарь задачу/идею'), 'планирование', 'спланируй', 'подготовка', pre-build 'ресерч' and 'аналитика' of approaches. Not for factual Q&A, web lookups, root-cause debugging without design choices, trivial single-path edits, review of finished work (blindreview), or skill audits (rqw-skill-design)."
+description: "Use this skill when the user wants pre-implementation planning, option analysis, or a choice of what to build and how before any code changes: 'lplan', 'планерка'/'планёрка', 'прожарка' ('прожарь задачу/идею'), 'планирование', 'спланируй', 'подготовка', pre-build 'ресерч' and 'аналитика' of approaches. Not for factual Q&A, web lookups, root-cause debugging without design choices, trivial single-path edits, review of finished work (tribunal), or skill audits (rqw-skill-design)."
 ---
 
 # When the users asks for an lplan
@@ -17,8 +17,6 @@ Get ahead of any challenges you might run into while achieving the requested tas
 - Order proposals by how much of the plan would change if the user pushed back on them, most first.
 
 - Don't ask the user for anything you could look up yourself.
-
-- You pair each proposal with a background section that contains rationale, and alternatives. Alternatives are identified by A,B,C etc. Proposals are identified by 1,2,3, etc.
 
 - Each proposal starts open, until the user accepts it. Then we call it a decision.
 
@@ -75,6 +73,8 @@ The whole round goes into the chat in this shape, labels and line breaks kept. O
   - **B. ...**
 
 **страница:** [открыть](<адрес из скрипта>)
+
+<строка-напоминание из control_words, обычно: **с проверкой:** `делай, в конце приёмка`. мелкая работа: без неё>
 
 <только в раунде 1: таблица ответов. после неё ни слова>
 ```

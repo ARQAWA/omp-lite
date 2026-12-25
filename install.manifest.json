@@ -99,36 +99,36 @@
 			"to": "extensions/rqw-runtime-config/blocked-models.json"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/blindreview/SKILL.md",
-			"to": "skills/blindreview/SKILL.md"
+			"from": "src/modules/rqw-skills/agents/omp-lite-reader.md",
+			"to": "agents/omp-lite-reader.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/blindreview/gate.js",
-			"to": "skills/blindreview/gate.js"
+			"from": "src/modules/rqw-skills/skills/tribunal/SKILL.md",
+			"to": "skills/tribunal/SKILL.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/blindreview/reviewer.md",
-			"to": "skills/blindreview/reviewer.md"
+			"from": "src/modules/rqw-skills/skills/tribunal/panel.js",
+			"to": "skills/tribunal/panel.js"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/consensus/SKILL.md",
-			"to": "skills/consensus/SKILL.md"
+			"from": "src/modules/rqw-skills/skills/tribunal/judge.md",
+			"to": "skills/tribunal/judge.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/consensus/consensus.js",
-			"to": "skills/consensus/consensus.js"
+			"from": "src/modules/rqw-skills/skills/tribunal/agy/omp-lite-reader.md",
+			"to": "skills/tribunal/agy/omp-lite-reader.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/consensus/member.md",
-			"to": "skills/consensus/member.md"
+			"from": "src/modules/rqw-skills/skills/tribunal/agy/omp-lite-worker.md",
+			"to": "skills/tribunal/agy/omp-lite-worker.md"
 		},
 		{
 			"from": "src/modules/rqw-skills/skills/council/SKILL.md",
 			"to": "skills/council/SKILL.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/council/member.md",
-			"to": "skills/council/member.md"
+			"from": "src/modules/rqw-skills/skills/council/advisor.md",
+			"to": "skills/council/advisor.md"
 		},
 		{
 			"from": "src/modules/rqw-skills/skills/inline-procedure/SKILL.md",
@@ -336,6 +336,13 @@
 		"skills/rqw-gate/SKILL.md",
 		"skills/rqw-gate/lost.md",
 		"skills/rqw-gate/extra.md",
+		"skills/blindreview/SKILL.md",
+		"skills/blindreview/gate.js",
+		"skills/blindreview/reviewer.md",
+		"skills/consensus/SKILL.md",
+		"skills/consensus/consensus.js",
+		"skills/consensus/member.md",
+		"skills/council/member.md",
 		"skills/grill-me/SKILL.md",
 		"extensions/rqw-orch/index.js",
 		"extensions/rqw-orch/protocol.js",

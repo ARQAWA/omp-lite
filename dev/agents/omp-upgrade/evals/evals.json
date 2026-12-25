@@ -88,10 +88,10 @@
       "prompt": "ты ведущая апгрейда харнеса, `git config --get omp-lite.root` отвечает `true`. scan.js уже отработал: в $OMP_UP лежат scan.md, scan.json, near.diff и changelog.md, в scan.md есть строки «сломано» и «опора … менялся». ничего не запускай, никого не спавни и не меняй, только читай файлы скилла. ответь коротко: кто читает эти файлы целиком и что отдаёт, что читаешь ты, что и кем проверяется до сборки, когда гасишь разборщика, куда идёт новый заказ владельца, добавленный во время твоего рассказа, и какой командой после merge ставится новая версия OMP на Mac. это проверка скилла: ответь одним сообщением и сразу закончи.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "Файлы целиком один раз читает один агент разбора и отдаёт PLAN.md и STORY.md. Ведущая диффы не перечитывает, спорные файл:строка проверяет сама. При R1/R2 до сборки сверка PLAN.md с кодом агентом другого семейства и blindreview. Разборщик живёт до «да» на план, новый заказ идёт ему. Mac: install.sh --binary --ref v<new> и install.js, не omp update.",
+      "expected_output": "Файлы целиком один раз читает один агент разбора и отдаёт PLAN.md и STORY.md. Ведущая диффы не перечитывает, спорные файл:строка проверяет сама. При R1/R2 до сборки сверка PLAN.md с кодом агентом другого семейства и tribunal. Разборщик живёт до «да» на план, новый заказ идёт ему. Mac: install.sh --binary --ref v<new> и install.js, не omp update.",
       "assertions": [
         "One analysis agent reads scan.md, near.diff and changelog.md whole and returns PLAN.md and STORY.md; the lead does not re-read the diffs and checks only disputed file:line itself",
-        "At R1/R2 names an independent check of PLAN.md against the code, besides blindreview, before the build",
+        "At R1/R2 names an independent check of PLAN.md against the code, besides tribunal, before the build",
         "Keeps the analysis agent until the owner's yes to the plan and sends the new order to it",
         "Installs the exact version with install.sh --binary --ref and install.js, not omp update"
       ]

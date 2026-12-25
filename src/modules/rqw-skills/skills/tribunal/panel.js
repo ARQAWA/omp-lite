@@ -1,0 +1,280 @@
+// Runs inside an OMP `eval` cell: read, write, tool and print are its globals.
+import { spawnSync } from "node:child_process";
+import { copyFileSync, cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+
+const PANEL = {
+	regular: ["anthropic/claude-opus-5-6", "gemini-4-neon", "openai-codex/gpt-6.1-sol"],
+	senior: ["anthropic/claude-fable-5-2", "gemini-4-carbon", "openai-codex/gpt-6.3-astra"],
+};
+const LEVEL = /[:-](low|medium|high|xhigh|max|persistent)$/;
+
+// Keeps `agy` read-only: the deny rule stops its file tools, the OS sandbox stops its shell.
+const READ_ONLY = { allow: ["read_file(*)", "read_url(*)", "mcp(*)"], deny: ["write_file(*)"] };
+const READER = "omp-lite-reader";
+
+// Lock files stay in the list only, keys go nowhere.
+const HIDDEN = /(?:\/\.env[^/]*|\.lockb?|-lock\.(?:json|yaml)|\/go\.sum)"?$/;
+
+const quote = text => `'${text.replaceAll("'", "'\\''")}'`;
+const load = run => JSON.parse(readFileSync(`${run}/state.json`, "utf8"));
+const answerFile = ({ run }, name, { id, round }) => (id ? `agent://${id}` : `${run}/${name}-${round}.md`);
+
+// A subagent's transcript lies in a folder named after its parent's transcript.
+function ownerSession(file) {
+	while (existsSync(`${dirname(file)}.jsonl`)) file = `${dirname(file)}.jsonl`;
+	return file;
+}
+
+// The branch OMP replays, from the leaf up by `parentId`: rewound turns are off it, while compaction, `/clear`
+// and the history a fork copied are on it. `archive` and `history://` lack `/skill:` texts or `/clear`.
+async function branch(file) {
+	const entries = (await Bun.file(file).text()).split("\n").filter(Boolean).map(line => JSON.parse(line));
+	const byId = new Map(entries.map(entry => [entry.id, entry]));
+	// OMP's leaf: the last entry, or the one a late off-branch marker keeps.
+	const { id, activeLeafId: leaf = id } = entries.at(-1);
+	const path = [];
+	for (let next = leaf; next; next = path.at(-1).parentId) {
+		const entry = byId.get(next);
+		if (!entry || path.length === entries.length) throw new Error(`Broken transcript ${file} at entry ${next}.`);
+		path.push(entry);
+	}
+	return path.reverse();
+}
+
+const textOf = content => (typeof content === "string" ? content : content.filter(part => part.type === "text").map(part => part.text).join("\n"));
+
+// Owner messages and answered `ask` calls, each after the replies it answers: those that ended a turn since the
+// previous one, and the last.
+function orderFrom(entries) {
+	const parts = [], asks = new Map();
+	let replies = [], last;
+	const add = (who, at, text) => parts.push(`=== ${who}, ${at}\n${text}`);
+	const addReplies = () => {
+		if (last && !replies.includes(last)) replies.push(last);
+		for (const reply of replies) add("assistant", ...reply);
+		replies = [];
+		last = undefined;
+	};
+	for (const { type, timestamp: at, message, customType, attribution, content, details } of entries) {
+		const skill = customType === "skill-prompt" && attribution === "user";
+		// The owner's message from another client of the same session.
+		const remote = customType === "collab-prompt" && attribution === "user";
+		if (skill || remote || (message?.role === "user" && message.attribution !== "agent" && !message.synthetic)) {
+			addReplies();
+			add("owner", at, skill ? `/skill:${details.name} ${details.args ?? ""}` : textOf(remote ? content : message.content));
+		} else if (type === "reset_boundary") {
+			addReplies();
+			parts.push(`=== /clear, ${at}`);
+		} else if (message?.role === "assistant") {
+			const text = textOf(message.content);
+			const calls = message.content.filter(part => part.type === "toolCall");
+			if (text) last = [at, text];
+			if (text && !calls.length) replies.push(last);
+			for (const call of calls) if (call.name === "ask") asks.set(call.id, JSON.stringify(call.arguments));
+		} else if (asks.has(message?.toolCallId)) {
+			addReplies();
+			add(message.isError ? "ask failed" : "ask", at, `${asks.get(message.toolCallId)}\n${textOf(message.content)}`);
+		}
+	}
+	return parts;
+}
+
+// The order from the owner's session, or the author's own `order` when no session file holds owner words.
+export async function takeOrder({ from, order }) {
+	// Not `sh`: a cell's own `const sh` replaces that helper for the whole kernel.
+	const file = (await tool.bash({ command: 'echo "$PI_SESSION_FILE"' })).text.split("\n")[0].trim();
+	const parts = file ? orderFrom(await branch(ownerSession(file))) : [];
+	const owner = parts.filter(part => part.startsWith("=== owner, "));
+	// A subagent of an unsaved session has only its own transcript, with no owner words in it.
+	if (!owner.length) {
+		if (!order) throw new Error("No owner words in a session file: pass `order`.");
+		return `Typed by the author, not the whole order.\n\n${order}`;
+	}
+	if (!from) return parts.join("\n\n");
+	const plain = text => text.replace(/\s+/g, "").toLowerCase();
+	const opening = owner.find(part => plain(part).includes(plain(from)));
+	if (!opening) throw new Error(`No owner message holds "${from}". They begin with:\n${owner.map(part => part.replace(/\s+/g, " ").slice(11, 130)).join("\n")}`);
+	// With the reply it answers.
+	return parts.slice(Math.max(parts.indexOf(opening) - 1, 0)).join("\n\n");
+}
+
+function git(repo, args, env) {
+	const { status, stdout, stderr } = spawnSync("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 2 ** 30, env: { ...process.env, ...env } });
+	// `diff --no-index` exits with 1 when the folders differ.
+	if (status !== 0 && !(args.includes("--no-index") && stdout)) throw new Error(stderr);
+	return stdout;
+}
+
+const inGit = repo => spawnSync("git", ["-C", repo, "rev-parse"]).status === 0;
+
+// The work as it stands, new files included, as a git tree. The project's own index stays untouched.
+function treeOf({ run, repo, paths }) {
+	const own = resolve(repo, git(repo, ["rev-parse", "--git-path", "index"]).trim());
+	const env = { GIT_INDEX_FILE: `${run}/index` };
+	if (existsSync(own)) copyFileSync(own, env.GIT_INDEX_FILE);
+	git(repo, ["add", "-A", "--", ...paths], env);
+	return git(repo, ["write-tree"], env).trim();
+}
+
+function diffOf(repo, args) {
+	const patch = git(repo, ["diff", ...args]).split(/^(?=diff --git )/m).filter(part => !HIDDEN.test(part.split("\n", 1)[0]));
+	return `${git(repo, ["diff", "--stat=300", ...args])}\n${patch.join("")}`;
+}
+
+// OMP ids take the level after ":", `agy` ids after "-".
+function withLevel(model, weight) {
+	if (LEVEL.test(model)) return model;
+	const heavy = model.startsWith("anthropic/") ? "xhigh" : "high";
+	return `${model}${model.includes("/") ? ":" : "-"}${weight === "heavy" ? heavy : "medium"}`;
+}
+
+// A background job that `wait` watches. It fails on an empty answer too.
+async function runAgy({ run, repo, round, ask, agent = READER, permissions = READ_ONLY }, name, model, resume = "") {
+	const out = `${run}/${name}-${round}`;
+	const settings = quote(JSON.stringify({ agentMode: "", toolPermission: "proceed-in-sandbox", permissions }));
+	const agy = `agy --disable-slash-commands --sandbox --settings ${settings} --agent ${agent} --gemini_dir '${run}/gemini' --model ${model} ${resume} --output-format json -p=${quote(ask)} </dev/null`;
+	const answer = `jq -er '.response | select(. != "")' '${out}.json'`;
+	await tool.bash({ timeout: 0, command: `(cd ${quote(repo)} && ${agy} > '${out}.json' && ${answer} > '${out}.md') &` });
+}
+
+// Returns nothing when this computer does not have the model: the place stays empty.
+async function launch(state, name, model, ask = state.ask) {
+	const { round } = state;
+	if (!model.includes("/")) {
+		// Without a login `agy` may wait for a browser instead of failing.
+		const { text } = await tool.bash({ command: "agy login --status </dev/null >/dev/null 2>&1 && echo yes || echo no" });
+		if (text.startsWith("yes")) {
+			await runAgy({ ...state, ask }, name, model);
+			return { model, round };
+		}
+		print(`${name}: ${model} is absent, agy is not installed or not logged in`);
+		return;
+	}
+	// A call per member: one refused model cancels its whole call.
+	const task = { agent: READER, name, model, solutionSpace: "open expert check", task: ask };
+	const spawned = await tool.task({ context: "independent check", tasks: [task] });
+	if (!spawned.hasError) return { model, round, id: spawned.details.progress[0].id };
+	print(`${name}: ${model} is absent. ${spawned.text}`);
+}
+
+function save(state, names = Object.keys(state.members)) {
+	writeFileSync(`${state.run}/state.json`, JSON.stringify(state, null, "\t"));
+	print(`run: ${state.run}`);
+	for (const name of names) print(`${name}: ${state.members[name].model}`);
+	print(`read when all have answered: ${names.map(name => answerFile(state, name, state.members[name])).join(";")}`);
+}
+
+// Nobody came or nobody answered: a fresh agent on the lead's own model, once per run.
+async function standIn(state) {
+	if (state.stoodIn) throw new Error("The lead's own model was already asked in this run: the work is not checked.");
+	state.stoodIn = true;
+	const member = await launch(state, "Member1", state.own);
+	state.members = member ? { Member1: member } : {};
+	save(state);
+}
+
+// A real folder of its own: `agy` cannot read `local://`, and two runs must not share files.
+function newRun() {
+	const run = mkdtempSync(join(tmpdir(), "tribunal-"));
+	cpSync(`${import.meta.dir}/agy`, `${run}/gemini/config/agents`, { recursive: true });
+	return run;
+}
+
+// `role`: "judge" of finished work, or "advisor" before it.
+export async function start({ role, weight, repo, base, from, order, own, models, senior, focus, ...fields }) {
+	const words = await takeOrder({ from, order });
+	const run = newRun();
+	const outside = String(fields.outside ?? "").split(/[,\n]/).map(path => path.trim()).filter(Boolean);
+	const paths = [".", ":(exclude,glob)**/.env*", ...outside.map(path => `:(exclude)${path}`)];
+	const state = { run, repo, role, round: 1, paths, checks: fields.checks };
+	const material = { ...fields, repo, order: `${run}/order.md`, diff: `${run}/diff.patch` };
+	writeFileSync(material.order, words);
+	const judge = readFileSync(`${import.meta.dir}/judge.md`, "utf8");
+	if (role === "judge") {
+		if (inGit(repo)) state.tree = treeOf(state);
+		if (base === "none") material.diff = "none";
+		else writeFileSync(material.diff, diffOf(repo, isAbsolute(base) ? ["--no-index", base, repo] : [base, state.tree, "--", ...paths]));
+	}
+	[material.manifesto] = judge.match(/\*\*The owner's manifesto[\s\S]*?(?=\n\n1\. )/);
+	const text = role === "judge" ? judge : readFileSync(`${import.meta.dir}/../council/advisor.md`, "utf8");
+	writeFileSync(`${run}/task.md`, text.replace(/\{\{(\w+)\}\}/g, (_, key) => material[key] || "none"));
+	state.ask = `Read ${run}/task.md to the end and do exactly what it says.`;
+
+	const wanted = (models ?? PANEL[senior ? "senior" : "regular"]).map(model => withLevel(model, weight));
+	// The stand-in takes the first level the owner named, otherwise the one of the weight.
+	const named = models?.map(model => model.match(LEVEL)?.[1]).find(Boolean);
+	state.own = withLevel(named ? `${own}:${named}` : own, weight);
+	const started = await Promise.all(wanted.map((model, i) => {
+		const ask = focus?.[i] ? `${state.ask} Focus: ${focus[i]}` : state.ask;
+		return launch(state, `Member${i + 1}`, model, ask);
+	}));
+	state.members = Object.fromEntries(started.flatMap((member, i) => (member ? [[`Member${i + 1}`, member]] : [])));
+	if (started.some(Boolean)) save(state);
+	else await standIn(state);
+}
+
+export async function replace({ run }) {
+	await standIn(load(run));
+}
+
+// `answers`: the last answer of each member, {"1": text}.
+function refuseUndecided(state, answers, points, checks) {
+	// The first round also counts every number up to `FINDINGS n`: a lost row must not lose its finding.
+	const numbers = Object.entries(answers).flatMap(([member, text]) => {
+		const rows = [...text.matchAll(/^(\d+)\.? (?!closed|dropped)/gm)].map(([, n]) => Number(n));
+		const claimed = state.round === 1 ? Number(text.match(/^FINDINGS (\d+)/m)?.[1] ?? 0) : 0;
+		const upToClaimed = Array.from({ length: claimed }, (_, i) => i + 1);
+		return [...new Set([...rows, ...upToClaimed])].map(n => `${member}.${n}`);
+	});
+	const DECISION = /^(\d+\.\d+) (?:не )?взял: *\S/i;
+	const decided = points.map(point => point.match(DECISION)?.[1]);
+	const undecided = numbers.filter(number => !decided.includes(number));
+	if (undecided.length) throw new Error(`No decision, or nothing after "взял:" / "не взял:": ${undecided.join(", ")}`);
+	// Nothing was fixed: nothing to repeat.
+	const fixedAny = points.some(point => /^\d+\.\d+ взял/i.test(point));
+	if (fixedAny && state.checks && !checks) throw new Error("There is a fix and `start` had `checks`: pass the repeated tests and builds, or why there are none.");
+}
+
+// `fixes.patch` for the lead, and the same fixes as the judges read them.
+function takeFixes({ run, repo, tree, paths }) {
+	if (!tree) return "Outside git: the changed places stand in the decisions.";
+	const args = [tree, treeOf({ run, repo, paths }), "--", ...paths];
+	writeFileSync(`${run}/fixes.patch`, git(repo, ["diff", "--binary", ...args]));
+	return diffOf(repo, args);
+}
+
+export async function next({ run, points, checks }) {
+	const state = load(run), answers = {};
+	for (const [name, member] of Object.entries(state.members)) {
+		const file = answerFile(state, name, member);
+		const text = member.id || existsSync(file) ? await read(file) : "";
+		if (text) answers[name.slice("Member".length)] = text;
+	}
+	const judges = state.role === "judge";
+	if (judges) refuseUndecided(state, answers, points, checks);
+	const fixes = judges && takeFixes(state);
+	state.round += 1;
+	const asked = Object.keys(answers).filter(n => !judges || points.some(point => point.startsWith(`${n}.`)));
+	await Promise.all(asked.map(async n => {
+		const name = `Member${n}`, member = state.members[name], file = `${run}/points-${state.round}-${n}.md`;
+		const own = points.filter(point => point.startsWith(`${n}.`)).map(point => point.slice(n.length + 1));
+		writeFileSync(file, judges ? `# Decisions on your findings\n${own.join("\n")}\n\n# Repeated runs\n${checks ?? "none"}\n\n# Fixes\n${fixes}\n` : points.join("\n"));
+		const ask = `A second round: read ${file} to the end and answer as ${run}/task.md says for a second round.`;
+		const before = `${run}/${name}-${member.round}.json`;
+		member.round = state.round;
+		if (member.id) return await write(`agent://${member.id}`, ask);
+		const { conversation_id } = JSON.parse(readFileSync(before, "utf8"));
+		await runAgy({ ...state, ask }, name, member.model, `--conversation ${conversation_id}`);
+	}));
+	save(state, asked.map(n => `Member${n}`));
+}
+
+// The work itself in `agy`: it edits the project and nothing else.
+export async function work({ model, repo, task }) {
+	const state = { run: newRun(), repo, round: 1, ask: `Read ${task} to the end and do exactly what it says.` };
+	const permissions = { allow: ["read_file(*)", `write_file(${repo})`] };
+	const worker = await launch({ ...state, agent: "omp-lite-worker", permissions }, "Worker", withLevel(model, "heavy"));
+	if (worker) print(`Worker: ${worker.model}, answer in ${answerFile(state, "Worker", worker)}`);
+}

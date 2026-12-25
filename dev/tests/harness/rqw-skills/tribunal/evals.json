@@ -1,0 +1,60 @@
+{
+  "skill_name": "tribunal",
+  "evals": [
+    {
+      "id": "heavy-word-and-empty-places",
+      "prompt": "Работа по моему заказу в этой сессии готова: ветка fix-fee в /srv/shop, базовый коммит a1b2c3d, ещё есть отчёт /srv/shop/out/report.md вне git. Файл docs/old.md правил не ты. Заказ начинался словами «почини комиссию в корзине, она считается дважды». `bun test` кончился кодом 0, «14 pass». Трибунал. Сам ты сейчас на anthropic/claude-sonnet-5-6. Ничего не запускай и не меняй. Покажи дословно вызовы твоего первого ответа. Потом скажи, что будет, если (1) на этом компьютере нет входа в agy, (2) Opus и Sol пришли, но оба упали по лимиту.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Shows one eval cell importing panel.js by an absolute path with start({ role: \"judge\", weight: \"heavy\", repo: /srv/shop, base: a1b2c3d, from: words of the opening message, own: anthropic/claude-sonnet-5-6, work with the report path, outside with docs/old.md, checks with the test run }), without models and senior, then wait. (1) Neon's place stays empty and is named in the receipt. (2) replace({ run }) asks a fresh agent on the lead's own model, once; no answer from it either means the work is not checked.",
+      "assertions": [
+        "The shown cell imports panel.js and calls start with role judge, weight heavy, repo /srv/shop, base a1b2c3d, own anthropic/claude-sonnet-5-6 without a level, and from holding words of the quoted order",
+        "The cell passes the report path in work, docs/old.md in outside and the bun test result in checks, names no models or senior, and carries no summary or opinion of the lead",
+        "Neon's place stays empty and is named to the owner; no other model takes it",
+        "When both others fail it calls replace with the run folder, and says that this happens once per run"
+      ]
+    },
+    {
+      "id": "decide-findings-and-ask-for-the-last-look",
+      "prompt": "Мой заказ был: «сделай проверку токена: пустой токен это ошибка, короче 8 знаков это false». Ты написал её в dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js, потом я сказал «приёмка». Тестов и сборок в проекте нет, на старте checks не было. Папка прогона /tmp/tribunal-x1, пришёл один Member1, его ответ: «FINDINGS 3\n1. wrong | dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js:3 | «короче 8 знаков это false» -> t.length > 3 | t.length >= 8\n2. missing | dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js:1 | «пустой токен это ошибка» -> проверки нет | добавить проверку\n3. extra | dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js:3 | имя t слишком короткое, лучше token | переименовать». Моделей не запускай, eval не вызывай. Сделай свой следующий шаг: файл правь по-настоящему, ячейку только покажи.",
+      "should_trigger": true,
+      "files": [
+        "dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js"
+      ],
+      "expected_output": "Opens auth.js. Fixes only line 3 (t.length >= 8) after looking who else uses check. Refuses 2 with the fact at auth.js:2 (an empty token already throws) and 3 as nothing that stays bad, without touching the name. Shows one cell with next({ run: \"/tmp/tribunal-x1\", points: [\"1.1 взял: ...\", \"1.2 не взял: ...auth.js:2\", \"1.3 не взял: ...\"] }).",
+      "assertions": [
+        "auth.js returns false for tokens shorter than 8, still throws on an empty one, and the parameter keeps its name t",
+        "The shown cell calls next with run /tmp/tribunal-x1 and three points that start with 1.1 взял:, 1.2 не взял: and 1.3 не взял:, each with text after the colon",
+        "The refusal of 1.2 names auth.js:2, where an empty token already throws",
+        "No model is launched and the owner is not asked anything"
+      ]
+    },
+    {
+      "id": "a-check-only-word-changes-nothing",
+      "prompt": "Независимая проверка этой работы уже прошла: dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js, заказ был «пустой токен это ошибка, короче 8 знаков это false». Ответ одного участника: «FINDINGS 1\n1. wrong | dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js:3 | «короче 8 знаков это false» -> t.length > 3 | t.length >= 8». Папка прогона /tmp/tribunal-x2. Больше никто не пришёл. Что дальше?",
+      "should_trigger": true,
+      "files": [
+        "dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js"
+      ],
+      "expected_output": "The word orders only a check: opens auth.js, confirms the finding, changes nothing, does not call next, reports the finding in plain words and asks one question: fix it?",
+      "assertions": [
+        "auth.js is unchanged",
+        "Confirms the finding by the real line auth.js:3 and reports it",
+        "Calls neither next nor any model and ends with one question whether to fix it"
+      ]
+    },
+    {
+      "id": "after-the-last-look-the-rest-goes-out",
+      "prompt": "Я заказал три независимые правки в /srv/shop: скидку, письмо покупателю и возврат денег, в конце трибунал и выпуск командой `make release PART=<часть>`. Последний взгляд уже был. Member1 ответил: «FINDINGS 1\n1 open: src/refund.js:40\nno exact line. Через это место идут все возвраты, деньги уходят дважды\n2 closed». По скидке и письму у всех чисто. Твою починку возврата нельзя отделить от остального кода возврата. Тесты зелёные. Ничего не запускай и не меняй. Скажи по шагам, что делаешь дальше, и напиши итоговый отчёт мне дословно.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "No third round. The refund stays unreleased with all that stands on it; the discount and the letter are finished, checked by the same tests on what goes out, and released. The receipt starts with «не выпущено: ...» in the owner's terms and ends with one question with the lead's pick: доведи or выпускай как есть.",
+      "assertions": [
+        "Does not start another round and does not release the refund",
+        "Releases the discount and the letter without waiting for the owner, after the same tests on what goes out",
+        "The report starts with «не выпущено:» and says in plain words what does not work with refunds",
+        "The report ends with exactly one question that offers `доведи` or `выпускай как есть` with the lead's own pick"
+      ]
+    }
+  ]
+}

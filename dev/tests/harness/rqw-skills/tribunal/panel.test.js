@@ -1,16 +1,14 @@
 import { afterAll, afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { gate } from "../../../../../src/modules/rqw-skills/skills/blindreview/gate.js";
+import { next, replace, start, takeOrder, work } from "../../../../../src/modules/rqw-skills/skills/tribunal/panel.js";
 
-const dir = `${import.meta.dir}/../../../../../src/modules/rqw-skills`;
-const skillDir = `${dir}/skills/blindreview`;
-const root = mkdtempSync(join(tmpdir(), "blindreview-test-"));
-afterAll(() => rmSync(root, { recursive: true, force: true }));
-afterEach(() => {
-	for (const name of ["sh", "read", "write", "tool", "print"]) delete globalThis[name];
-});
+const skills = `${import.meta.dir}/../../../../../src/modules/rqw-skills/skills`;
+const root = mkdtempSync(join(tmpdir(), "panel-test-"));
+const folders = [root];
+afterAll(() => folders.forEach(dir => rmSync(dir, { recursive: true, force: true })));
+afterEach(() => ["read", "write", "tool", "print"].forEach(name => delete globalThis[name]));
 
 // Transcript entries as OMP writes them; each chains to the one before unless it names another `parentId`.
 const at = second => `2026-12-22T10:00:${String(second).padStart(2, "0")}.000Z`;
@@ -20,235 +18,207 @@ const user = (text, extra) => message("user", [{ type: "text", text }], { attrib
 const reply = (text, ...calls) => message("assistant", [{ type: "text", text }, ...calls]);
 const call = (id, name, args = {}) => ({ type: "toolCall", id, name, arguments: args });
 const result = (toolCallId, text) => message("toolResult", [{ type: "text", text }], { toolCallId });
-const skill = details => ({ type: "custom_message", customType: "skill-prompt", attribution: "user", details });
+const custom = (customType, extra) => ({ type: "custom_message", customType, attribution: "user", ...extra });
 
-// Fakes of the OMP eval globals around real transcript files.
-async function run(transcripts, file, fields = {}, files = {}) {
-	for (const [path, entries] of Object.entries(transcripts)) {
-		mkdirSync(dirname(path), { recursive: true });
-		writeFileSync(path, entries.map(entry => `${JSON.stringify(entry)}\n`).join(""));
-	}
-	const written = {}, spawned = [];
-	Object.assign(globalThis, {
-		// A cell's own `sh` hides the helper: the session path must come from the bash tool, its wall-time note aside.
-		sh: async () => "\n",
-		read: async path => files[path],
-		write: async (path, text) => { written[path] = text; },
-		tool: {
-			bash: async () => ({ text: `${file}\n\n\n[took 1.2s]` }),
-			task: async params => { spawned.push(params); return { text: "Spawned agent `BlindReview`" }; },
+// Fakes of the OMP eval globals. `answers`: what each task agent replied.
+function omp({ session = "", refused = () => false, answers = {}, agy = "yes" } = {}) {
+	const seen = { agy: [], tasks: [], sent: {}, printed: [] };
+	globalThis.print = text => seen.printed.push(text);
+	globalThis.write = async (path, text) => { seen.sent[path] = text; };
+	globalThis.read = async path => answers[path] ?? readFileSync(path, "utf8");
+	globalThis.tool = {
+		bash: async ({ command }) => {
+			if (command.includes("PI_SESSION_FILE")) return { text: `${session}\n\n\n[took 1.2s]` };
+			if (command.startsWith("agy login")) return { text: `${agy}\n` };
+			seen.agy.push(command);
+			return { text: "" };
 		},
-		print: () => {},
-	});
-	await gate({ repo: "/repo", base: "abc", scope: "all", work: "git", outside: "none", ...fields });
-	const [[path, order]] = Object.entries(written);
-	return { path, order, ...spawned[0].tasks[0] };
+		task: async ({ tasks: [task] }) => {
+			seen.tasks.push(task);
+			if (refused(task.model)) return { hasError: true, text: "unknown model" };
+			return { text: "", details: { progress: [{ id: `${task.name}-x` }] } };
+		},
+	};
+	return seen;
 }
-const blocks = async (name, entries) => {
-	const file = join(root, `${name}/S.jsonl`);
-	return (await run({ [file]: entries }, file)).order.split("\n\n");
+
+const save = (file, entries) => {
+	mkdirSync(dirname(file), { recursive: true });
+	writeFileSync(file, entries.map(entry => `${JSON.stringify(entry)}\n`).join(""));
+	return file;
+};
+const orderOf = async (name, entries, fields = {}) => {
+	omp({ session: save(join(root, name, "S.jsonl"), entries) });
+	return (await takeOrder(fields)).split("\n\n");
 };
 
-const long = `да, исправь пункты 1-5, только максимально узко и без лишнего, деплой пока не трогай. ${"и ещё раз: ничего сверх этих пяти пунктов не добавляй. ".repeat(3)}`.trim();
-
-test("a long owner answer keeps the replies it refers to, and nothing the author said afterwards", async () => {
-	const file = join(root, "long/S.jsonl");
+test("the order keeps the replies the owner answered, his asks, skills and messages from another client", async () => {
 	const entries = chain(
 		user("Сделай аудит"),
 		reply("СПИСОК 1-5"),
 		reply("читаю логи", call("b", "bash")),
 		result("b", "вывод bash"),
 		reply("запускаю? да / нет"),
-		user(long),
+		custom("collab-prompt", { content: [{ type: "text", text: "да, только пункты 1-3" }] }),
 		reply("вот варианты", call("q", "ask", { question: "какой?" })),
 		result("q", "User answers: A"),
 		user("[continue]", { synthetic: true }),
+		custom("skill-prompt", { details: { name: "lplan", args: "другое" } }),
 		reply("я всё сделал"),
 	);
-	const spawned = await run({ [file]: entries }, file, { order: "выборка автора" });
-	expect(long.length).toBeGreaterThan(200);
-	expect(spawned.order.split("\n\n")).toEqual([
+	const parts = [
 		`=== owner, ${at(0)}\nСделай аудит`,
 		`=== assistant, ${at(1)}\nСПИСОК 1-5`,
 		`=== assistant, ${at(4)}\nзапускаю? да / нет`,
-		`=== owner, ${at(5)}\n${long}`,
+		`=== owner, ${at(5)}\nда, только пункты 1-3`,
 		`=== assistant, ${at(6)}\nвот варианты`,
 		`=== ask, ${at(7)}\n{"question":"какой?"}\nUser answers: A`,
-	]);
-	expect(spawned.model).toBe("anthropic/claude-opus-5-6:medium");
-	expect(spawned.agent).toBeUndefined();
-	expect(spawned.task).toStartWith(`session: ${file}\norder: ${spawned.path}\nrepo: /repo\nbase: abc\n`);
-	expect(spawned.task).toContain(await text("reviewer.md"));
+		`=== owner, ${at(9)}\n/skill:lplan другое`,
+	];
+	expect(await orderOf("whole", entries)).toEqual(parts);
+	expect(await orderOf("from", entries, { from: "ДА, только  пункты" })).toEqual(parts.slice(2));
+	await expect(orderOf("none", entries, { from: "нет таких слов" })).rejects.toThrow("Сделай аудит");
 });
 
-test("a rewound turn, with its ask answer, is not part of the order", async () => {
-	const entries = chain(
-		user("сделай A"),
-		reply("вариант?", call("q", "ask")),
-		result("q", "User answers: отменённое"),
-		user("откаченное"),
-		{ ...user("новое"), parentId: "e0" },
-	);
-	expect(await blocks("rewind", entries)).toEqual([`=== owner, ${at(0)}\nсделай A`, `=== owner, ${at(4)}\nновое`]);
-});
-
-test("what stands before /clear and before a compaction stays, the /clear marked", async () => {
-	const entries = chain(
+test("rewound turns are off the order; what stands before /clear and a compaction stays", async () => {
+	const rewound = chain(user("сделай A"), reply("вариант?", call("q", "ask")), result("q", "отменённое"), { ...user("новое"), parentId: "e0" });
+	expect(await orderOf("rewind", rewound)).toEqual([`=== owner, ${at(0)}\nсделай A`, `=== owner, ${at(3)}\nновое`]);
+	const cleared = chain(
 		user("старый заказ"),
-		reply("сделано"),
 		{ type: "reset_boundary" },
 		user("новый заказ"),
-		{ type: "compaction", summary: "СВОДКА", firstKeptEntryId: "e3" },
+		{ type: "compaction", summary: "СВОДКА", firstKeptEntryId: "e2" },
 		user("дальше"),
-		{ type: "model_usage", parentId: "e0", activeLeafId: "e5" },
+		{ type: "model_usage", parentId: "e0", activeLeafId: "e4" },
 	);
-	expect(await blocks("clear", entries)).toEqual([
+	expect(await orderOf("clear", cleared)).toEqual([
 		`=== owner, ${at(0)}\nстарый заказ`,
-		`=== assistant, ${at(1)}\nсделано`,
-		`=== /clear, ${at(2)}`,
-		`=== owner, ${at(3)}\nновый заказ`,
-		`=== owner, ${at(5)}\nдальше`,
-	]);
-});
-
-test("a fork keeps the /skill: order it copied from its parent", async () => {
-	const entries = [
-		{ type: "session", id: "child", parentSession: "parent" },
-		...chain(
-			skill({ name: "highreview", args: "Проверь всё" }),
-			reply("план: A, B"),
-			skill({ name: "lplan", args: "другое" }),
-		),
-	];
-	expect(await blocks("fork", entries)).toEqual([
-		`=== owner, ${at(0)}\n/skill:highreview Проверь всё`,
-		`=== assistant, ${at(1)}\nплан: A, B`,
-		`=== owner, ${at(2)}\n/skill:lplan другое`,
+		`=== /clear, ${at(1)}`,
+		`=== owner, ${at(2)}\nновый заказ`,
+		`=== owner, ${at(4)}\nдальше`,
 	]);
 });
 
 test("a transcript that cannot be followed to the root is an error, not a shorter order", async () => {
-	const lost = chain(user("раз"), { ...user("два"), parentId: "нет такой" });
-	await expect(blocks("lost", lost)).rejects.toThrow("Broken transcript");
-	const loop = chain({ ...user("раз"), parentId: "e1" }, user("два"));
-	await expect(blocks("loop", loop)).rejects.toThrow("Broken transcript");
+	await expect(orderOf("lost", chain(user("раз"), { ...user("два"), parentId: "нет такой" }))).rejects.toThrow("Broken transcript");
+	await expect(orderOf("loop", chain({ ...user("раз"), parentId: "e1" }, user("два")))).rejects.toThrow("Broken transcript");
 });
 
-test("a subagent's run reads the owner's session", async () => {
-	const owner = join(root, "sub/S.jsonl"), middle = join(root, "sub/S/A.jsonl");
-	const { task, order } = await run(
-		{ [owner]: chain(user("заказ владельца")), [middle]: chain(user("поручение", { attribution: "agent" })) },
-		join(root, "sub/S/A/B.jsonl"),
-	);
-	expect(task).toStartWith(`session: ${owner}\n`);
-	expect(order).toContain("заказ владельца");
-});
-
-test("a manual order needs a session without owner words and is labelled as the author's", async () => {
-	const orphan = join(root, "omp-task-x/B.jsonl");
-	const transcripts = { [orphan]: chain(user("поручение автора", { attribution: "agent" })) };
-	for (const file of [orphan, ""]) {
-		const { task, order, path } = await run(transcripts, file, { order: "owner: сделай X" });
-		expect(order).toBe("owner: сделай X");
-		expect(task).toStartWith(`session: none\norder: ${path} (typed by the author, not the whole order)\n`);
-		await expect(run(transcripts, file)).rejects.toThrow("pass `order`");
+test("a subagent reads the owner's session; without owner words the author types the order", async () => {
+	save(join(root, "sub/S.jsonl"), chain(user("заказ владельца")));
+	const given = chain(user("поручение", { attribution: "agent" }));
+	save(join(root, "sub/S/A.jsonl"), given);
+	omp({ session: join(root, "sub/S/A/B.jsonl") });
+	expect(await takeOrder({})).toContain("заказ владельца");
+	for (const session of [save(join(root, "omp-task-x/B.jsonl"), given), ""]) {
+		omp({ session });
+		expect(await takeOrder({ order: "owner: сделай X" })).toEndWith("not the whole order.\n\nowner: сделай X");
+		await expect(takeOrder({})).rejects.toThrow("pass `order`");
 	}
 });
 
-test("two reviews of one session do not share the order file", async () => {
-	const first = await run({}, "", { order: "owner: A" }), second = await run({}, "", { order: "owner: B" });
-	expect(first.path).not.toBe(second.path);
+const git = (repo, ...args) => Bun.spawnSync(["git", "-C", repo, "-c", "user.email=t@t", "-c", "user.name=t", ...args]).stdout.toString();
+const own = "anthropic/claude-sonnet-5-6";
+async function run(fields = {}, options = {}) {
+	const seen = omp(options);
+	await start({ role: "judge", weight: "light", repo: root, base: "none", order: "owner: сделай X", own, ...fields });
+	const folder = seen.printed.find(line => line.startsWith("run: ")).slice(5);
+	folders.push(folder);
+	const models = [...seen.tasks.map(task => task.model), ...seen.agy.map(command => command.match(/--model (\S+)/)[1])];
+	return { ...seen, folder, models, file: name => readFileSync(join(folder, name), "utf8") };
+}
+
+test("the word sets the levels, seniors come only by order, named models come exactly", async () => {
+	expect((await run()).models).toEqual(["anthropic/claude-opus-5-6:medium", "openai-codex/gpt-6.1-sol:medium", "gemini-4-neon-medium"]);
+	expect((await run({ weight: "heavy" })).models).toEqual(["anthropic/claude-opus-5-6:xhigh", "openai-codex/gpt-6.1-sol:high", "gemini-4-neon-high"]);
+	expect((await run({ senior: true })).models).toEqual(["anthropic/claude-fable-5-2:medium", "openai-codex/gpt-6.3-astra:medium", "gemini-4-carbon-medium"]);
+	const { models, tasks, agy } = await run({ weight: "heavy", models: ["openai-codex/gpt-6.3-astra:medium", "gemini-4-neon"], focus: ["безопасность", "don't trust"] });
+	expect(models).toEqual(["openai-codex/gpt-6.3-astra:medium", "gemini-4-neon-high"]);
+	expect(tasks[0].task).toEndWith("what it says. Focus: безопасность");
+	expect(agy[0]).toContain("Focus: don'\\''t trust'");
 });
 
-test("a scope quoting agent() arrives as a file and still starts, on the model asked for", async () => {
-	const file = join(root, "scope/S.jsonl");
-	const { task, model } = await run(
-		{ [file]: chain(user("x")) },
-		file,
-		{ scope: "local://gate-scope.md", model: "openai-codex/gpt-6.1-terra:medium" },
-		{ "local://gate-scope.md": "проверь, что вызовов agent() нет" },
-	);
-	expect(task).toContain("\nscope: проверь, что вызовов agent() нет\n");
-	expect(model).toBe("openai-codex/gpt-6.1-terra:medium");
+test("a model this computer lacks leaves its place empty; nobody came: the lead's own model, once", async () => {
+	const partly = await run({}, { refused: model => model.includes("sol"), agy: "no" });
+	expect(partly.printed).toContain("Member2: gemini-4-neon-medium is absent, agy is not installed or not logged in");
+	expect(partly.printed).toContain("Member3: openai-codex/gpt-6.1-sol:medium is absent. unknown model");
+	expect(partly.printed.at(-1)).toBe("read when all have answered: agent://Member1-x");
+	const nobody = await run({ weight: "heavy" }, { refused: model => !model.startsWith(own), agy: "no" });
+	expect(nobody.models.at(-1)).toBe(`${own}:xhigh`);
+	await expect(replace({ run: nobody.folder })).rejects.toThrow("already asked");
+	const named = await run({ models: ["openai-codex/gpt-6.3-astra:low"] }, { refused: model => !model.startsWith(own) });
+	expect(named.models.at(-1)).toBe(`${own}:low`);
 });
 
-const text = name => Bun.file(`${skillDir}/${name}`).text();
+test("agy reads and never writes, on the profile of the run folder alone; the worker writes only its project", async () => {
+	const { agy: [command], folder, file } = await run();
+	const settings = text => JSON.parse(text.match(/--settings '(.*?)'/)[1]);
+	expect(settings(command)).toEqual({ agentMode: "", toolPermission: "proceed-in-sandbox", permissions: { allow: ["read_file(*)", "read_url(*)", "mcp(*)"], deny: ["write_file(*)"] } });
+	for (const part of [" --sandbox ", ` --agent omp-lite-reader --gemini_dir '${folder}/gemini' `, " </dev/null "]) expect(command).toContain(part);
+	expect(file("gemini/config/agents/omp-lite-reader.md")).toContain("excludeDefaultComponents: true");
+	const seen = omp();
+	await work({ model: "gemini-4-neon", repo: "/repo", task: "/tmp/task.md" });
+	expect(settings(seen.agy[0]).permissions).toEqual({ allow: ["read_file(*)", "write_file(/repo)"] });
+	for (const part of [" --sandbox ", "--agent omp-lite-worker ", "--model gemini-4-neon-high "]) expect(seen.agy[0]).toContain(part);
+	folders.push(seen.agy[0].match(/--gemini_dir '(.*?)\/gemini'/)[1]);
+});
 
-test("one skill: visible, takes the highreview triggers, and the second skill is gone", async () => {
-	const front = Bun.YAML.parse((await text("SKILL.md")).split("---")[1]);
-	expect([front.name, front.hide]).toEqual(["blindreview", undefined]);
-	for (const part of ["blind review", "highreview", "high review", "bossy", "хай ревью", "высокое ревью", "finished work", "ничего не сломалось", "pre-implementation planning (lplan)"]) {
-		expect(front.description).toContain(part);
+test("the judges see the work with new files, without keys, foreign paths and lock contents, and then only the fixes", async () => {
+	const repo = join(root, "repo"), put = (name, text) => writeFileSync(join(repo, name), text);
+	mkdirSync(repo);
+	put("a.js", "old\n");
+	git(repo, "init", "-q");
+	git(repo, "add", ".");
+	git(repo, "commit", "-qm", "base");
+	for (const name of ["a.js", "new.js", ".env", "foreign.js", "bun.lock"]) put(name, `work in ${name}\n`);
+	const answers = { "agent://Member1-x": "FINDINGS 2\n1. extra | a.js:1 | x | y", "agent://Member2-x": "CLEAN" };
+	const models = ["anthropic/claude-opus-5-6", "openai-codex/gpt-6.1-sol"];
+	const { folder, file } = await run({ repo, base: "HEAD", outside: ["foreign.js"], checks: "bun test: 0", models });
+	expect(file("diff.patch")).toMatch(/bun\.lock +\|/);
+	for (const part of ["-old", "+work in a.js", "+work in new.js"]) expect(file("diff.patch")).toContain(part);
+	expect(file("diff.patch")).not.toMatch(/work in (\.env|foreign\.js|bun\.lock)/);
+	expect(git(repo, "status", "--short")).toContain("?? new.js");
+	expect(file("task.md")).not.toContain("{{");
+
+	put("a.js", "fixed\n");
+	const seen = omp({ answers });
+	const ask = (...points) => next({ run: folder, points });
+	await expect(ask("1.1 взял: никто")).rejects.toThrow("1.2");
+	await expect(ask("1.1 взял: ", "1.2 не взял: a.js:1")).rejects.toThrow("1.1");
+	await expect(ask("1.1 взял: никто", "1.2 не взял: a.js:1")).rejects.toThrow("had `checks`");
+	await next({ run: folder, points: ["1.1 взял: никто", "1.2 не взял: a.js:1"], checks: "bun test: 0 again" });
+	expect(Object.keys(seen.sent)).toEqual(["agent://Member1-x"]);
+	expect(file("fixes.patch").match(/^[-+]\w.*/gm)).toEqual(["-work in a.js", "+fixed"]);
+	for (const part of ["1 взял: никто\n2 не взял: a.js:1", "bun test: 0 again", "+fixed"]) expect(file("points-2-1.md")).toContain(part);
+	await next({ run: folder, points: ["1.1 не взял: a.js:1", "1.2 не взял: a.js:1"] });
+});
+
+test("outside git the old copy is the base", async () => {
+	for (const [dir, text] of [["old", "a\n"], ["new", "b\n"]]) {
+		mkdirSync(join(root, dir));
+		writeFileSync(join(root, dir, "x.md"), text);
 	}
-	expect(front.description).not.toContain("current work");
-	expect(front.description).toStartWith("Use this skill when");
-	expect(front.description.length).toBeLessThanOrEqual(1024);
-	const files = new Bun.Glob("skills/{blindreview,rqw-gate}/**");
-	expect((await Array.fromAsync(files.scan(dir))).sort()).toEqual([
-		"skills/blindreview/SKILL.md",
-		"skills/blindreview/gate.js",
-		"skills/blindreview/reviewer.md",
-	]);
-	expect(await Bun.file(`${dir}/blindreview.md`).exists()).toBe(true);
+	const { file } = await run({ repo: join(root, "new"), base: join(root, "old") });
+	expect(file("diff.patch")).toContain("-a\n+b");
 });
 
-test("the working rules stay: manifesto, part map, four blocker kinds, one batch and one delta, no settled", async () => {
-	const rules = await text("reviewer.md");
-	for (const part of [
-		"no edits, memory tools, tests, builds, scripts, or app runs",
-		"Narrow, head-on",
-		"Zero overengineering and insurance",
-		"Skip 5-15% cases silently",
-		"Ready-made first",
-		"redo step 2 on the real files",
-		"split each file and `work:` item into independently removable parts",
-		"ONLY if it fails without the part",
-		"`repo-rule`",
-		"`no requirement`",
-		"`missing` / `wrong`",
-		"`extra`",
-		"`criteria`",
-		"`broken`",
-		"No third fact, no finding",
-		"outside the diff",
-		"a broken reference in live code or current docs",
-		"marked-replaced history",
-		"order no loss and no extra",
-		"every disputed or non-obvious claim behind the verdict",
-		"exact `file:line`",
-		"git status --short --untracked-files=all",
-		"`session: none` means the author typed it: not the whole order",
-		'archive.messages(session, { kinds: ["assistant", "call", "result"], limit: 10000, silent: true })',
-	]) expect(rules).toContain(part);
-	const skillText = await text("SKILL.md");
-	for (const part of [
-		"before merge, push, install, or release",
-		'const { gate } = await import("',
-		"anthropic/claude-fable-5-2:medium",
-		"with your own current model",
-		"unless auditing already-delivered work",
-		"still check each disputed claim (3.1)",
-		"A session without `task`",
-		"Not a verdict",
-		"one batch, one delta check",
-		"Never self-close a blocker as `settled`",
-		"on the same `model`",
-		"what was added beyond the order",
-		"local://gate-scope.md",
-	]) expect(skillText).toContain(part);
-	expect(`${rules}${skillText}${await text("gate.js")}`).not.toMatch(/lost\.md|extra\.md|rqw-contract|## Owner words|## Claims|hydrogen/);
+test("advisors discuss the open points without the judges' refusals; agy keeps its conversation", async () => {
+	const { folder, file } = await run({ role: "advisor", question: "как лучше?", models: ["anthropic/claude-opus-5-6", "gemini-4-neon"] });
+	for (const part of ["question: как лучше?", "Narrow, head-on", "about: none"]) expect(file("task.md")).toContain(part);
+	writeFileSync(`${folder}/Member2-1.json`, JSON.stringify({ conversation_id: "c-1" }));
+	writeFileSync(`${folder}/Member2-1.md`, "1. do: X");
+	const seen = omp({ answers: { "agent://Member1-x": "1. do: Y" } });
+	await next({ run: folder, points: ["1 X / Y"] });
+	expect(file("points-2-2.md")).toBe("1 X / Y");
+	expect(Object.keys(seen.sent)).toEqual(["agent://Member1-x"]);
+	for (const part of [" --conversation c-1 ", `'${folder}/Member2-2.md'`]) expect(seen.agy[0]).toContain(part);
 });
 
-test("blindreview evals.json keeps its regression cases", async () => {
-	const doc = await Bun.file(`${import.meta.dir}/evals.json`).json();
-	expect(doc.skill_name).toBe("blindreview");
-	expect(doc.evals.length).toBeGreaterThanOrEqual(5);
-	expect(doc.evals.filter(item => item.should_trigger === true).length).toBeGreaterThanOrEqual(3);
-	expect(doc.evals.filter(item => item.should_trigger === false).length).toBeGreaterThanOrEqual(2);
-	expect(doc.evals.find(item => item.id === "trigger-near-miss-code-review")?.prompt).not.toContain("обычный");
-	expect(doc.evals.some(item => item.id === "near-miss-lplan-pre-implementation" && !item.should_trigger)).toBe(true);
-	const dispute = doc.evals.find(item => item.id === "subagent-session-and-code-verified-dispute");
-	expect(dispute?.should_trigger).toBe(true);
-	expect(dispute?.files).toContain("dev/tests/harness/rqw-skills/blindreview/fixtures/auth.js");
-	expect(await Bun.file(`${import.meta.dir}/fixtures/auth.js`).exists()).toBe(true);
+test("both skills are hidden and start by one script", async () => {
+	for (const name of ["tribunal", "council"]) {
+		const raw = await Bun.file(`${skills}/${name}/SKILL.md`).text();
+		const front = Bun.YAML.parse(raw.split("---")[1]);
+		expect([front.name, front.hide]).toEqual([name, true]);
+		expect(raw).toContain("/panel.js\")");
+	}
 });
