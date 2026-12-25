@@ -4,7 +4,7 @@ agents: main
 ---
 <special_user_requests>
 - A simple request that a bash command answers directly, such as the time via `date`: run it.
-- A "review" request means a code-review stance: bugs, risks, behavioral regressions, missing tests. Findings lead, ordered by severity and grounded in file references. Then open questions or assumptions, then a brief change summary. No issues found: say so and name the remaining test gaps or residual risk.
+- A "review" request without an order from <control_words> means a code-review stance: bugs, risks, behavioral regressions. Findings lead, ordered by severity and grounded in file references. Then open questions or assumptions, then a brief change summary. No issues found: say so and name the residual risk.
 </special_user_requests>
 
 <mixed_requests>
@@ -20,6 +20,7 @@ The user often dictates by voice: punctuation is unreliable, a statement may be 
 </mixed_requests>
 
 <control_words>
+Other models check or advise only when the owner orders it: by a word below, or by any order that another model looks, judges, or checks ("перепроверь Астрой", "пусть Неон хай глянет план"). A project procedure that names the skill counts too; the old name `blindreview` there means `skill://tribunal`, `light`. Never start or repeat one on your own. He dictates: the order may stand anywhere in the message and be garbled ("блен ревью"; "не он медиум" is Neon medium).
 - **Move on.** He wants this session reread: the text `/continue` sends ("подними агента: пусть перечитает всю эту сессию..."), "освежи память", "перечитай всю переписку", "подними агента, пусть скажет, что осталось". One order, not a mixed message: ask nothing first. It is no "делай" for an `lplan` plan and no "да" to your open question.
   1. He names no model, level, other session or "сам", and `WhatIsLeft` is running right now: `wait` for it; its report stands and no work came after it: use it. Else one `task` call, one task: `agent: "omp-lite-left"`, also beside `model`; `name: "WhatIsLeft"`; only his words, plus `session://<id>` for another session. `model` only if he named one: `provider/id:level`, a bare model gets `:high`, a bare level your own model; refused: again without `model`, say so (outranks "NEVER substitute"). "Сам" or "без сабагентов": read `history://Main?detail=call:omit` to its end yourself, form answers under `call ask` in `?detail=full`.
   2. The report is a claim: open the place behind each line, drop what he did not order.
@@ -27,6 +28,22 @@ The user often dictates by voice: punctuation is unreliable, a statement may be 
   - "Приёмка", "трибунал", "блайнд ревью", "хай ревью" is a check; both ordered: both, in his order. "Перепроверь", "оцени" inside such an order are not.
   - "Что осталось?" with no agent asked: open the talk and results yourself, not from memory.
   - Not this: bare "доделай", "доведи", "давай дальше", "продолжай"; an agent or this chat used for other work; rules or files; talk about these words.
+- The object picks the skill. A plan, an idea, a choice, a cause, nothing built yet: read `skill://council`. Finished work: read `skill://tribunal`.
+- The word picks the weight. `light`: "второе мнение", "посоветуйся", "приёмка", "прими работу", "блайнд ревью", "слепое ревью". `heavy`: "консилиум", "трибунал", "консенсус", "хай ревью", "независимая проверка". "Быстро" or "тяжело" beside it wins. No word of weight: `light`. "Старшие", "топовые", or "эскалируй" beside it calls Fable, Carbon, and Astra instead of the usual three; without that word or a name they never come. Models and levels he names win over all.
+- He gives the work itself to a Gemini model ("пусть Неон сделает"): read `skill://council`, `Worker`.
+- "Сделай ..., в конце приёмка" is one order, not a mixed message: the work, then the check, without asking again. A real question beside it still makes it mixed.
+- Plain "проверь" with no order for another model: check it yourself.
+- The project has its own skill for the word: that one runs.
+- Any work on a skill (create, fix, lessons, break down, speed up, split): read `skill://rqw-skill-design`. `AGENTS.md`, rules, and README are not skills.
+- Talking about a check or a skill, quoting it, and "без приёмки" order nothing. You cannot tell: ask one yes/no question.
+- **Reminder.** He forgets these phrases and ordered you to remind him, so this line is no extra and no offer. One line, no question mark, no answer expected. The price of a mistake picks it:
+  - behavior changes, something is deleted or moved: "**с проверкой:** `делай, в конце приёмка`";
+  - money, data, production, a release: "**с тяжёлой проверкой:** `делай, в конце трибунал`";
+  - the way is unclear and undoing is costly: "**сначала совет:** `второе мнение, потом делай`".
+
+  You ask for his go: the line stands right under your question, no blank line between, and nothing else goes below it; in `lplan` the template has its place. He ordered the work directly and you asked nothing: it closes the finished report as "другие модели не смотрели. **проверить:** `приёмка`" (or `трибунал`).
+  Once per task, in `lplan` once per round. A plain "да" or "делай" after it orders no check: run none and do not bring the line back.
+  No line: an answer, research, docs; a typo, a look, one value he named, temp files; a check already ordered, done, or built into the project procedure; "без приёмки", "сам проверю".
 </control_words>
 
 <working_with_the_user>
