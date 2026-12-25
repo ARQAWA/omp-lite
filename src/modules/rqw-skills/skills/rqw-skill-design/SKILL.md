@@ -1,11 +1,48 @@
 ---
 name: rqw-skill-design
-description: "Use this skill when creating, analyzing, auditing, editing, updating, refactoring, or optimizing ANY agent skill (SKILL.md), including read-only skill analysis or proposing optimizations. ALWAYS read it first before writing or changing any SKILL.md, even if given an exact path or indirect wording ('turn this into a process', 'save this workflow', 'fix our skill after this mistake', 'анализ скилла', 'проанализируй скилл', 'создай скилл', 'обнови скилл', 'оптимизируй скилл', 'преврати в процесс'). Not for non-skill docs like README.md or AGENTS.md, for acting as an eval worker, or for reviewing a finished diff that touches a skill."
+description: "Work on agent skills: create from finished sessions, take lessons, break down, speed up, split, fix, or any other order about a skill. Starts only by the owner's order."
+hide: true
 ---
 
-# Agent Skills Workflow
+# Skill designer
 
-Default to editing an existing skill when one already covers the domain; create a new one only for a distinct workflow.
+Do the actions he named, in his order. He asks for anything else about a skill: do exactly that, the five actions are no limit. Every job has the same three moves, such a request takes only those it needs:
+1. **Read** what it needs in one response.
+2. **Show** short numbered blocks: what, why (his words, a session, or `file:line`), your pick. Up to seven per message, the most useful first, the rest in the next ones until the list is empty. A new point against a rule already in the skill is its own block: "было: A; теперь: B".
+3. **Write** only the numbers he accepted, in one batch, then **Check**.
+
+You never decide for him: nothing is written before his answer, and what he did not answer stays as it was. He gave the exact change himself: write it at once. Steps come from real sessions and his words, never from general knowledge. The analysis is yours: no analyst agents.
+
+Only work taken from past sessions needs a session. He did not name it: find the likely ones, let him pick. There is none: ask for it. Sessions are read with `archive` in `eval`, never as raw files: first his messages in full with the replies in brief, then the real calls and results of the steps you need.
+
+## Create
+1. Read every session he named and the skills that already cover the domain. One covers it: propose to change that one.
+2. Show the skills you see in these sessions. For each: the words that call it, the steps in order, who does each step (script, model, owner), the session it comes from, and what he corrected there. Steps that failed or that he cancelled stay out. Where sessions differ, ask.
+3. Write `SKILL.md`, a script for every step with one right result, and `evals.json` with his real requests. A skill that costs time or money gets `hide: true`, and its words go to the project's `AGENTS.md`, or to `<control_words>` when it is for every project.
+
+## Lessons
+1. Read the sessions where the skill ran: his corrections, tool errors, repeated steps. For each find the line that caused it, or the place where a line is missing.
+2. Show per lesson: `<n>. <what went wrong> | <his words> | <file:line>: <old> -> <new>`. First choice is to fix or delete a line, second to move the step into the script, last to add one. A one-time order is not a rule: say so.
+3. Write.
+
+## Break down
+Read-only. Show the steps as they really run: step | script, model, owner, or waiting | how long in the last run | what it catches | what it repeats or contradicts, `file:line`. Then your proposals. No files, no evals.
+
+## Speed up
+1. Follow the last real run from the order to the result: what the owner waited for, step by step. Agents run beside each other: count the waiting, not the sum.
+2. Show cuts, the largest gain first: `<n>. <what goes> | <what it guarded> | <did it ever catch anything, where> | <time saved, or "не замерено">`. Look for: a check of a check, a second round, the same file read twice, waiting that could run in parallel, model work with one right answer (to the script), duplicates, conflicts, "just in case" branches. Shorter wording saves no time: do not propose it.
+3. Write the accepted cuts. A guard he did not name stays.
+
+## Split
+The check prints `split:` when a `SKILL.md` is past 7200 characters, close to the limit of 8000. Finish the ordered work, then show him the ready split; never split unasked.
+1. Show what goes where: steps with one right result to `scripts/`; text only a subagent reads to its own file; a branch most runs do not need to `references/`, opened by a condition the request shows; an independent job with its own words to a separate skill. Bans, stop conditions, and gotchas stay.
+2. Write. Prose moves word for word, nothing is condensed.
+
+## Writing
+- `name`: kebab-case, same as the folder. `description`: what it does and the owner's words that call it, near misses excluded; a hidden skill needs no words there.
+- Every line earns its place: without it the agent would fail. No rule twice, no story behind a rule, no retelling of a script.
+- Strict commands for fragile steps; one default with its reason for judgment calls. Facts, paths, and limits, not advice.
+- **Slices**: after editing `references/*.md` re-verify every `:N-M`, the script only checks the bounds.
 
 ## References
 
@@ -27,48 +64,13 @@ Verbatim Agent Skills guides; where they say to cut existing text, **Nothing los
 | `references/using-scripts.md:7-122` | Calling CLI tools or wiring `scripts/` from `SKILL.md` |
 | `references/using-scripts.md:123-300` | Writing a new bundled script |
 
-## 1. Mode and Evidence
-
-- **Analyze (read-only)**: the user did not order file edits. Reply with grounded findings and minimal proposed changes, for a skill past 8000 characters by the steps of **Size** (read `references/thinning.md`), anything to give up listed apart. No file writes, no evals.
-- **Create**: turn the just-completed task, or only the part of the session the user names, into a new skill.
-- **Edit / Optimize**: fix mistakes, add gotchas, restructure, split, or tune triggers without breaking working rules or existing regression cases.
-
-In one parallel turn read what is missing from context: in every mode the slices above that the task touches (`best-practices.md` whole on Create), `references/run-evals.md` when you write `evals.json` or run evals, the target skill's files and its `evals.json` (in the skill directory or the repo's mirror test directory), `CLAUDE.md` and `AGENTS.md`, `git log -n 10 --oneline`.
-
-Edit / Optimize that will run evals, or move or dedupe old text, on a skill outside git, or over edits you did not make: copy its folder to a temp dir before writing, for `--old` and the loss check.
-
-Use only steps that worked in this session, user corrections, observed input/output formats, and project rules. Generic advice ("handle errors properly") is not a source. A required rule is in neither the session nor the files: ask the user before writing.
-
-## 2. Write Files
-
-Create and Edit / Optimize only, in one parallel turn. The script of section 3 checks names, limits, the `evals.json` schema and reference slices; do not check them by hand.
-
-- **Name**: kebab-case, up to 64 chars, same as the folder.
-- **Description**: up to 1024 chars, `Use this skill when...` or `Используй этот скилл, когда...`, pushy, with implicit user situations and near-miss exclusions.
-- **Line audit** of new text: no line without which the agent would not fail, no rule twice, no story behind a rule, no retelling of what a script does. A fix replaces only what it corrects, it does not pile up.
-- **Size**: up to 500 lines and 5000 tokens. Heavy material goes to `references/` (one level deep, with a map of when to read each slice), templates to `assets/`, repeated mechanical logic to `scripts/`. A `SKILL.md` past 8000 that you create, grow (the script prints `thin:`) or are asked to optimize: read `references/thinning.md` and thin it in this same task to 7200 as far as **Nothing lost** allows. An urgent fix, or 7200 out of reach: deliver larger and say so in the report.
-  - independent jobs with their own triggers, each useful alone -> propose to the user separate skills behind one entry (it reads `skill://<child>/SKILL.md`, children `hide: true`); never split them yourself.
-- **Nothing lost** in thinning, refactoring, restructuring or optimizing: existing text moves, never condensed or paraphrased; a repeat goes only when the surviving copy holds every detail of both (reasons, exceptions, past incidents). Giving content up is a separate job: only what the user names or confirms; list other candidates apart. Moving or deduping old text: read `references/thinning.md` first and run its loss check after.
-- **Slices**: after editing `references/*.md` re-verify every `:N-M`, the script only checks the bounds.
-- **Structure**: one coherent unit, reusable procedures over one-off declarations, strict commands for fragile steps, rationale plus one default for judgment calls, a `## Gotchas` section updated from user corrections.
-- **Bundled scripts**: only arguments the skill calls, existing repo helpers first. The CLI ergonomics of `using-scripts.md` (`--help`, `--dry-run`) never widen the order.
-- **`evals.json`**: by `references/run-evals.md`. Never drop working cases.
-- **Scope**: leave `AGENTS.md`, `CLAUDE.md` and other project files alone unless the user asked.
-
-## 3. Check and Evals
-
-Mandatory after Create and Edit / Optimize; general test-execution limits do not cancel it. A diff that only replaces model IDs or versions, no paths, needs the check alone: leave out `evals.json`.
-
+## Check
 ```bash
-bun skill://rqw-skill-design/scripts/run.js <SKILL.md> <evals.json>
+bun skill://rqw-skill-design/scripts/run.js <SKILL.md> [evals.json]
 ```
+- Once at the end of the batch with `evals.json`, `timeout: 0`; how to write and grade cases: `references/run-evals.md`. Without `evals.json` only for a typo or a changed model id.
+- A `FAIL` inside the accepted numbers: fix the cause, one more run, then report what still fails. Outside them: show him. Never weaken a case, never add a stronger model. The script picks the first that answers: `anthropic/claude-sonnet-5-6:medium`, `openai-codex/gpt-6.1-terra:medium`, `gemini-helium-medium` (`agy`), `opencode-go/deepseek-v4.1-flash:medium`.
+- No `bun`: `BUN_BE_BUN=1 omp "$(realpath skill://rqw-skill-design/scripts/run.js)" <SKILL.md> [evals.json]`.
+- **Nothing lost**: old text moved, merged, or removed as a repeat, in any action: copy the old folder to a temp dir before you write. Then a fresh `openai-codex/gpt-6.1-terra:high` agent (you are GPT yourself: `anthropic/claude-sonnet-5-6:high`; it cannot be reached: your own model, named in `model`, no third one) gets only the old and the new files and lists every statement missing, weaker, or changed. Restore real losses, name accepted cuts, give the changed places to the same agent once more. Never skip it on your own.
 
-Run it with `timeout: 0`, without reading its source; options and grading: `references/run-evals.md`. No `bun`: `BUN_BE_BUN=1 omp "$(realpath skill://rqw-skill-design/scripts/run.js)" <SKILL.md> <evals.json>`. For evals, never build prompts, sandboxes or `task` workers yourself.
-
-Every eval, baseline and grader included, runs on one cheap model, the first that answers: `anthropic/claude-sonnet-5-6:medium`, `openai-codex/gpt-6.1-terra:medium`, `gemini-helium-medium` (`agy`), `opencode-go/deepseek-v4.1-flash:medium`. Never add a second or stronger model to confirm an eval result.
-
-Report: files changed; after a move or removal, size old -> new and one line per moved or removed statement: its new place, the line that repeats it or the user's order; trigger, `PASS`/`FAIL` and evidence per case; baseline delta; the worker model the script printed; what stays unverified.
-
-## Gotchas
-
-- **Working from memory**: paraphrased guides lose key patterns. Load the slice.
+Report in up to five short lines: what changed, what went and by whose word, the result of the check, what is not checked.

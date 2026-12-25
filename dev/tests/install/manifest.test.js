@@ -63,7 +63,7 @@ test("lplan replaces grill-me as an OMP skill", () => {
 
 test("rqw-skill-design replaces the old rqw-skills skill paths", () => {
 	expect(manifest.files).toContainEqual({ from: "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md", to: "skills/rqw-skill-design/SKILL.md" });
-	expect(manifest.remove).toContain("skills/rqw-skills/SKILL.md");
+	for (const path of ["skills/rqw-skills/SKILL.md", "skills/rqw-skill-design/references/thinning.md"]) expect(manifest.remove).toContain(path);
 });
 
 test("tribunal, council, their reader and inline-procedure install from rqw-skills by name", () => {

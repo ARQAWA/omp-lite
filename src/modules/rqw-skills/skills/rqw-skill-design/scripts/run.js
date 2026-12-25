@@ -1,5 +1,6 @@
 // Skill check and live evals: bun run.js <SKILL.md> [evals.json] [--baseline=<case id|all>] [--old=<git ref|path>]
 // Without evals.json it only checks the files. With it every case gets a blind catalog and a fresh sandbox, plus a baseline.
+// A `hide: true` skill is opened by the owner's word, not picked: its workers get no catalog and read it at once.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -15,8 +16,8 @@ export const RUNNERS = [
 
 // Stock `bash` cuts the middle out of output above 50 KB (`tools.artifactSpillThreshold`).
 const REPORT_BYTES = 50_000;
-// Past this length growth of a `SKILL.md` is reported; "Size" in the designer's `SKILL.md` says how to thin it.
-const THIN_CHARS = 8_000;
+// Past this length growth of a `SKILL.md` is reported; "Split" in the designer's `SKILL.md` says what to do.
+const THIN_CHARS = 7_200;
 const TRIGGER = /TRIGGER:[\s*`]*([\w-]+)/;
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -126,7 +127,7 @@ const findInput = (rel, repoRoot, skillDir) => [repoRoot, skillDir].map(base => 
 export function checkSkill(skillPath, spec) {
 	const dir = dirname(resolve(skillPath));
 	const raw = readFileSync(skillPath, "utf8");
-	const { name = "", description = "" } = parseFrontmatter(raw);
+	const { name = "", description = "", hide } = parseFrontmatter(raw);
 	const problems = [];
 	const rule = (ok, text) => {
 		if (!ok) problems.push(text);
@@ -145,7 +146,9 @@ export function checkSkill(skillPath, spec) {
 	if (!spec) return problems;
 	const evals = spec.evals ?? [];
 	rule(spec.skill_name === name, "evals: skill_name differs from name");
-	rule(evals.filter(item => item.should_trigger === true).length >= 2 && evals.some(item => item.should_trigger === false), "evals: at least 2 should_trigger and 1 near-miss");
+	const enough = evals.filter(item => item.should_trigger === true).length >= 2, nearMiss = evals.some(item => item.should_trigger === false);
+	if (hide) rule(enough && !nearMiss, "evals: at least 2 should_trigger, no near-miss for a hidden skill");
+	else rule(enough && nearMiss, "evals: at least 2 should_trigger and 1 near-miss");
 	for (const item of evals) {
 		const count = item.assertions?.length;
 		rule(typeof item.id === "string" && KEBAB.test(item.id) && item.prompt && item.expected_output && typeof item.should_trigger === "boolean" && Array.isArray(item.files) && count >= 2 && count <= 4,
@@ -250,12 +253,12 @@ export function stageEvalSkills(repoRoot, targetSkillPath, rootTmp, homeSkillsDi
 	return { targetFm, targetEntry, neighbors, oldSkillPath };
 }
 
-function buildWorkerPrompt(item, catalog, isBaseline, baselineSkillPath) {
-	if (isBaseline) {
-		if (!baselineSkillPath) {
+function buildWorkerPrompt(item, catalog, direct, skillPath) {
+	if (direct) {
+		if (!skillPath) {
 			return `${item.prompt}\n\nWork only inside the current working directory using basic tools (no skill file).`;
 		}
-		return `Read ${baselineSkillPath} first and follow its instructions in the current working directory.\n\nUser request:\n${item.prompt}`;
+		return `Read ${skillPath} first and follow its instructions in the current working directory.\n\nUser request:\n${item.prompt}`;
 	}
 	const list = catalog.map((s, i) => `${i + 1}. name: ${s.name}\n   path: ${s.path}\n   description: ${s.description}`).join("\n");
 	const head = `Available skills (plus NONE if basic tools suffice):\n${list}\n\nUser request:\n${item.prompt}\n\nStep 1 (before reading any SKILL.md): output exactly \`TRIGGER: <skill-name>\` or \`TRIGGER: NONE\`.`;
@@ -264,8 +267,9 @@ function buildWorkerPrompt(item, catalog, isBaseline, baselineSkillPath) {
 }
 
 export async function runWorker(runner, prompt, cwd, jobId) {
+	// An empty settings folder beside `work` keeps the owner's own `agy` rules, hooks and skills out.
 	const cmd = runner.bin === "agy"
-		? ["agy", "--disable-slash-commands", "--dangerously-skip-permissions", "--output-format", "stream-json", "--model", runner.model, `-p=${prompt}`]
+		? ["agy", "--disable-slash-commands", "--dangerously-skip-permissions", `--gemini_dir=${join(dirname(cwd), "gemini")}`, "--output-format", "stream-json", "--model", runner.model, `-p=${prompt}`]
 		: ["omp", "-p", "--no-session", "--mode", "json", "--no-skills", "--no-rules", "--no-context-files", "--model", runner.model, prompt];
 	// `BUN_BE_BUN=1 omp run.js` runs this script without bun; a worker that inherits it would start as bun too.
 	const child = Bun.spawn({ cmd, cwd, env: { ...process.env, BUN_BE_BUN: undefined }, stdout: "pipe", stderr: "pipe" });
@@ -296,10 +300,11 @@ function brokenFiles(before, work) {
 }
 
 // The script settles near-misses and the trigger of positive cases; their assertions stay with the reader.
-export function verdict(item, res, target, diff) {
+export function verdict(item, res, target, diff, hide) {
 	if (!item.should_trigger) return res.trigger && res.trigger !== target && !res.tools.length && !diff ? "PASS" : "FAIL";
 	// JSON spells the backslashes of a Windows path twice.
 	const opened = res.tools.some(tool => JSON.stringify(tool.params).replaceAll("\\\\", "/").includes("cat/" + target + "/SKILL.md"));
+	if (hide) return opened ? "opened" : "FAIL";
 	return res.trigger === target && opened && !res.readBeforeTrigger ? "trigger ok" : "FAIL";
 }
 
@@ -350,10 +355,10 @@ export async function runEvalSuite(spec, skillPath, { baseline, old, homeSkillsD
 				cpSync(findInput(rel, repoRoot, dirname(skillPath)), join(before, rel), { recursive: true });
 			}
 			cpSync(before, work, { recursive: true });
-			const prompt = buildWorkerPrompt(job.item, buildBlindCatalog(targetEntry, neighbors), job.isBaseline, oldSkillPath);
+			const prompt = buildWorkerPrompt(job.item, buildBlindCatalog(targetEntry, neighbors), job.isBaseline || targetFm.hide, job.isBaseline ? oldSkillPath : targetEntry.path);
 			const res = await runWorker(runner, prompt, work, job.id);
 			const diff = Bun.spawnSync(["diff", "-ruN", "-x", ".git", "before", "work"], { cwd: box }).stdout.toString();
-			const status = isProviderFailure(res.code, res.err, res) ? "ERROR" : job.isBaseline ? "baseline" : verdict(job.item, res, targetFm.name, diff);
+			const status = isProviderFailure(res.code, res.err, res) ? "ERROR" : job.isBaseline ? "baseline" : verdict(job.item, res, targetFm.name, diff, targetFm.hide);
 			return { ...job, ...res, diff, status, broken: brokenFiles(before, work), error: res.error || (res.code ? res.err.slice(-200) : "") };
 		};
 
@@ -388,8 +393,8 @@ if (import.meta.main) {
 	const problems = checkSkill(skillPath, spec);
 	console.log(problems.join("\n") || "check: ok");
 	const chars = readFileSync(skillPath, "utf8").length;
-	if (oldChars === null) console.log(`старой версии нет, size: ${chars}${chars > THIN_CHARS ? "; новый скилл: пройди Size" : ""}`);
-	else if (chars > THIN_CHARS && chars > oldChars) console.log(`thin: ${oldChars} -> ${chars}, пройди Size`);
+	if (oldChars === null) console.log(chars > THIN_CHARS ? `split: новый скилл, ${chars}` : `старой версии нет, size: ${chars}`);
+	else if (chars > THIN_CHARS && chars > oldChars) console.log(`split: ${oldChars} -> ${chars}`);
 	else console.log(`size: ${oldChars} -> ${chars}`);
 	// `exitCode`, not `exit()`: a long report must drain.
 	if (problems.length) process.exitCode = 1;

@@ -187,10 +187,6 @@
 			"to": "skills/rqw-skill-design/references/run-evals.md"
 		},
 		{
-			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/thinning.md",
-			"to": "skills/rqw-skill-design/references/thinning.md"
-		},
-		{
 			"from": "src/modules/rqw-windows-pack/voice/index.js",
 			"to": "extensions/pi-voice-stt/index.js"
 		},
@@ -338,6 +334,7 @@
 		"skills/rqw-skills/references/evaluating-skills.md",
 		"skills/rqw-skills/references/optimizing-descriptions.md",
 		"skills/rqw-skills/references/using-scripts.md",
+		"skills/rqw-skill-design/references/thinning.md",
 		"skills/highreview/SKILL.md",
 		"skills/rqw-contract/SKILL.md",
 		"skills/rqw-qa/SKILL.md",

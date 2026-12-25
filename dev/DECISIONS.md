@@ -4919,3 +4919,35 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 - `ctx.abort()` в `agent_end`, чтец из хука `context` и `/continue` после `/compact` в живом TUI не проверены. Terra, Helium, DeepSeek, Windows и VDI не проверены.
 
 **Носители:** `install.manifest.json`, `INSTALL.md`, `src/modules/{README.md,rqw-harness-interface/{README.md,compaction-context.js,compaction-context.json},rqw-system-core/{README.md,index.js,rules/rqw-system-core-main.md,rules/rqw-system-core-subagent.md},rqw-skills/{README.md,agents/omp-lite-left.md,prompts/continue.md},rqw-codex-adapter/{README.md,index.js,rqw-codex-adapter.yml,agents/sonic.md},rqw-runtime-config/{README.md,config.yml,index.js}}`, `dev/{DECISIONS.md,agents/omp-upgrade/contract.json,acceptance/{README.md,compaction/{README.md,run.js,evals.json},prompts/{README.md,grade.js,evals.json}}}`, `dev/tests/{install/manifest.test.js,repository/prompt-evals.test.js,harness/{rqw-harness-interface/compaction-context.test.js,rqw-system-core/rqw-system-core.test.js,rqw-codex-adapter/rqw-codex-adapter.test.js,rqw-runtime-config/rqw-runtime-config.test.js}}`.
+
+## D-290 — rqw-skill-design: пять действий владельца, скрытый скилл, предел 7200
+
+**Решение:**
+1. **Действия.** `SKILL.md` написан заново: создай, уроки, разбери, ускорь, раздели, и любая другая просьба о скилле. Ход один: прочитал, показал короткие номера, записал только принятое. Точную правку владелец дал сам: агент пишет сразу. Режимы `Analyze (read-only)`, `Create`, `Edit / Optimize` ушли.
+2. **Сам не стартует.** `hide: true`, слова ловит `<control_words>` в `rqw-system-core-main.md` (D-289).
+3. **Размер.** `run.js` печатает `split: было -> стало` (новый скилл: `split: новый скилл, N`), когда `SKILL.md` вырос и длиннее 7200 знаков. Агент доделывает заказ и показывает готовое деление, сам не делит и не сжимает. Жёсткий предел прежний: 20 000 знаков и 500 строк.
+4. **Проверка потерь осталась** и стоит в `SKILL.md`, **Nothing lost**: старый текст переносят, сливают или убирают как повтор, в любом действии (D-278). `references/thinning.md` удалён, путь в `remove` манифеста.
+5. **Эвалы один раз в конце пачки**, после `FAIL` один повтор.
+6. **Скрытый скилл в эвалах.** Воркеру сразу велено прочитать `SKILL.md`, каталога и строки `TRIGGER` нет, вместо `trigger ok` стоит `opened`. Near-miss у такого скилла `checkSkill` отклоняет: выбирать не из чего, ложный вызов проверяют случаи слов в `dev/acceptance/prompts`.
+7. **Запасной `agy` чистый:** `--gemini_dir` на папку рядом с `work`. Личных правил, хуков и скиллов владельца в ней нет, встроенные скиллы `agy` остаются.
+8. **Эвалы дизайнера:** шесть случаев, по одному на действие и на точную правку. Два near-miss ушли по п. 6. Новая фикстура `release-session.md`: выгрузка одной сессии релиза.
+
+Пять дословных справочников и карта их кусков не менялись.
+
+**Заменяет:** D-253 (режим анализа, теперь «разбери»); D-257 п. 1 и 2 для скрытых скиллов; D-268 п. 5 в части `description` и второй near-miss из п. 7; D-276 п. 1 в части порога 8000 и `thin:`, п. 2 целиком; D-278 п. 3 в части строки отчёта на каждое высказывание; D-280 п. 1, 2 и 7; D-281 в части места правила (`thinning.md`) и имени проверившей модели в отчёте.
+
+**Основание:** владелец, 2026-12-23: «оптимизация скилла это как раз срезание всех углов. Это типа выбрасывание всех каких-то перепроверок»; «агент не принимает никаких решений самостоятельно»; 2026-12-24: «По скилл-дизайнеру мне все нравится... если я произвольного прошу что-то делать, он должен может сделать»; `делай` 2026-12-25. План: `omp-lite-audit/harness-speed-2026-12-24/designs/FINAL-v6.md`, 4.7 и раздел 8, пункт 4.
+
+**Механика OMP 19.8.8** (`~/ai-project/omp-src`): `packages/coding-agent/src/extensibility/skills.ts:72-79` (`isSkillListed`: скрытый скилл открывают `skill://<имя>` и `/skill:<имя>`).
+
+**Проверка:**
+- `bun test dev/tests` 209 из 209; `verify.js --no-tests` 239 из 239; `check: ok`, `SKILL.md` 7430 -> 7349 знаков, после строки про повторы 7371.
+- Эвалы, один прогон `run.js --baseline=all` на `anthropic/claude-sonnet-5-6:medium`, 95 с на 12 воркеров: шесть случаев `opened`, 24 ассерта из 24. Доводок текста не было. Ассерт A2 у `lessons-show-first` уточнён после прогона: у повтора шага слов владельца может не быть, ответ так и сказал.
+- Старый текст на тех же случаях: `split-accepted` и `exact-change-at-once` 4/4; в `create`, `lessons` и `speed-up` сразу записал файлы без ответа владельца, в `break-down` не сказал, кто делает шаг и сколько он длится.
+- В `split-accepted` потери искал свежий агент `gpt-6.1-terra:high`, их не было.
+- После строки «или убирают как повтор» (п. 4): тесты модуля 44 из 44, эвалы ещё раз, `--old=main --baseline=split-accepted`, 75 с: шесть `opened`, 22 ассерта из 24. Мимо A2 у `lessons` (урок про повтор чеклиста не сказал, что слов владельца не было) и A2 у `speed-up` (срез на 30 с стоит перед срезом на минуту). Текст под них не менялся. Удаление повторов эти случаи не проверяют.
+- `agy` 1.6.4 с `--gemini_dir`, один вызов `runWorker` на `gemini-helium-medium`: файл прочитан, правил владельца нет, скиллы только шесть встроенных.
+
+**Открыто:** `SKILL.md` длиннее 7200: любой его рост даст `split:`. Один воркер прочитал исходник `run.js`: запрет «without reading its source» из старого текста в новый не вошёл. Действие «создай» из нескольких сессий и поиск сессии через `archive` эвалом не покрыты. Terra, Helium и DeepSeek на новом тексте, Windows и VDI не проверены. Отдельной проверки потерь старого текста дизайнера не было: он заменён принятым текстом, а не перенесён.
+
+**Носители:** `install.manifest.json`, `src/modules/rqw-skills/{README.md,skills/rqw-skill-design/{SKILL.md,scripts/run.js,references/run-evals.md}}`, `dev/DECISIONS.md`, `dev/tests/{install/manifest.test.js,harness/rqw-skills/{rqw-skills.test.js,rqw-skill-design.test.js,evals.json,fixtures/release-session.md}}`; удалён `references/thinning.md`.

@@ -19,22 +19,14 @@ test("rqw-skill-design SKILL.md obeys agentskills.io limits and stays offline", 
 	const raw = await Bun.file(skillPath).text();
 	const front = Bun.YAML.parse(raw.split("---")[1]);
 	expect(front.name).toBe("rqw-skill-design");
-	expect(front.description).toContain("analyzing");
-	expect(front.description).toContain("анализ скилла");
+	expect(front.hide).toBe(true);
+	expect(front.description).toContain("Starts only by the owner's order");
 	expect(front.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 	expect(front.name.length).toBeLessThanOrEqual(64);
-	expect(typeof front.description).toBe("string");
-	expect(
-		front.description.startsWith("Use this skill when") ||
-			front.description.startsWith("Используй этот скилл, когда"),
-	).toBe(true);
 	expect(front.description.length).toBeLessThanOrEqual(1024);
 	expect(raw.trimEnd().split("\n").length).toBeLessThanOrEqual(145);
 	expect(raw).not.toMatch(/https?:\/\//);
-	expect(raw).toContain("## Gotchas");
-	expect(raw).toContain("Analyze (read-only)");
-	expect(raw).toContain("Create");
-	expect(raw).toContain("Edit / Optimize");
+	for (const part of ["## Create", "## Lessons", "## Break down", "## Speed up", "## Split", "the five actions are no limit", "nothing is written before his answer", "**Nothing lost**"]) expect(raw).toContain(part);
 });
 
 test("lazy-load reference map line ranges match actual verbatim reference files", async () => {
