@@ -17,7 +17,7 @@
 - [agents/README.md](dev/agents/README.md) — место материалов агентов-разработчиков.
 - [tests/README.md](dev/tests/README.md) — карта наборов автоматических тестов.
 - [tests/harness/README.md](dev/tests/harness/README.md) — организация тестов модулей продукта.
-- [tests/repository/README.md](dev/tests/repository/README.md) — организация тестов служебных инструментов.
+- [tests/repository/README.md](dev/tests/repository/README.md) — тест установки харнеса.
 - [acceptance/README.md](dev/acceptance/README.md) — место сценариев и свидетельств приёмки.
 
 ## src/ — исходники продукта

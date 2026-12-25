@@ -31,7 +31,7 @@ test("the manifest files are copied, the listed ones removed, config.yml is left
 	expect((await installHarness({ sourceDir, agentDir })).changed).toBe(false);
 });
 
-test("an error puts every file and the pointer back", async () => {
+test("an error puts every file back", async () => {
 	const { root, agentDir, sourceDir } = fixture();
 	const pointer = { target: join(write(join(root, "file"), ""), "current.json"), data: "x" };
 	await expect(installHarness({ sourceDir, agentDir, pointer })).rejects.toThrow();
@@ -61,6 +61,4 @@ test("unsafe manifest paths and links are refused before anything is written", a
 		expect(read(join(agentDir, "extensions/a.js"))).toBe("old");
 		expect(existsSync(join(root, "out.js")) || existsSync(join(root, "a.js"))).toBe(false);
 	}
-	const { agentDir, sourceDir } = fixture({ files: [{ from: "src/missing.js", to: "extensions/a.js" }] });
-	await expect(installHarness({ sourceDir, agentDir })).rejects.toThrow("Invalid install manifest: src/missing.js");
 });

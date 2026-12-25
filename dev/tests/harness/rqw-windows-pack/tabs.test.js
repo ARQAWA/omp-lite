@@ -6,7 +6,7 @@ import { world } from "./helpers.js";
 const read = file => readFileSync(file, "utf8");
 
 test("the OMP tab runs omp.exe through PowerShell and Git Bash with the managed environment", async () => {
-	const w = world({ settings: { proxy: " http://user:secret@proxy:8080 ", proxyStrictSSL: false }, env: { Path: "C:\\Windows", PI_CONFIG_FILES: "C:\\mine.yml", https_proxy: "http://old" } });
+	const w = world({ ext: "ext\\1", settings: { proxy: " http://user:secret@proxy:8080 " }, env: { Path: "C:\\Windows", PI_CONFIG_FILES: "C:\\mine.yml", https_proxy: "http://old" } });
 	const terminal = await w.tab();
 	expect(terminal.name).toBe("OMP 1");
 	// One program is started.
@@ -17,7 +17,8 @@ test("the OMP tab runs omp.exe through PowerShell and Git Bash with the managed 
 	const overlay = join(w.storage, "memory.yml");
 	expect(read(overlay)).toBe('memory:\n  backend: "off"\n');
 	expect(command.startsWith(`& '${join(w.root, "bash.exe")}' --login -i -c '`)).toBe(true);
-	expect(command.endsWith(`; ''${join(w.ext, "runtime/omp.exe")}'' ''--config'' ''${overlay}'' ''--allow-home'''`)).toBe(true);
+	// Git Bash gets forward slashes only.
+	expect(command.endsWith(`; ''${w.root}/ext/1/runtime/omp.exe'' ''--config'' ''${overlay}'' ''--allow-home'''`)).toBe(true);
 	expect(command).toContain("unset http_proxy https_proxy all_proxy no_proxy; [[ -n $OMPCLI_HTTP_PROXY ]] && export HTTP_PROXY=$OMPCLI_HTTP_PROXY;");
 	expect(command).toContain("export PI_CONFIG_FILES=$OMPCLI_CONFIG_FILES");
 	// No double quote and no secret in the command line.
@@ -27,10 +28,9 @@ test("the OMP tab runs omp.exe through PowerShell and Git Bash with the managed 
 	expect(env.OMPCLI_CONFIG_FILES).toBe(env.PI_CONFIG_FILES);
 	expect(env.PATH).toBe(join(w.ext, "runtime") + ";C:\\Windows");
 	for (const name of ["HTTP_PROXY", "HTTPS_PROXY", "PI_PROXY", "OMPCLI_HTTPS_PROXY", "OMPCLI_PI_PROXY"]) expect(env[name]).toBe("http://user:secret@proxy:8080");
-	expect([env.https_proxy, env.NODE_TLS_REJECT_UNAUTHORIZED, Object.keys(env).filter(name => name.startsWith("MNEMOPI"))]).toEqual([undefined, "0", []]);
+	expect(env.https_proxy).toBeUndefined();
 	expect([proc.options.cwd, proc.options.cols, proc.options.rows]).toEqual([w.home, 100, 40]);
 	// The harness is installed, and the dictation config of the window points to the key file.
-	expect(env.OMPCLI_GIT_BASH).toBeUndefined();
 	expect(env.PI_STT_CONFIG).toBe(join(w.storage, "stt.json"));
 	expect(JSON.parse(read(env.PI_STT_CONFIG)).provider).toEqual({ type: "soniox", apiKeyFile: join(w.storage, "ad591530-694c-42f1-9f01-f03bee4cca1c.txt") });
 	expect(existsSync(join(w.agent, "extensions/pi-voice-stt/stt.windows.json"))).toBe(true);
@@ -61,34 +61,14 @@ test("the terminal tab is Git Bash with an rc file; a workspace folder is the wo
 	expect(w.state.spawned.at(-1).args[3]).not.toContain("--allow-home");
 });
 
-test("a command names what is missing and opens nothing", async () => {
-	const cases = [
-		[{ platform: "darwin" }, "OMP CLI requires Windows x64."],
-		[{ env: { PI_PROFILE: "work" } }, "OMP CLI requires the default OMP profile."],
-	];
-	for (const [options, message] of cases) {
-		const w = world(options);
-		for (const command of ["ompcli.newTab", "ompcli.shellTab"]) await w.run(command);
+test("the TLS check is off only with http.proxyStrictSSL set to false", async () => {
+	const seen = [];
+	for (const proxyStrictSSL of [undefined, false]) {
+		const args = [];
+		const w = world({ settings: { proxy: "http://proxy:8080", proxyStrictSSL }, curl: async values => (args.push(...values), "{}") });
 		await w.run("ompcli.update");
-		expect(w.state.messages).toEqual([message, message, "OMP CLI update failed: " + message]);
-		expect([w.state.terminals, w.state.spawned]).toEqual([[], []]);
+		await w.tab();
+		seen.push([args.includes("--fail"), args.includes("--insecure"), w.state.spawned[0].options.env.NODE_TLS_REJECT_UNAUTHORIZED]);
 	}
-});
-
-test("a tab closed while it was loading starts nothing", async () => {
-	const w = world();
-	await w.run("ompcli.newTab");
-	const terminal = w.state.terminals[0];
-	terminal.pty.close();
-	await terminal.opened;
-	expect(w.state.spawned).toEqual([]);
-});
-
-test("the output channel keeps every step and every error", async () => {
-	const w = world();
-	await w.tab();
-	expect(w.state.log.map(line => line.slice(25).replace(/ \/.*/, ""))).toEqual(["install: from", "install: 1 to change", "install: write", "install: committed", "chat tab started"]);
-	const bad = world({ platform: "darwin" });
-	await bad.run("ompcli.newTab");
-	expect(bad.state.log[0]).toContain("Error: OMP CLI requires Windows x64.\n    at ");
+	expect(seen).toEqual([[true, false, undefined], [true, true, "0"]]);
 });

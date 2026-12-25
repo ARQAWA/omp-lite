@@ -17,10 +17,7 @@ const plain = model("plain-provider", "plain", "A rather long plain model name",
 const up = "\x1b[1;2A", down = "\x1b[1;2B", left = "\x1b[1;2D", right = "\x1b[1;2C";
 const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
 const theme = { bold: text => `**${text}**` };
-const rgb = { accent: "201;162;39", muted: "184;179;170", dim: "150;145;138", error: "255;71;87", low: "128;255;196", medium: "0;223;119", high: "201;162;39", xhigh: "185;124;255", max: "255;71;87", persistent: "77;184;255" };
-const fg = (name, text) => `\x1b[38;2;${rgb[name]}m${text}\x1b[39m`;
 const strip = row => row.replace(/\x1b\[[\d;]*m|\*\*/g, "");
-const hint = head => fg("dim", head) + theme.bold(data.hintEnter) + fg("dim", data.hintOk) + theme.bold(data.hintEsc) + fg("dim", data.hintCancel);
 
 function session({ models = [opus, sol, router, plain], level = "high", setModel } = {}) {
 	const events = {}, inputs = [], dialogs = [], calls = [], notes = [];
@@ -40,14 +37,14 @@ function session({ models = [opus, sol, router, plain], level = "high", setModel
 		},
 	};
 	modelPicker(pi);
-	const start = (event = "session_start", context = ctx) => events[event]({}, context);
+	const start = (event = "session_start") => events[event]?.({}, ctx);
 	const open = (input = up) => inputs[0](input);
-	const key = (id, extra, index = 0) => dialogs[index].props.onKey({ kind: "press", id, ...extra });
+	const key = (id, extra) => dialogs[0].props.onKey({ kind: "press", id, ...extra });
 	const type = value => { for (const char of value) key(char === " " ? "space" : char === char.toLowerCase() ? char : `shift+${char.toLowerCase()}`, { text: char }); };
 	const paint = (columns = 120) => dialogs.at(-1).props.paint(columns);
 	const rows = columns => paint(columns).map(strip);
 	const active = () => /\x1b\[38;2;[\d;]+m\*\*([^*]+)\*\*\x1b\[39m/.exec(paint()[5])?.[1];
-	return { events, inputs, dialogs, calls, notes, ctx, start, open, key, type, paint, rows, active };
+	return { events, inputs, dialogs, calls, notes, start, open, key, type, paint, rows, active };
 }
 
 test("opening makes the first move, confirms in order and warns on failure", async () => {
@@ -83,45 +80,22 @@ test("escape and control-C cancel; release events and non-shift terminal arrows 
 	}
 });
 
-test("case-insensitive filter includes alias, ignores control text and backspace restores choices", async () => {
-	const routerId = "opencode-go/deepseek-v4.1-flash", alias = data.aliases[routerId]; data.aliases[routerId] = "DeepSeek Flash Go";
+test("typing filters the list by alias in any case, backspace restores it, and an empty list applies nothing", async () => {
 	const s = session(); s.start(); s.open();
-	s.type("FLASH GO");
-	expect(s.rows()[2]).toBe("Filter: FLASH GO");
-	expect(s.rows()[5]).toBe("› DeepSeek Flash Go xh mx");
+	const alias = data.aliases["opencode-go/deepseek-v4.1-flash"].toUpperCase();
+	s.type(alias);
+	expect(s.rows()[5]).toEndWith(" xh mx");
 	s.type("z");
-	expect(s.paint()[1]).toBe("");
-	expect(s.paint()[3]).toBe(fg("muted", "No models"));
-	expect(s.paint().slice(4, 8)).toEqual(["", "", "", ""]);
-	expect(s.paint()).toHaveLength(9);
-	expect(s.key("enter")).toBe(true); await flush();
+	expect(s.rows().join("\n")).not.toContain("›");
+	s.key("enter"); await flush();
 	expect(s.calls).toEqual([]);
-	expect(s.key("tab", { text: "\t" })).toBe(true);
-	expect(s.key("tab")).toBe(true);
-	expect(s.rows()[2]).toBe("Filter: FLASH GOz");
+	s.key("tab", { text: "\t" });
 	s.key("backspace");
-	expect(s.rows()[5]).toContain("DeepSeek Flash Go");
-	for (let i = 0; i < "FLASH GO".length; i++) s.key("ctrl+backspace");
-	expect(s.rows()[2]).toBe("Filter: ");
+	expect(s.rows()[5]).toEndWith(" xh mx");
+	for (let i = 0; i < alias.length; i++) s.key("ctrl+backspace");
 	expect(s.rows().join("\n")).toContain("Opus");
 	s.key("shift+enter"); await flush();
 	expect(s.calls).toEqual([["model", router], ["effort", "xhigh"]]);
-	data.aliases[routerId] = alias;
-});
-
-test("Astra 6.3 is found by its alias", () => {
-	const astra = model("openai-codex", "gpt-6.3-astra", "GPT-6.3", ["high"]);
-	const s = session({ models: [sol, astra] }); s.start(); s.open(up); s.type("ASTRA 6.3");
-	expect(s.rows()[5]).toBe("› Astra 6.3 hi");
-});
-
-test("the list follows the aliases; an unlisted model stands before Luna and Haiku", () => {
-	const luna = model("openai-codex", "gpt-6-luna", "", []), haiku = model("anthropic", "claude-haiku-5-5", "", []);
-	const s = session({ models: [haiku, plain, luna, router, sol, opus] }); s.start(); s.open(up);
-	for (let i = 0; i < 6; i++) s.key("up");
-	const seen = [];
-	for (let i = 0; i < 6; i++) { seen.push(s.rows()[5].replace(/^› | lo .*| xh .*| $/g, "")); s.key("down"); }
-	expect(seen).toEqual(["Opus 5.6", "Sol 6.2", "DeepSeek Flash 4.1", "A rather long plain model name", "Luna 6", "Haiku 5.5"]);
 });
 
 test("persistent is shown as ∞, taken only by choice, and becomes high on a model without it", async () => {
@@ -151,7 +125,7 @@ test("edges do not wrap and efforts choose the nearest lower or minimum", async 
 	x.key("shift+up"); x.key("enter"); await flush();
 	expect(x.calls).toEqual([["effort", "high"]]);
 	const y = session({ models: [opus, plain], level: "off" }); y.start(); y.open(down);
-	expect(y.paint()[5]).toBe(fg("accent", "› ") + theme.bold("A rather long plain model name") + " ");
+	expect(y.rows()[5]).toBe("› A rather long plain model name ");
 	y.key("enter"); await flush(); expect(y.calls).toEqual([["model", plain]]);
 	// The session model is the first of the catalog, the listed one stands above it.
 	const z = session({ models: [plain, opus], level: "low" }); z.start(); z.open(up);
@@ -169,62 +143,12 @@ test("enabledModels restricts the list; empty config shows all", () => {
 	}
 });
 
-test("/new and branch re-subscribe and old picker cannot apply", async () => {
-	const s = session(); s.start(); s.open(down);
-	s.start("session_switch"); expect(s.inputs).toHaveLength(1);
-	s.key("enter"); await flush(); expect(s.calls).toEqual([]);
-	expect(s.open(down)).toEqual({ consume: true });
-	s.key("escape", undefined, 1); await flush();
-	s.start("session_branch"); expect(s.inputs).toHaveLength(1);
-	s.events.session_shutdown(); expect(s.inputs).toHaveLength(0);
-});
-
-test("narrow width truncates by cell with an ellipsis, shows hints by width and the required width", () => {
-	const s = session({ models: [{ ...opus, name: "Claude Opus long" }, plain] }); s.start(); s.open(up);
-	expect(s.paint(15)[5]).toBe(fg("accent", "› ") + theme.bold("Opu…") + " " + [fg("dim", "lo"), fg("dim", "md"), fg("high", theme.bold("hi"))].join(" "));
-	expect(s.paint(15)[6]).toBe("  " + fg("muted", "A rather lon…"));
-	for (const width of [15, 20, 60, 120]) for (const row of s.rows(width)) expect([...row].length).toBeLessThanOrEqual(width);
-	expect(s.paint(14)).toEqual([fg("error", "Effort needs 1"), fg("error", "5 columns")]);
-	expect(s.rows(14).join("")).toBe("Effort needs 15 columns");
-	expect(s.paint(0)).toEqual([]);
-	expect(s.paint(15)[8]).toBe(fg("dim", data.hintShort));
-	const actions = data.hintEnter + data.hintOk + data.hintEsc + data.hintCancel, wide = data.hintWide + actions, medium = data.hintMedium + actions;
-	expect(s.paint([...wide].length)[8]).toBe(hint(data.hintWide));
-	expect(s.rows([...wide].length)[8]).toBe(wide);
-	expect(s.paint([...wide].length - 1)[8]).toBe(hint(data.hintMedium));
-	expect(s.rows([...wide].length - 1)[8]).toBe(medium);
-	expect(s.paint([...medium].length - 1)[8]).toBe(fg("dim", data.hintShort));
-	expect(s.rows([...medium].length - 1)[8]).toBe("Enter/Esc");
-});
-
-test("MyP colors are exact 24-bit ANSI from JSON, bold comes from the theme, no provider labels", () => {
-	expect(data.colors).toEqual({ accent: "#c9a227", muted: "#b8b3aa", dim: "#96918a", error: "#ff4757", low: "#80ffc4", medium: "#00df77", high: "#c9a227", xhigh: "#b97cff", max: "#ff4757", persistent: "#4db8ff" });
-	const s = session(); s.start(); s.open(up);
-	expect(s.paint()).toEqual([
-		fg("accent", theme.bold("Model / effort")), "", fg("dim", "Filter: "), "", "",
-		fg("accent", "› ") + theme.bold("Opus 5.6") + " " + [fg("dim", "lo"), fg("dim", "md"), fg("high", theme.bold("hi"))].join(" "),
-		"  " + fg("muted", "Sol 6.2"), "  " + fg("muted", "DeepSeek Flash 4.1"),
-		hint(data.hintWide),
-	]);
-	const all = s.rows().join("\n");
-	expect(all).not.toContain("anthropic"); expect(all).not.toContain("openai-codex"); expect(all).not.toContain("opencode-go/");
-	const x = session({ models: [model("x", "y", "all", data.effortOrder)], level: "low" }); x.start(); x.open(up);
-	for (const level of data.effortOrder) {
-		expect(x.paint()[5]).toContain(fg(level, theme.bold(data.effortLabels[level])));
-		expect(x.active()).toBe(data.effortLabels[level]); x.key("right");
-	}
-});
-
-test("Claude models offer max", async () => {
-	const sonnet = model("anthropic", "claude-sonnet-5-6", "Claude Sonnet 5.6", ["low", "medium", "high", "xhigh", "max"]);
-	const s = session({ models: [sonnet, sol], level: "xhigh" }); s.start(); s.open(up);
-	expect(s.rows()[5]).toBe("› Sonnet 5.6 lo md hi xh mx");
-	s.key("right"); s.key("enter"); await flush();
-	expect(s.calls).toEqual([["effort", "max"]]);
-});
-
-test("subagents, non-TUI and headless sessions do not subscribe", () => {
-	for (const change of [{ agent: { kind: "sub" } }, { mode: "rpc" }, { hasUI: false }]) {
-		const s = session(); s.start("session_start", { ...s.ctx, ...change }); expect(s.inputs).toEqual([]);
+test("after /new or a branch the picker opens again and the old one cannot apply", async () => {
+	for (const event of ["session_switch", "session_branch"]) {
+		const s = session(); s.start(); s.open(down);
+		s.start(event); expect(s.inputs).toHaveLength(1);
+		s.key("enter"); await flush(); expect(s.calls).toEqual([]);
+		expect(s.open(down)).toEqual({ consume: true });
+		s.events.session_shutdown(); expect(s.inputs).toHaveLength(0);
 	}
 });

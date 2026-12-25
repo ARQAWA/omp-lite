@@ -21,9 +21,9 @@ export function payload(dir, manifest, files) {
 }
 
 // One VS Code window on a fake Windows: the extension folder, its storage, a home, node-pty and the network.
-export function world({ settings = {}, env = {}, platform = "win32", request, folder, files = {} } = {}) {
+export function world({ settings = {}, env = {}, ext: extName = "ext", request, curl, folder, files = {} } = {}) {
 	const root = temp();
-	const [ext, storage, home] = ["ext", "storage", "home"].map(name => join(root, name));
+	const [ext, storage, home] = [extName, "storage", "home"].map(name => join(root, name));
 	const omp = "omp";
 	write(join(ext, "runtime/omp.exe"), omp);
 	write(join(ext, "payload/.revision"), "a".repeat(40) + "\n");
@@ -32,7 +32,7 @@ export function world({ settings = {}, env = {}, platform = "win32", request, fo
 		"src/config.yml": "a: 1\n",
 	});
 	for (const [name, data] of Object.entries(files)) write(join(root, name), data);
-	const state = { commands: {}, messages: [], log: [], terminals: [], spawned: [], context: {} };
+	const state = { commands: {}, messages: [], terminals: [], spawned: [], context: {} };
 	const event = () => {
 		const handlers = [];
 		const on = handler => (handlers.push(handler), { dispose() {} });
@@ -48,7 +48,7 @@ export function world({ settings = {}, env = {}, platform = "win32", request, fo
 			return terminal;
 		},
 		withProgress: (options, action) => action(),
-		createOutputChannel: () => ({ appendLine: line => state.log.push(line), dispose() {} }),
+		createOutputChannel: () => ({ appendLine() {}, dispose() {} }),
 	};
 	for (const name of ["showErrorMessage", "showInformationMessage"]) window[name] = message => state.messages.push(message);
 	const vscode = {
@@ -77,7 +77,7 @@ export function world({ settings = {}, env = {}, platform = "win32", request, fo
 		},
 	};
 	const host = {
-		vscode, platform, request, env, arch: "x64", version: "1.0.0", extensionPath: ext, storageDir: storage, homedir: home,
+		vscode, request, curl, env, platform: "win32", arch: "x64", version: "1.0.0", extensionPath: ext, storageDir: storage, homedir: home,
 		gitBash: write(join(root, "bash.exe"), ""),
 		loadPty: () => pty,
 		pins: { assets: { omp: { file: "omp.exe", size: omp.length, sha256: sha(omp) } } },

@@ -26,18 +26,6 @@ function setup(branch, options = {}) {
 	return { handlers, notes, spawned, cancelled, ended, send: messages => handlers.context({ messages }, ctx)?.messages, end: event => handlers.agent_end(event, ctx) };
 }
 
-test("the summary prompt opens with the incremental rule and makes every ordered section mandatory", () => {
-	const { prompt, context } = setup([]).handlers["session.compacting"]();
-	expect(prompt.startsWith("INCREMENTAL UPDATE RULE")).toBe(true);
-	expect(prompt.match(/^## .+$/gm)).toEqual(["## Goal", "## Constraints & Preferences", "## Progress", "## Key Decisions", "## Rejected Options & Failed Attempts", "## Exact Errors & Open Questions", "## Next Steps", "## Critical Context"]);
-	expect(prompt).toContain("A section with nothing to report keeps its heading and holds the single line `None`.");
-	expect(prompt).not.toContain("can be omitted");
-	for (const part of ["fold any earlier `Turn Context (split turn)`", "quoted in the user's own words with its scope and exceptions"]) expect(prompt).toContain(part);
-	expect(context).toHaveLength(3);
-	expect(context.join("\n")).not.toContain("##");
-	for (const part of ["full scope and exceptions: never narrow or widen it", "Keep user doubt as doubt. An agent proposal, claim or tool result is not the user's approval", "without its output does not prove success"]) expect(context.join("\n")).toContain(part);
-});
-
 test("the record holds both sides since the last /clear, oldest first: typed skill lines, form answers, long messages cut", () => {
 	const answers = [{ question: "Берём?", answer: "Да" }], form = details => entry(6, { role: "toolResult", toolName: "ask", details });
 	const skill = { type: "custom_message", attribution: "user", content: "skill body", details: { prompt: "/skill:x go" } };

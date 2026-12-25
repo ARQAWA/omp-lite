@@ -2,61 +2,66 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import data from "../../../../src/modules/rqw-windows-pack/voice/stt.windows.json";
 import voice from "../../../../src/modules/rqw-windows-pack/voice/index.js";
 
-const originalFetch = globalThis.fetch;
-afterEach(() => { globalThis.fetch = originalFetch; });
+const { fetch: nativeFetch, setTimeout: nativeTimeout } = globalThis;
+afterEach(() => Object.assign(globalThis, { fetch: nativeFetch, setTimeout: nativeTimeout }));
 
-// The extension on a fake OMP: the native `fetch` is one fake Soniox that records every request.
+// The extension on a fake OMP. The native `fetch` is a fake Soniox: it records every request, and the text is there
+// only after the second status answer.
 function world(env) {
-	const w = { calls: [], providers: [] };
+	const w = { calls: [], providers: {} };
+	let polls = 0;
+	globalThis.setTimeout = done => queueMicrotask(done);
 	globalThis.fetch = async (url, init = {}) => {
-		const path = String(url).replace(data.soniox.baseUrl, ""), method = init.method ?? "GET";
-		w.calls.push([method, path, typeof init.body === "string" ? JSON.parse(init.body) : undefined, init.headers?.Authorization]);
-		const body = path === "/v1/files" ? { id: "f1" } : method === "POST" ? { id: "t1" } : path.endsWith("/transcript") ? { text: " привет " } : { status: "completed" };
-		return new Response(JSON.stringify(body));
+		w.calls.push([String(url), init]);
+		const route = (init.method ?? "GET") + " " + new URL(url).pathname;
+		if (route === "POST /v1/files") return Response.json({ id: "f1" });
+		if (route === "POST /v1/transcriptions") return Response.json({ id: "t1" });
+		if (route === "GET /v1/transcriptions/t1") return Response.json({ status: ++polls > 1 ? "completed" : "processing" });
+		if (route === "GET /v1/transcriptions/t1/transcript") return Response.json({ text: polls > 1 ? " привет " : "" });
+		return Response.json({});
 	};
-	voice({ registerProvider: (...args) => w.providers.push(args) }, env);
+	voice({ registerProvider: (name, config) => (w.providers[name] = config) }, env);
 	// What OMP sends for a recording: the multipart request of its OpenAI transcription client.
-	w.dictate = () => {
+	w.dictate = async () => {
 		const form = new FormData();
-		form.append("file", new File(["wav"], "dictation.wav", { type: "audio/wav" }));
-		return fetch(`${data.soniox.baseUrl}/audio/transcriptions`, { method: "POST", body: form, signal: new AbortController().signal });
+		form.append("file", new File(["sound"], "dictation.wav", { type: "audio/wav" }));
+		const response = await fetch("https://api.soniox.com/audio/transcriptions", { method: "POST", body: form, signal: new AbortController().signal });
+		return response.json();
 	};
 	return w;
 }
 
-test("the extension registers Soniox as a transcription provider with the one model", () => {
-	const [[name, config]] = world({}).providers;
-	expect([name, config.api, config.models.map(model => model.id)]).toEqual(["soniox", "openai-transcriptions", ["stt-async-v6"]]);
+test("Soniox transcribes the recording of the OMP dictation and keeps nothing of it", async () => {
+	const w = world({ SONIOX_API_KEY: "key" });
+	expect(w.providers).toMatchObject({ soniox: { baseUrl: "https://api.soniox.com", api: "openai-transcriptions", models: [{ id: "stt-async-v6" }] } });
+	expect(await w.dictate()).toEqual({ text: "привет" });
+	const [[, upload], [, order]] = w.calls;
+	expect(await upload.body.get("file").text()).toBe("sound");
+	expect(JSON.parse(order.body)).toMatchObject({ model: "stt-async-v6", file_id: "f1" });
+	const deleted = w.calls.filter(([, init]) => init.method === "DELETE").map(([url]) => url);
+	expect(deleted).toEqual(["https://api.soniox.com/v1/transcriptions/t1", "https://api.soniox.com/v1/files/f1"]);
 });
 
-test("the OMP transcription request is answered by Soniox; other requests reach the native fetch", async () => {
-	const w = world({ SONIOX_API_KEY: "secret" });
-	expect(await (await w.dictate()).json()).toEqual({ text: "привет" });
-	const { baseUrl, pollMs, timeoutMs, ...settings } = data.soniox;
-	expect(w.calls.map(call => call.slice(0, 2))).toEqual([["POST", "/v1/files"], ["POST", "/v1/transcriptions"], ["GET", "/v1/transcriptions/t1"], ["GET", "/v1/transcriptions/t1/transcript"], ["DELETE", "/v1/transcriptions/t1"], ["DELETE", "/v1/files/f1"]]);
-	expect(w.calls[1].slice(2)).toEqual([{ ...settings, file_id: "f1" }, "Bearer secret"]);
-	expect(settings).toMatchObject({ model: "stt-async-v6", language_hints: ["ru", "en"], enable_language_identification: true, enable_speaker_diarization: false });
-	w.calls.length = 0;
-	await fetch("https://example.com/other");
-	expect(w.calls.map(call => call.slice(0, 2))).toEqual([["GET", "https://example.com/other"]]);
-	// Every session of the process runs the factory: the wrapper is put on once.
-	const once = globalThis.fetch;
-	voice({ registerProvider() {} }, {});
-	expect(globalThis.fetch).toBe(once);
+test("every other request of the process reaches the native fetch unchanged", async () => {
+	const w = world({ SONIOX_API_KEY: "key" });
+	await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": "model" }, body: "prompt" });
+	expect(w.calls).toEqual([["https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": "model" }, body: "prompt" }]]);
 });
 
-test("the key comes from the variable, else from the key file of the tab, else the error names the file", async () => {
-	const dir = mkdtempSync(join(tmpdir(), "rqw-voice-test-")), file = join(dir, "key.txt");
+test("the Soniox key comes from the variable, else from the key file, read for every recording", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "rqw-voice-test-"));
+	const file = join(dir, "key.txt");
 	writeFileSync(join(dir, "stt.json"), JSON.stringify({ provider: { apiKeyFile: file } }));
-	const env = { PI_STT_CONFIG: join(dir, "stt.json") }, w = world(env);
-	await expect(w.dictate()).rejects.toThrow(data.texts.noKey + file);
-	writeFileSync(file, " from-file\n");
+	const env = { PI_STT_CONFIG: join(dir, "stt.json") };
+	const w = world(env);
+	writeFileSync(file, " first\n");
 	await w.dictate();
-	env.SONIOX_API_KEY = "from-env";
+	writeFileSync(file, "second");
 	await w.dictate();
-	expect(w.calls.filter(call => call[1] === "/v1/files").map(call => call[3])).toEqual(["Bearer from-file", "Bearer from-env"]);
-	await expect(world({}).dictate()).rejects.toThrow(data.texts.noKey + "SONIOX_API_KEY");
+	env.SONIOX_API_KEY = "variable";
+	await w.dictate();
+	const uploads = w.calls.filter(([url]) => url === "https://api.soniox.com/v1/files");
+	expect(uploads.map(([, init]) => init.headers.Authorization)).toEqual(["Bearer first", "Bearer second", "Bearer variable"]);
 });

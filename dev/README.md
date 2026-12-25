@@ -10,7 +10,7 @@
 - [TOOLING-MANIFEST.md](TOOLING-MANIFEST.md) — концепт тулов `grep`, `glob`, `read`: цель и решения владельца.
 - [scripts/](scripts/README.md) — скрипты обслуживания репозитория.
 - [agents/](agents/README.md) — материалы агентов-разработчиков.
-- [tests/](tests/README.md) — все автоматические тесты: продукта и служебных инструментов.
+- [tests/](tests/README.md) — все автоматические тесты: продукта и установки.
 - [acceptance/](acceptance/README.md) — сценарии и свидетельства ручной и интеграционной приёмки.
 
 Исходники продукта и его ресурсы находятся отдельно, в [src/](../src/README.md).

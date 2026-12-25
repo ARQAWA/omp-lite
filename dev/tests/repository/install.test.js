@@ -1,0 +1,28 @@
+import { expect, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { installRuntime } from "../../agents/omp-upgrade/scripts/install.js";
+
+test("an install puts the files of the manifest, removes the listed ones and keeps the owner's own keys, default model and old config", () => {
+	const root = mkdtempSync(join(tmpdir(), "omp-install-")), repo = join(root, "repo"), home = join(root, "home");
+	const put = (path, text) => (mkdirSync(dirname(path), { recursive: true }), writeFileSync(path, text));
+	const read = path => (existsSync(path) ? readFileSync(path, "utf8") : null);
+	const own = "personalKey: k\nmodelRoles:\n  default: own/model\n";
+	try {
+		put(join(repo, "a.js"), "new\n");
+		put(join(repo, "c.yml"), "modelRoles:\n  default: harness/model\n  web: harness/web\n");
+		put(join(repo, "install.manifest.json"), JSON.stringify({ files: [{ from: "a.js", to: "extensions/a.js" }], remove: ["extensions/old.js"], config: [{ from: "c.yml" }] }));
+		put(join(home, "extensions/old.js"), "old\n");
+		put(join(home, "config.yml"), own);
+		installRuntime({ repo, home });
+		// The same install again changes nothing and keeps the old copy.
+		installRuntime({ repo, home });
+		expect(read(join(home, "extensions/a.js"))).toBe("new\n");
+		expect(read(join(home, "extensions/old.js"))).toBe(null);
+		expect(Bun.YAML.parse(read(join(home, "config.yml")))).toEqual({ personalKey: "k", modelRoles: { default: "own/model", web: "harness/web" } });
+		expect(read(join(home, "config.bak"))).toBe(own);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});

@@ -17,7 +17,7 @@ const DECISIONS = "dev/DECISIONS.md";
 const PACKAGE = "src/modules/rqw-windows-pack/vscode/package.json";
 const GALLERY = "https://marketplace.visualstudio.com/_apis/gallery/publishers/arqawa/extensions/ompcli?flags=19";
 
-// The outside world of a release. Tests replace it.
+// The outside world of a release.
 const world = { root, run, request: fetch, now: Date.now, sleep: Bun.sleep };
 
 const at = (w, file) => path.join(w.root, file);

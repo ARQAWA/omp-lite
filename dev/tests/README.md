@@ -3,7 +3,8 @@
 Все автоматические тесты находятся в служебном дереве и не устанавливаются в OMP.
 
 - [harness/](harness/README.md) — тесты наблюдаемого поведения модулей продукта.
-- [repository/](repository/README.md) — тесты служебных инструментов.
-- `install/` — тесты манифеста поставки [install.manifest.json](../../install.manifest.json).
+- [repository/](repository/README.md) — один тест установки: `install.js` пишет в личный конфиг владельца.
+
+Что заслуживает теста, как его писать и доказать поломкой: [манифест тестирования](../../src/modules/rqw-skills/skills/test-principles/SKILL.md).
 
 Раннер: `bun test`. Сценарии и свидетельства ручной и интеграционной приёмки хранятся отдельно в [acceptance/](../acceptance/README.md).

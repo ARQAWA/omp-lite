@@ -73,4 +73,4 @@ RQW Codex Adapter: одно расширение OMP 19.8.8. Оно делает
 
 ## Тест
 
-`bun test dev/tests/harness/rqw-codex-adapter`. Транспорт тестом не покрыт: так решено.
+`bun test dev/tests/harness/rqw-codex-adapter`.
