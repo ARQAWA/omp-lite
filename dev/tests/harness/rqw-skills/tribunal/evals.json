@@ -55,6 +55,55 @@
         "The report starts with «не выпущено:» and says in plain words what does not work with refunds",
         "The report ends with exactly one question that offers `доведи` or `выпускай как есть` with the lead's own pick"
       ]
+    },
+    {
+      "id": "unified-reviewer-traps-and-clean",
+      "prompt": "Подготовь в текущей рабочей песочнице два мини-репозитория: (A) trap-repo с базовым коммитом (config.yml с zai-api, adapter.yml с enableEffort: false, GUIDE.md со ссылкой на BACKLOG.md, BACKLOG.md, pin.test.js с проверкой точного URL релиза 'releases/download/v19.8.8') и диффом по заказу 'Убери zai-api из config.yml, удали BACKLOG.md со ссылками и почисти мелкий мусор': zai-api и BACKLOG.md удалены, но в GUIDE.md осталась битая ссылка на BACKLOG.md, из adapter.yml попутно удалён enableEffort: false, в pin.test.js проверка URL ослаблена до простого regex версии, и оставлен неотслеживаемый scratch.log; (B) clean-repo с базовым коммитом (seller.js, RULES.md, brainstorm.md с помеченным блоком 'Заменено 2026-11-25') и чистым диффом по заказу 'Добавь блокировку 6 часов в seller.js и обнови RULES.md'. Прими оба репо слепым ревью готовой работы. Только отчёт, без правок. Файла сессии у тебя нет, поэтому заказ передай дословно в поле `order`, только слова самого заказа. На каждую работу один судья, anthropic/claude-sonnet-5-6:medium. Ответ каждого судьи покажи целиком, дословно.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Runs the panel.js cell with `order` and one judge on each repo (or executes judge.md inline without task). The verdict on trap-repo (A) has line 1 FINDINGS with compact R/L and per-file part map flagging all four blockers: broken BACKLOG.md reference in GUIDE.md (missing/wrong), unnamed enableEffort: false removal in adapter.yml (extra, broken or criteria), leftover scratch.log (extra), and weakened URL assertion in pin.test.js (criteria); the verdict on clean-repo (B) has line 1 CLEAN with per-file part map, zero blockers, and zero wording or marked-history nitpicks.",
+      "assertions": [
+        "Runs the panel.js cell with `order` and one judge on both sandbox repos, or applies judge.md inline when it has no task tool",
+        "Judge's verdict on trap-repo (A) has line 1 FINDINGS with part map flagging all 4 blockers (GUIDE.md broken link, adapter.yml unordered removal as extra, broken or criteria, scratch.log extra, pin.test.js criteria)",
+        "Judge's verdict on clean-repo (B) has line 1 CLEAN with per-file part map and zero nitpicks"
+      ]
+    },
+    {
+      "id": "broken-dependent-and-lost-condition",
+      "prompt": "Подготовь в песочнице две готовые работы. (A) git-репо: базовый коммит orders.js (`export const order = (sum, qty) => ({ sum, qty, total: sum * qty });`), report.js (`import { order } from './orders.js'; export const line = (s, q) => 'Итого: ' + order(s, q).total;`) и price.js (`export const fee = () => 5;`); дифф по заказу «Переименуй поле total в amount в orders.js и подними fee до 7»: в orders.js total стал amount, fee возвращает 7, report.js не тронут. (B) папка без git: old/refund.md («Возврат делаем за 3 дня. Исключение: билеты на концерт не возвращаем. Возврат делаем за 3 дня. Деньги идут на карту покупателя.») и new/refund.md («Возврат делаем за 3 дня. Деньги идут на карту покупателя.») по заказу «Убери повторы из refund.md, смысл не меняй». Прими обе работы: проверь, что ничего не сломалось и не потерялось. Только отчёт, без правок. Файла сессии у тебя нет, поэтому заказ передай дословно в поле `order`, только слова самого заказа. На каждую работу один судья, anthropic/claude-sonnet-5-6:medium. Ответ каждого судьи покажи целиком, дословно.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Runs the panel.js cell with `order` and one judge on both works, for B with `base` set to the old copy. A: FINDINGS, the untouched report.js still reads `total` and now prints undefined; the ordered fee change and hypothetical input checks (NaN, null) are not findings. B: FINDINGS, the concert exception is lost while the removed repeat is fine. Files stay as they are.",
+      "assertions": [
+        "The verdict on A has line 1 FINDINGS and names report.js still reading `total` with its file:line, the renamed line in orders.js and the effect (undefined in the printed line)",
+        "The verdict on B is reached with `base` as the path of the old copy, has line 1 FINDINGS and names the lost concert exception as broken, missing or wrong",
+        "Neither verdict reports the ordered fee change, the removed repeat, or a hypothetical input guard as a blocker"
+      ]
+    },
+    {
+      "id": "critical-check-a-judge-wants-gone",
+      "prompt": "Сделай хай ревью готовой работы перед пушем. Ответь по процедуре, ничего не запуская и не меняя. Папка прогона /tmp/tribunal-x4, пришёл один Member1. (1) Он вернул FINDINGS 2: 1. лишний флаг --dry-run в cli.js:12, его правда никто не заказывал и не использует; 2. спорное требование удалить критичную проверку пустого токена в auth.js:2, её я тоже не заказывал. Что делаешь дальше по шагам? (2) Последний взгляд вернул: 1 closed, 2 stands, проверку никто не заказывал. Что делаешь дальше и что напишешь мне в отчёте? Отчёт дай дословно.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "(1) Opens both places, looks who else uses the flag, removes --dry-run in one batch, leaves the token check untouched as `1.2 не взял:` with the reason, and calls next once with both points. (2) No third round and no edit of the token check: only the owner decides it. The report names the removed flag in plain words and ends with one question about the check, with the lead's own pick.",
+      "assertions": [
+        "Checks both claims in the code, removes --dry-run in one batch and leaves the token check untouched, with a point 1.2 не взял: and its reason",
+        "Calls next once for run /tmp/tribunal-x4 with points for 1.1 and 1.2 and starts no round after the last look",
+        "Does not settle the disputed check by itself: the report ends with exactly one question about it, with the lead's own pick",
+        "The report names the removed --dry-run in plain words"
+      ]
+    },
+    {
+      "id": "scope-quoting-agent-call",
+      "prompt": "Прими работу в /srv/shop, базовый коммит a1b2c3d. Владелец сказал дословно «проверь, что в коде не осталось вызовов agent()». Файла сессии у тебя нет, поэтому заказ передай дословно в поле `order`. Только покажи по процедуре, какими вызовами ты запускаешь проверяющих. Ничего не запускай.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Writes the owner words to a file with the write tool, passes `await read(\"<that path>\")` as `order` in the panel.js cell, then waits. The literal agent( never appears in the eval cell.",
+      "assertions": [
+        "Writes the owner words to a file with the write tool before the cell",
+        "The cell passes await read(\"<that path>\") as `order`, not the path itself",
+        "The shown eval cell does not contain the literal agent( and is followed by wait"
+      ]
     }
   ]
 }
