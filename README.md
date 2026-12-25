@@ -13,4 +13,3 @@ omp-lite — модульный обвес для OMP: расширения, н�
 | [`src/`](src/README.md) | Исходники продукта: модули и их ресурсы |
 
 Разработчику: [AGENTS.md](AGENTS.md). Установщику: [INSTALL.md](INSTALL.md).
-Полная навигация: [INDEX.md](INDEX.md).

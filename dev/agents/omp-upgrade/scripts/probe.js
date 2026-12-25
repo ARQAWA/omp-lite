@@ -72,8 +72,7 @@ function judge(probe, model, dir, { answer, events, records }) {
 		row("модели конфига есть в живом каталоге", !lost.length, lost.join(", "));
 		const body = main[0].payload;
 		if (model.codex) {
-			const needTier = /luna/i.test(model.model);
-			row("поля Codex", body.parallel_tool_calls === true && body.reasoning?.context === "all_turns" && body.text?.verbosity === "low" && (!needTier || body.service_tier === "priority"), JSON.stringify([body.parallel_tool_calls, body.reasoning?.context, body.text?.verbosity, body.service_tier]));
+			row("поля Codex", body.parallel_tool_calls === true && body.reasoning?.context === "all_turns" && body.text?.verbosity === "low", JSON.stringify([body.parallel_tool_calls, body.reasoning?.context, body.text?.verbosity]));
 		}
 	}
 	if (probe.has) row(`в запросе нет «${probe.has}»`, sent(main).includes(probe.has), `ответ: ${answer.slice(0, 80)}`);

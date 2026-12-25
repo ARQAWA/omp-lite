@@ -7,7 +7,6 @@
 - [DECISIONS.md](DECISIONS.md) — текущие принятые решения.
 - [VDI.md](VDI.md) — факты о Windows VDI владельца и правило запуска программ в расширениях.
 - [WORKFLOW-MANIFEST.md](WORKFLOW-MANIFEST.md) — личные принципы владельца, не процедура выполнения задач.
-- [TOOLING-MANIFEST.md](TOOLING-MANIFEST.md) — концепт тулов `grep`, `glob`, `read`: цель и решения владельца.
 - [scripts/](scripts/README.md) — скрипты обслуживания репозитория.
 - [agents/](agents/README.md) — материалы агентов-разработчиков.
 - [tests/](tests/README.md) — все автоматические тесты: продукта и установки.

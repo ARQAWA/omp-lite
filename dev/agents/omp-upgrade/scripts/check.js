@@ -13,7 +13,7 @@ const verOnly = (d, o, n) => {
 	const m = pick("-", l => l.slice(1).replaceAll(o, n)), ps = pick("+", l => l.slice(1));
 	return m.length && m.length === ps.length && m.every((l, i) => l === ps[i]);
 };
-export function checkArtifacts({ repo = ".", mainRepo = null, up = TMP } = {}) {
+function checkArtifacts({ repo = ".", mainRepo = null, up = TMP } = {}) {
 	const wt = resolve(repo), dir = resolve(up), rows = [], { pin, extension: ext, guard } = contract;
 	const row = (id, ok, d = "") => rows.push({ id, ok: !!ok, detail: ok ? "" : d.trim() });
 	for (const d of mainRepo ? [wt, resolve(mainRepo)] : [wt]) {
@@ -59,8 +59,6 @@ export function checkArtifacts({ repo = ".", mainRepo = null, up = TMP } = {}) {
 	if (hasRt) row("probe", probe?.full === true && probe?.failed === false);
 	return rows;
 }
-if (import.meta.main) {
-	const rows = checkArtifacts({ repo: arg("--repo"), mainRepo: arg("--main"), up: arg("--up") });
-	console.log(report("check", rows));
-	process.exit(+rows.some(r => !r.ok));
-}
+const rows = checkArtifacts({ repo: arg("--repo"), mainRepo: arg("--main"), up: arg("--up") });
+console.log(report("check", rows));
+process.exit(+rows.some(r => !r.ok));

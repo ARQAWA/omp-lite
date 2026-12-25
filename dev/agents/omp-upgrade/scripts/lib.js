@@ -243,11 +243,11 @@ async function snapAsync(bin, agent, name, { native = false, extensions = [], en
 }
 
 const bare = name => String(name).replace(/^_/, "");
-/** Tools of a provider request in any supported shape: name -> description and fields. */
+/** Tools of a provider request in the flat or nested `function` shape: name -> description and fields. */
 export function toolsOf(payload) {
-	const list = [payload?.tools, payload?.config?.tools, payload?.request?.tools].filter(Array.isArray).flat().flatMap(tool => tool?.functionDeclarations ?? [tool?.function ?? tool?.toolSpec ?? tool]);
+	const list = (payload?.tools ?? []).map(tool => tool?.function ?? tool);
 	return Object.fromEntries(list.filter(tool => typeof tool?.name === "string").map(tool => {
-		const schema = tool.parameters ?? tool.input_schema ?? tool.inputSchema?.json ?? tool.inputSchema ?? {};
+		const schema = tool.parameters ?? tool.input_schema ?? {};
 		return [bare(tool.name), { description: String(tool.description ?? ""), fields: Object.keys(schema.properties ?? {}).sort().join() }];
 	}));
 }

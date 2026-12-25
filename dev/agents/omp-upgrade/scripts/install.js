@@ -8,7 +8,7 @@ const LEGACY = ["extensions/cursor-tools", "extensions/codex-web-run", "extensio
 
 export function installRuntime({ repo = process.cwd(), home = `${process.env.HOME}/.omp/agent` } = {}) {
 	const root = resolve(repo), target = resolve(home), manifest = json(join(root, "install.manifest.json"));
-	const yml = join(target, "config.yml"), fallback = join(target, manifest.configFallback ?? "config.yaml");
+	const yml = join(target, "config.yml"), fallback = join(target, "config.yaml");
 	const configPath = existsSync(yml) || !existsSync(fallback) ? yml : fallback;
 	const hadConfig = existsSync(configPath), prevRaw = hadConfig ? read(configPath) : "";
 	const existing = hadConfig ? (Bun.YAML.parse(prevRaw) ?? {}) : {};

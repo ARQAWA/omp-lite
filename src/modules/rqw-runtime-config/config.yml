@@ -58,7 +58,6 @@ disabledProviders:
   - coreweave
   - deepinfra
   - devin
-  - factory-droid
   - firepass
   - fireworks
   - github-copilot

@@ -54,12 +54,9 @@ test("our tool texts reach the model in every request form, and the rest of the 
 	const evalText = `One cell per call.\n${texts.eval.add}\nCells share one kernel.`;
 	const flat = list().map(entry => ({ ...entry, name: `_${entry.name}`, input_schema: schema }));
 	const nested = list().map(entry => ({ ...entry, parameters: schema }));
-	const google = list().map(entry => ({ ...entry, parametersJsonSchema: schema }));
 	for (const [tools, body, want] of [
 		[flat, { messages, tools: flat }, [...own, evalText]],
 		[nested, { messages, tools: nested.map(entry => ({ type: "function", function: entry })) }, [...own, evalText]],
-		// The eval text does not reach the Google form.
-		[google.slice(0, 4), { request: { contents: messages, tools: [{ functionDeclarations: google.slice(0, 4) }] } }, own],
 	]) {
 		const { handlers, ctx } = setup(), rest = () => JSON.stringify(body, (key, value) => key === "description" ? undefined : value), before = rest();
 		expect(await handlers.before_provider_request({ payload: body }, ctx)).toBe(body);

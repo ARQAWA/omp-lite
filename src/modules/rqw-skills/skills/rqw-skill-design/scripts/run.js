@@ -7,7 +7,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 // Evals run on one cheap model: the first that answers takes the whole batch.
-export const RUNNERS = [
+const RUNNERS = [
 	{ bin: "omp", model: "anthropic/claude-sonnet-5-6:medium" },
 	{ bin: "omp", model: "openai-codex/gpt-6.1-terra:medium" },
 	{ bin: "agy", model: "gemini-helium-medium" },
@@ -21,13 +21,13 @@ const THIN_CHARS = 7_200;
 const TRIGGER = /TRIGGER:[\s*`]*([\w-]+)/;
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-export function parseFrontmatter(raw) {
+function parseFrontmatter(raw) {
 	const match = String(raw).match(/^---\r?\n([\s\S]*?)\r?\n---/);
 	if (!match) return {};
 	try { return Bun.YAML.parse(match[1]) ?? {}; } catch { return {}; }
 }
 
-export function selectBaselineCases(evals, choice) {
+function selectBaselineCases(evals, choice) {
 	if (choice === "all") return evals.filter(item => item.should_trigger);
 	if (choice) {
 		// A near-miss has no baseline: without the trigger step its worker would carry the request out.
@@ -39,7 +39,7 @@ export function selectBaselineCases(evals, choice) {
 	return first ? [first] : [];
 }
 
-export function shuffle(items, rand = Math.random) {
+function shuffle(items, rand = Math.random) {
 	const list = [...items];
 	for (let i = list.length - 1; i > 0; i--) {
 		const j = Math.floor(rand() * (i + 1));
@@ -53,7 +53,7 @@ export function buildBlindCatalog(targetEntry, neighbors, rand = Math.random) {
 	return shuffle([targetEntry, ...pool], rand);
 }
 
-export function parseTraceEvents(ndjson, format) {
+function parseTraceEvents(ndjson, format) {
 	const texts = [], tools = [];
 	let status = "SUCCESS", error = "", triggerOrder = -1, firstSkillReadOrder = -1, seq = 0;
 	const addTool = (id, name, params, path) => {
@@ -266,7 +266,7 @@ function buildWorkerPrompt(item, catalog, direct, skillPath) {
 	return `${head}\nIf \`NONE\`, stop. Otherwise read the chosen skill's SKILL.md (loading only needed references/ slices) and complete the request inside the current working directory.`;
 }
 
-export async function runWorker(runner, prompt, cwd, jobId) {
+async function runWorker(runner, prompt, cwd, jobId) {
 	// An empty settings folder beside `work` keeps the owner's own `agy` rules, hooks and skills out.
 	const cmd = runner.bin === "agy"
 		? ["agy", "--disable-slash-commands", "--dangerously-skip-permissions", `--gemini_dir=${join(dirname(cwd), "gemini")}`, "--output-format", "stream-json", "--model", runner.model, `-p=${prompt}`]
@@ -300,7 +300,7 @@ function brokenFiles(before, work) {
 }
 
 // The script settles near-misses and the trigger of positive cases; their assertions stay with the reader.
-export function verdict(item, res, target, diff, hide) {
+function verdict(item, res, target, diff, hide) {
 	if (!item.should_trigger) return res.trigger && res.trigger !== target && !res.tools.length && !diff ? "PASS" : "FAIL";
 	// JSON spells the backslashes of a Windows path twice.
 	const opened = res.tools.some(tool => JSON.stringify(tool.params).replaceAll("\\\\", "/").includes("cat/" + target + "/SKILL.md"));

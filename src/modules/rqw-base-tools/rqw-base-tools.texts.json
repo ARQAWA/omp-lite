@@ -21,7 +21,6 @@
 				"native": "Persistent bash"
 			}
 		],
-		"replace": "Replaces `old_string` with `new_string` in one file; whitespace is matched loosely.\n- `old_string`: the smallest text that names the place uniquely. Not unique: add context, or `replace_all: true` for every occurrence.\n- One call is one replacement. Send all ready replacements as separate `edit` calls in one response: they run one after another, and a failed one does not stop the others.\n- Read the file before you change it. New files: `write`.\nA failed call says why: fix that call and send only it again.",
 		"write": "Creates one file or replaces it fully.\nSeveral new files: send all `write` calls in one response (they run one after another).\nReplacing an existing file: read it whole first. `write` replaces the whole file: every line you did not read is lost.\nA small change in an existing file: `edit`."
 	}
 }

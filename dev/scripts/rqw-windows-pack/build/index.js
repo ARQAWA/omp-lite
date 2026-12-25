@@ -54,4 +54,4 @@ if (require.main === module) {
 	});
 }
 
-module.exports = { run, stage };
+module.exports = { run };

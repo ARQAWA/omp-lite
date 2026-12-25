@@ -50,7 +50,7 @@ description: "Используй этот скилл, когда нужно пе
 
 ## Gotchas
 1. Целевая версия — только с опубликованным релизом (`omp update --check` + `gh api`).
-2. `reference.js` правит основные `description`, `fields` и `schema`; `alt` (`replace.md`) правь руками.
+2. `reference.js` правит основные `description`, `fields` и `schema`; `alt` правь руками. `replace.md` правок не требует.
 3. `verify.js` запускай на отслеживаемом кандидате (не на `??` файлах) и не маскируй exit через `tee`.
 4. `probe.js`: live `web_search` всегда `SKIP: Luna` (регистрация проверяется в `wire.tools`); «PASS, сбой модели» дважды подряд — проверь судью через `tap.js`.
 5. Интерактивные условные строки шаблонов `prompts/tools/*.md` не видны `omp -p`, их ловит `probe` («интерфейс: сторож молчит»).

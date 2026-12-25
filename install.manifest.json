@@ -1,235 +1,61 @@
 {
 	"version": 1,
-	"target": "~/.omp/agent",
 	"files": [
-		{
-			"from": "src/modules/rqw-codex-adapter/index.js",
-			"to": "extensions/rqw-codex-adapter/index.js"
-		},
-		{
-			"from": "src/modules/rqw-codex-adapter/agentsmd.js",
-			"to": "extensions/rqw-codex-adapter/agentsmd.js"
-		},
-		{
-			"from": "src/modules/rqw-codex-adapter/websearch.js",
-			"to": "extensions/rqw-codex-adapter/websearch.js"
-		},
-		{
-			"from": "src/modules/rqw-codex-adapter/web-run.schema.json",
-			"to": "extensions/rqw-codex-adapter/web-run.schema.json"
-		},
-		{
-			"from": "src/modules/rqw-codex-adapter/agents/task.md",
-			"to": "agents/task.md"
-		},
-		{
-			"from": "src/modules/rqw-codex-adapter/agents/sonic.md",
-			"to": "agents/sonic.md"
-		},
-		{
-			"from": "src/modules/rqw-codex-adapter/agents/scout.md",
-			"to": "agents/scout.md"
-		},
-		{
-			"from": "src/modules/rqw-system-core/SYSTEM.md",
-			"to": "SYSTEM.md"
-		},
-		{
-			"from": "src/modules/rqw-system-core/rules/rqw-system-core-main.md",
-			"to": "rules/rqw-system-core-main.md"
-		},
-		{
-			"from": "src/modules/rqw-system-core/rules/rqw-system-core-subagent.md",
-			"to": "rules/rqw-system-core-subagent.md"
-		},
-		{
-			"from": "src/modules/rqw-system-core/index.js",
-			"to": "extensions/rqw-system-core.js"
-		},
-		{
-			"from": "src/modules/rqw-base-tools/index.js",
-			"to": "extensions/rqw-base-tools/index.js"
-		},
-		{
-			"from": "src/modules/rqw-base-tools/rqw-base-tools.texts.json",
-			"to": "extensions/rqw-base-tools/rqw-base-tools.texts.json"
-		},
-		{
-			"from": "src/modules/rqw-base-tools/rqw-base-tools.reference.json",
-			"to": "extensions/rqw-base-tools/rqw-base-tools.reference.json"
-		},
-		{
-			"from": "src/modules/rqw-harness-interface/index.js",
-			"to": "extensions/rqw-harness-interface/index.js"
-		},
-		{
-			"from": "src/modules/rqw-harness-interface/model-picker.js",
-			"to": "extensions/rqw-harness-interface/model-picker.js"
-		},
-		{
-			"from": "src/modules/rqw-harness-interface/model-picker.json",
-			"to": "extensions/rqw-harness-interface/model-picker.json"
-		},
-		{
-			"from": "src/modules/rqw-harness-interface/subscriptions.js",
-			"to": "extensions/rqw-harness-interface/subscriptions.js"
-		},
-		{
-			"from": "src/modules/rqw-harness-interface/compactions.js",
-			"to": "extensions/rqw-harness-interface/compactions.js"
-		},
-		{
-			"from": "src/modules/rqw-harness-interface/compaction-context.js",
-			"to": "extensions/rqw-harness-interface/compaction-context.js"
-		},
-		{
-			"from": "src/modules/rqw-harness-interface/compaction-context.json",
-			"to": "extensions/rqw-harness-interface/compaction-context.json"
-		},
-		{
-			"from": "src/modules/rqw-harness-interface/turn-duration.js",
-			"to": "extensions/rqw-harness-interface/turn-duration.js"
-		},
-		{
-			"from": "src/modules/rqw-runtime-config/index.js",
-			"to": "extensions/rqw-runtime-config/index.js"
-		},
-		{
-			"from": "src/modules/rqw-runtime-config/blocked-models.json",
-			"to": "extensions/rqw-runtime-config/blocked-models.json"
-		},
-		{
-			"from": "src/modules/rqw-skills/agents/omp-lite-reader.md",
-			"to": "agents/omp-lite-reader.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/tribunal/SKILL.md",
-			"to": "skills/tribunal/SKILL.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/tribunal/panel.js",
-			"to": "skills/tribunal/panel.js"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/tribunal/judge.md",
-			"to": "skills/tribunal/judge.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/tribunal/agy/omp-lite-reader.md",
-			"to": "skills/tribunal/agy/omp-lite-reader.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/tribunal/agy/omp-lite-worker.md",
-			"to": "skills/tribunal/agy/omp-lite-worker.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/council/SKILL.md",
-			"to": "skills/council/SKILL.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/council/advisor.md",
-			"to": "skills/council/advisor.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/dev-manifest/SKILL.md",
-			"to": "skills/dev-manifest/SKILL.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/test-principles/SKILL.md",
-			"to": "skills/test-principles/SKILL.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/inline-procedure/SKILL.md",
-			"to": "skills/inline-procedure/SKILL.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/agents/omp-lite-left.md",
-			"to": "agents/omp-lite-left.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/continue/SKILL.md",
-			"to": "skills/continue/SKILL.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/prompts/continue.md",
-			"to": "prompts/continue.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/lplan/SKILL.md",
-			"to": "skills/lplan/SKILL.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/lplan/fallback-render.html",
-			"to": "skills/lplan/fallback-render.html"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/lplan/scripts/render.js",
-			"to": "skills/lplan/scripts/render.js"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md",
-			"to": "skills/rqw-skill-design/SKILL.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/rqw-skill-design/scripts/run.js",
-			"to": "skills/rqw-skill-design/scripts/run.js"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/best-practices.md",
-			"to": "skills/rqw-skill-design/references/best-practices.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/specification.md",
-			"to": "skills/rqw-skill-design/references/specification.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/evaluating-skills.md",
-			"to": "skills/rqw-skill-design/references/evaluating-skills.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/optimizing-descriptions.md",
-			"to": "skills/rqw-skill-design/references/optimizing-descriptions.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/using-scripts.md",
-			"to": "skills/rqw-skill-design/references/using-scripts.md"
-		},
-		{
-			"from": "src/modules/rqw-skills/skills/rqw-skill-design/references/run-evals.md",
-			"to": "skills/rqw-skill-design/references/run-evals.md"
-		},
-		{
-			"from": "src/modules/rqw-windows-pack/voice/index.js",
-			"to": "extensions/pi-voice-stt/index.js"
-		},
-		{
-			"from": "src/modules/rqw-windows-pack/voice/stt.windows.json",
-			"to": "extensions/pi-voice-stt/stt.windows.json"
-		},
-		{
-			"from": "src/modules/rqw-windows-pack/voice/keybindings.yml",
-			"to": "keybindings.yml"
-		}
+		{ "from": "src/modules/rqw-codex-adapter/index.js", "to": "extensions/rqw-codex-adapter/index.js" },
+		{ "from": "src/modules/rqw-codex-adapter/agentsmd.js", "to": "extensions/rqw-codex-adapter/agentsmd.js" },
+		{ "from": "src/modules/rqw-codex-adapter/websearch.js", "to": "extensions/rqw-codex-adapter/websearch.js" },
+		{ "from": "src/modules/rqw-codex-adapter/web-run.schema.json", "to": "extensions/rqw-codex-adapter/web-run.schema.json" },
+		{ "from": "src/modules/rqw-codex-adapter/agents/task.md", "to": "agents/task.md" },
+		{ "from": "src/modules/rqw-codex-adapter/agents/sonic.md", "to": "agents/sonic.md" },
+		{ "from": "src/modules/rqw-codex-adapter/agents/scout.md", "to": "agents/scout.md" },
+		{ "from": "src/modules/rqw-system-core/SYSTEM.md", "to": "SYSTEM.md" },
+		{ "from": "src/modules/rqw-system-core/rules/rqw-system-core-main.md", "to": "rules/rqw-system-core-main.md" },
+		{ "from": "src/modules/rqw-system-core/rules/rqw-system-core-subagent.md", "to": "rules/rqw-system-core-subagent.md" },
+		{ "from": "src/modules/rqw-system-core/index.js", "to": "extensions/rqw-system-core.js" },
+		{ "from": "src/modules/rqw-base-tools/index.js", "to": "extensions/rqw-base-tools/index.js" },
+		{ "from": "src/modules/rqw-base-tools/rqw-base-tools.texts.json", "to": "extensions/rqw-base-tools/rqw-base-tools.texts.json" },
+		{ "from": "src/modules/rqw-base-tools/rqw-base-tools.reference.json", "to": "extensions/rqw-base-tools/rqw-base-tools.reference.json" },
+		{ "from": "src/modules/rqw-harness-interface/index.js", "to": "extensions/rqw-harness-interface/index.js" },
+		{ "from": "src/modules/rqw-harness-interface/model-picker.js", "to": "extensions/rqw-harness-interface/model-picker.js" },
+		{ "from": "src/modules/rqw-harness-interface/model-picker.json", "to": "extensions/rqw-harness-interface/model-picker.json" },
+		{ "from": "src/modules/rqw-harness-interface/subscriptions.js", "to": "extensions/rqw-harness-interface/subscriptions.js" },
+		{ "from": "src/modules/rqw-harness-interface/compactions.js", "to": "extensions/rqw-harness-interface/compactions.js" },
+		{ "from": "src/modules/rqw-harness-interface/compaction-context.js", "to": "extensions/rqw-harness-interface/compaction-context.js" },
+		{ "from": "src/modules/rqw-harness-interface/compaction-context.json", "to": "extensions/rqw-harness-interface/compaction-context.json" },
+		{ "from": "src/modules/rqw-harness-interface/turn-duration.js", "to": "extensions/rqw-harness-interface/turn-duration.js" },
+		{ "from": "src/modules/rqw-runtime-config/index.js", "to": "extensions/rqw-runtime-config/index.js" },
+		{ "from": "src/modules/rqw-runtime-config/blocked-models.json", "to": "extensions/rqw-runtime-config/blocked-models.json" },
+		{ "from": "src/modules/rqw-skills/agents/omp-lite-reader.md", "to": "agents/omp-lite-reader.md" },
+		{ "from": "src/modules/rqw-skills/skills/tribunal/SKILL.md", "to": "skills/tribunal/SKILL.md" },
+		{ "from": "src/modules/rqw-skills/skills/tribunal/panel.js", "to": "skills/tribunal/panel.js" },
+		{ "from": "src/modules/rqw-skills/skills/tribunal/judge.md", "to": "skills/tribunal/judge.md" },
+		{ "from": "src/modules/rqw-skills/skills/tribunal/agy/omp-lite-reader.md", "to": "skills/tribunal/agy/omp-lite-reader.md" },
+		{ "from": "src/modules/rqw-skills/skills/tribunal/agy/omp-lite-worker.md", "to": "skills/tribunal/agy/omp-lite-worker.md" },
+		{ "from": "src/modules/rqw-skills/skills/council/SKILL.md", "to": "skills/council/SKILL.md" },
+		{ "from": "src/modules/rqw-skills/skills/council/advisor.md", "to": "skills/council/advisor.md" },
+		{ "from": "src/modules/rqw-skills/skills/dev-manifest/SKILL.md", "to": "skills/dev-manifest/SKILL.md" },
+		{ "from": "src/modules/rqw-skills/skills/test-principles/SKILL.md", "to": "skills/test-principles/SKILL.md" },
+		{ "from": "src/modules/rqw-skills/skills/inline-procedure/SKILL.md", "to": "skills/inline-procedure/SKILL.md" },
+		{ "from": "src/modules/rqw-skills/agents/omp-lite-left.md", "to": "agents/omp-lite-left.md" },
+		{ "from": "src/modules/rqw-skills/skills/continue/SKILL.md", "to": "skills/continue/SKILL.md" },
+		{ "from": "src/modules/rqw-skills/prompts/continue.md", "to": "prompts/continue.md" },
+		{ "from": "src/modules/rqw-skills/skills/lplan/SKILL.md", "to": "skills/lplan/SKILL.md" },
+		{ "from": "src/modules/rqw-skills/skills/lplan/fallback-render.html", "to": "skills/lplan/fallback-render.html" },
+		{ "from": "src/modules/rqw-skills/skills/lplan/scripts/render.js", "to": "skills/lplan/scripts/render.js" },
+		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md", "to": "skills/rqw-skill-design/SKILL.md" },
+		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/scripts/run.js", "to": "skills/rqw-skill-design/scripts/run.js" },
+		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/references/best-practices.md", "to": "skills/rqw-skill-design/references/best-practices.md" },
+		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/references/run-evals.md", "to": "skills/rqw-skill-design/references/run-evals.md" },
+		{ "from": "src/modules/rqw-windows-pack/voice/index.js", "to": "extensions/pi-voice-stt/index.js" },
+		{ "from": "src/modules/rqw-windows-pack/voice/stt.windows.json", "to": "extensions/pi-voice-stt/stt.windows.json" },
+		{ "from": "src/modules/rqw-windows-pack/voice/keybindings.yml", "to": "keybindings.yml" }
 	],
 	"vscode": {
-		"target": "win32-x64",
 		"files": [
-			{
-				"from": "src/modules/rqw-windows-pack/vscode/index.js",
-				"to": "index.js"
-			},
-			{
-				"from": "src/modules/rqw-windows-pack/vscode/package.json",
-				"to": "package.json"
-			},
-			{
-				"from": "src/modules/rqw-windows-pack/vscode/runtime.json",
-				"to": "runtime.json"
-			},
-			{
-				"from": "src/modules/rqw-windows-pack/vscode/messages.json",
-				"to": "messages.json"
-			}
+			{ "from": "src/modules/rqw-windows-pack/vscode/index.js", "to": "index.js" },
+			{ "from": "src/modules/rqw-windows-pack/vscode/package.json", "to": "package.json" },
+			{ "from": "src/modules/rqw-windows-pack/vscode/runtime.json", "to": "runtime.json" },
+			{ "from": "src/modules/rqw-windows-pack/vscode/messages.json", "to": "messages.json" }
 		]
 	},
 	"remove": [
@@ -347,6 +173,10 @@
 		"skills/rqw-skills/references/optimizing-descriptions.md",
 		"skills/rqw-skills/references/using-scripts.md",
 		"skills/rqw-skill-design/references/thinning.md",
+		"skills/rqw-skill-design/references/evaluating-skills.md",
+		"skills/rqw-skill-design/references/optimizing-descriptions.md",
+		"skills/rqw-skill-design/references/using-scripts.md",
+		"skills/rqw-skill-design/references/specification.md",
 		"skills/highreview/SKILL.md",
 		"skills/rqw-contract/SKILL.md",
 		"skills/rqw-qa/SKILL.md",
@@ -372,26 +202,9 @@
 		"extensions/rqw-orch/prompts.json"
 	],
 	"config": [
-		{
-			"from": "src/modules/rqw-runtime-config/config.yml",
-			"to": "config.yml",
-			"mode": "merge"
-		},
-		{
-			"from": "src/modules/rqw-base-tools/rqw-base-tools.yml",
-			"to": "config.yml",
-			"mode": "merge"
-		},
-		{
-			"from": "src/modules/rqw-harness-interface/status-line.yml",
-			"to": "config.yml",
-			"mode": "merge"
-		},
-		{
-			"from": "src/modules/rqw-codex-adapter/rqw-codex-adapter.yml",
-			"to": "config.yml",
-			"mode": "merge"
-		}
-	],
-	"configFallback": "config.yaml"
+		{ "from": "src/modules/rqw-runtime-config/config.yml" },
+		{ "from": "src/modules/rqw-base-tools/rqw-base-tools.yml" },
+		{ "from": "src/modules/rqw-harness-interface/status-line.yml" },
+		{ "from": "src/modules/rqw-codex-adapter/rqw-codex-adapter.yml" }
+	]
 }

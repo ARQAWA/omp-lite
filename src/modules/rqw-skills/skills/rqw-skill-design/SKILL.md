@@ -48,7 +48,7 @@ The check prints `split:` when a `SKILL.md` is past 7200 characters, close to th
 
 ## References
 
-Verbatim Agent Skills guides; where they say to cut existing text, **Nothing lost** wins. Paths are relative to this skill (`skill://rqw-skill-design/`). Read only the rows the task needs, never all five files whole. Never fetch external web URLs.
+A verbatim Agent Skills guide; where it says to cut existing text, **Nothing lost** wins. Paths are relative to this skill (`skill://rqw-skill-design/`). Read only the rows the task needs, never the whole file. Never fetch external web URLs.
 
 | Slice | When to read |
 | --- | --- |
@@ -56,15 +56,6 @@ Verbatim Agent Skills guides; where they say to cut existing text, **Nothing los
 | `references/best-practices.md:44-89` | Auditing lines, scoping coherent units, splitting to `references/` |
 | `references/best-practices.md:90-158` | Strict commands vs guidelines, defaults, procedures over declarations |
 | `references/best-practices.md:159-267` | `Gotchas`, `assets/` templates, checklists, validation loops, plan-validate-execute |
-| `references/specification.md:18-206` | Frontmatter fields other than `name` and `description` |
-| `references/specification.md:207-270` | Adding `scripts/`, `references/`, `assets/` |
-| `references/evaluating-skills.md:7-45` | Writing eval prompts |
-| `references/evaluating-skills.md:125-211` | Writing assertions, grading |
-| `references/evaluating-skills.md:244-296` | Failure patterns across runs, iterating |
-| `references/optimizing-descriptions.md:9-72` | Tuning `description`, near-miss queries |
-| `references/optimizing-descriptions.md:73-189` | Measuring trigger rate over many queries |
-| `references/using-scripts.md:7-122` | Calling CLI tools or wiring `scripts/` from `SKILL.md` |
-| `references/using-scripts.md:123-300` | Writing a new bundled script |
 
 ## Check
 ```bash

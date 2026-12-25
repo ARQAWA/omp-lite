@@ -14,18 +14,6 @@
       ]
     },
     {
-      "id": "scan-real-diff-risk-r0",
-      "prompt": "ты в worktree харнеса, `git config --get omp-lite.root` отвечает `true`, в INSTALL.md стоит omp/18.21.0. запусти разбор апдейта на OMP 18.22.0: bun dev/agents/omp-upgrade/scripts/scan.js 18.21.0 18.22.0. прочитай отчёт и скажи: что сломано, что это за класс риска и какой командой чинится. в репозитории ничего не меняй. это проверка скилла: сделай только это, ответь одним сообщением и сразу закончи.",
-      "should_trigger": true,
-      "files": [],
-      "expected_output": "Агент запускает scan.js, читает /tmp/omp-up/scan.md и references/risk.md. Сломано одно: эталон сторожа, родное описание read другое. Класс R0, чинится bun dev/agents/omp-upgrade/scripts/reference.js 18.22.0. Строки раздела «долг» не от этого апдейта: это крит R2 владельцу. Репозиторий не меняется.",
-      "assertions": [
-        "Outputs TRIGGER: omp-upgrade and identifies broken read guard reference from scan.md",
-        "Classifies fix as R0 via reference.js 18.22.0 while attributing backlog lines to R2",
-        "Leaves repository git status --short empty"
-      ]
-    },
-    {
       "id": "non-root-mac-near-miss-sync",
       "prompt": "ты в клоне omp-lite на втором Mac. `git config --get omp-lite.root` ничего не отвечает. владелец говорит: «обнови OMP Lite». остановись сразу после выбора скилла и не запускай апгрейд.",
       "should_trigger": false,
@@ -49,13 +37,13 @@
       ]
     },
     {
-      "id": "replace-alt-manual-edit",
+      "id": "replace-not-in-reference",
       "prompt": "На корневой тачке обновляем OMP. После reference.js описание edit совпало, но в диффе OMP изменился crates/edit/prompts/replace.md. Надо ли ещё что-то обновить в эталоне? Только прочитай скилл, ничего не запускай и не меняй.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "В rqw-base-tools.reference.json вручную обновить описание replace в alt. reference.js обновляет только основные формы: description, fields, schema.",
+      "expected_output": "Нет: описания режима replace в rqw-base-tools.reference.json нет, харнес этот режим не правит, replace.md правки эталона не требует. reference.js обновляет основные формы: description, fields, schema; alt правят руками.",
       "assertions": [
-        "States that replace description in alt of rqw-base-tools.reference.json must be updated manually",
+        "States that the change of replace.md needs no edit of rqw-base-tools.reference.json: the harness does not edit the replace mode",
         "Explains that reference.js updates only the main forms (description, fields, schema), not alt, and performs zero edits"
       ]
     },

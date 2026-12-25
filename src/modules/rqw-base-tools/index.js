@@ -75,7 +75,6 @@ async function lineCount(path, bytes, length, signal) {
 	return lines + Number(last !== 10);
 }
 
-// Native local read ignores cancellation inside its file window; stop waiting on abort.
 async function abortable(signal, run) {
 	if (!signal) return run();
 	signal.throwIfAborted();
@@ -115,7 +114,7 @@ async function runRead(params, ctx, signal, onUpdate, load) {
 	const end = limit === undefined ? "" : Math.min(Number.MAX_SAFE_INTEGER, start + limit - 1);
 	const selected = `${full}:raw:${start}-${end}`;
 	if (existsSync(selected)) return answer("Read selector conflicts with a literal file.", true);
-	const result = await abortable(signal, () => delegated(ctx, { path: selected }, signal, onUpdate, load));
+	const result = await delegated(ctx, { path: selected }, signal, onUpdate, load);
 	if (!unchanged(info, stamp(full))) return answer("File changed during read; retry.", true);
 	const details = result.details, display = details?.displayContent, block = result.content?.[0];
 	const eof = !result.isError && details?.raw && !details.displayContent && block?.type === "text" && /^Line \d+ is beyond end of file \((\d+) lines total\)\./.exec(block.text);
@@ -282,18 +281,16 @@ async function runGrep(params, ctx, signal, onUpdate, load) {
 // ---- texts and guard ----
 
 const canon = name => name.replace(/^_/, "");
-// Every wire form: flat, nested `function`, Google `functionDeclarations`, Bedrock `toolSpec`. With inline tool descriptors
+// Flat and nested `function` tools: the open providers send no other form. With inline tool descriptors
 // OMP sends no descriptions and keeps the native texts in the system prompt: nothing to check or replace.
-const toolsOf = payload => [payload, payload?.tools, payload?.functions, payload?.config?.tools, payload?.request?.tools, payload?.toolConfig?.tools].filter(Array.isArray).flat()
-	.flatMap(tool => tool?.functionDeclarations ?? [tool?.function ?? tool?.toolSpec ?? tool]).filter(tool => typeof tool?.name === "string" && tool.description);
+const toolsOf = payload => (payload?.tools ?? []).map(tool => tool?.function ?? tool).filter(tool => typeof tool?.name === "string" && tool.description);
 // OMP lists its shell builtins in bash (prompts/tools/bash.md): the list follows the platform, not a change.
 // OMP 19.8.8 adds these two lines after notify only when the session can manage services.
 const SERVICES = "- `o2ctl services add <name> <pid|%job>` adopts a job you intentionally backgrounded. NEVER adopt another tool's self-managed daemon.\n- `o2ctl services list`, `status <name>`, `logs <name> [--lines N]`, `restart <name>`, `stop <name>`, `detach <name>` (unregisters an adopted service without stopping it).\n";
-const SERVICE_SECTION = "Long-lived services:\n- Use `name` for a supervised server, `ready` to await startup. No command `timeout`; pty defaults true.\n- ready needs log regex or port (both if given); host defaults localhost, ready.timeout 30s.\n- `notify` (regex) sends each matching output line as a follow-up while the service runs.\n";
 const BUILTINS = /^In-process builtins, ahead of PATH: .*$/m;
 const native = text => {
 	text = String(text).replace(BUILTINS, "");
-	return (text.startsWith("Persistent bash") ? text.replace(SERVICE_SECTION + SERVICES, SERVICE_SECTION) : text).trim();
+	return (text.startsWith("Persistent bash") ? text.replace(SERVICES, "") : text).trim();
 };
 
 /** The first native tool or setting that moved away from the reference. */
@@ -304,12 +301,11 @@ function checkReference(tools, current, isChild) {
 		// A subagent may run without some tools.
 		if (!tool && isChild) continue;
 		if (!tool) return `rqw-base-tools: native ${name} is missing`;
-		// `alt`: the other native forms, by edit mode and by model.
+		// `alt`: the other native form of `edit`, the Codex grammar.
 		const forms = [want, ...(want.alt ?? [])];
 		if (!forms.some(form => form.description && native(tool.description) === native(form.description))) return `rqw-base-tools: native ${name} changed description`;
-		// Apple and Devin send the schema as a JSON string.
-		const schema = tool.parameters ?? tool.input_schema ?? tool.inputSchema?.json ?? tool.inputSchema ?? tool.parametersJsonSchema ?? tool.jsonSchemaString;
-		const fields = Object.keys((typeof schema === "string" ? JSON.parse(schema) : schema)?.properties ?? tool.format ?? {}).sort().join();
+		const schema = tool.parameters ?? tool.input_schema;
+		const fields = Object.keys(schema?.properties ?? tool.format ?? {}).sort().join();
 		if (!forms.some(form => fields === form.fields?.join())) return `rqw-base-tools: native ${name} changed fields`;
 		if (tool.nativeSchema && want.schema && JSON.stringify(tool.nativeSchema) !== JSON.stringify(want.schema)) return `rqw-base-tools: native ${name} changed schema`;
 	}
@@ -335,9 +331,9 @@ async function checkEngine(load) {
 function rewrite(tools) {
 	// A last part `{ native: marker }` is the live native text from the marker on: OMP's own lines stay OMP's.
 	for (const tool of tools) {
-		// OMP gives some models `edit` in the replace mode: it has its own text.
-		const text = tool.description, name = canon(tool.name) === "edit" && text.includes("old_string") ? "replace" : canon(tool.name);
+		const text = tool.description, name = canon(tool.name);
 		if (name === "wait") tool.description = text.replace(...texts.wait);
+		if (name === "eval" && !text.includes(texts.eval.add)) tool.description = text.replace(/\n|$/, `\n${texts.eval.add}$&`);
 		if (!Object.hasOwn(texts.native, name)) continue;
 		const parts = [].concat(texts.native[name]), marker = parts.at(-1).native;
 		const own = parts.filter(part => typeof part === "string").join("");
@@ -345,16 +341,6 @@ function rewrite(tools) {
 		if (!marker) tool.description = own;
 		else if (!text.startsWith(own)) tool.description = own + text.slice(Math.max(text.indexOf(marker), 0));
 	}
-}
-
-function rewriteEval(node) {
-	if (!node || typeof node !== "object") return;
-	if (Array.isArray(node.tools)) for (const item of node.tools) if (item && typeof item === "object") {
-		const tool = item.function && typeof item.function === "object" ? item.function : item;
-		if (typeof tool.name !== "string" || canon(tool.name) !== "eval" || typeof tool.description !== "string") continue;
-		if (!tool.description.includes(texts.eval.add)) tool.description = tool.description.replace(/\n|$/, `\n${texts.eval.add}$&`);
-	}
-	for (const value of Object.values(node)) rewriteEval(value);
 }
 
 // ---- whole-file mark ----
@@ -462,7 +448,6 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 			if (moved) ctx.ui?.notify?.(moved, "warning");
 		}
 		rewrite(tools);
-		rewriteEval(event.payload);
 		return event.payload;
 	});
 

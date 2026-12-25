@@ -88,7 +88,7 @@ For each round `N`:
    {"round":1,"task":"<задача>","context":"<сейчас>","proposals":[{"problem":"<проблема>","proposal":"<что сделаем>","solution":"<решение>","title":"...","rationale":"<почему так>","alternatives":[{"option":"<вариант>","good":"<чем хорош>","passed":"<почему не взял>"}]}]}
    EOF
    ```
-   `<...>` are the chat texts without labels; `title` heads the alternatives. The script fills `fallback-render.html`, escapes HTML, validates zero `{{...}}` leftovers and prints the `file:///` URL.
+   `<...>` are the chat texts without labels; `title` heads the alternatives. The script prints the `file:///` URL.
 2. Write these texts in the chat word for word: cards numbered from 1 as on the page, old ones too; this one link.
 
 ## Gotchas
@@ -96,4 +96,3 @@ For each round `N`:
 - **Language and dyslexia (session communication rules win)**: write chat replies, HTML proposals, titles, rationales, and alternatives in simple Russian on "ты" (<= 8 words per sentence, <= 4 sentences per paragraph, bold main ideas, avoid special typographic characters). Localize the Round-1 reply table into short Russian (`ок` / `accept`, `ок, кроме 4..`, `3б` / `3b`, `делай` / `implement`).
 - **Terse Russian replies and Cyrillic letters**: treat `ок`/`принял`/`да` as `accept`, `делай`/`погнали`/`реализуй` as `implement`, and Cyrillic `3а`/`3б`/`3с`/`3ц` as Latin alternatives `3A`/`3B`/`3C` (keep option labels `A, B, C`; if `3в` is ambiguous between visual `B` and 3rd option `C`, ask in one short line).
 - **No project edits during alignment**: even if the prompt mixes `"спланируй и сделай"`, touch zero repo files until the user replies `implement` / `делай` (writing `<tmpDir>/lplan-<tag>-round-<N>.html` is allowed).
-- **Distinct file per round**: never overwrite `round-1.html` in Round 2+, because the earlier link in chat scrollback would open another round.

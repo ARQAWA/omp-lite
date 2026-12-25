@@ -8,9 +8,3 @@
 - [release-ompcli-vsix/](release-ompcli-vsix/SKILL.md) — выпуск расширения `arqawa.ompcli` одним скриптом. Агент приходит к нему по строке в `AGENTS.md`; OMP сам его не загружает.
 
 Содержимое этого каталога — не промпты, навыки и профили установленного харнеса. Его нельзя подключать к OMP как продуктовый ресурс. Правила границы: [AGENTS.md](../../AGENTS.md). Ресурсы конкретного продуктового модуля принадлежат его каталогу в [src/modules/](../../src/modules/README.md).
-
-## Маршруты моделей
-
-- **Эвалы скиллов** (`bun src/modules/rqw-skills/skills/rqw-skill-design/scripts/run.js <SKILL.md> <evals.json>`): одна дешёвая модель на всю пачку вместе с baseline, первая доступная: Sonnet 5.6 -> Terra 6.1 -> Helium (`agy`) -> DeepSeek V4.1 Flash, уровень всегда `medium` (D-286). Список один: `RUNNERS` в этом `run.js`.
-- **Синтаксис `agy` в CLI**: `agy --disable-slash-commands --model <id> -p="..."` (всегда `-p=` без пробела, чтобы флаг не съел следующий аргумент; без `--print-timeout` — ждёт завершения).
-- **Запуск агентов (CLI, `bash`, `eval`, `Bun.spawn`)**: без deadline на всех слоях — явный `timeout: 0` в `eval` и где поддерживается в `bash`, без CLI- и spawn-таймаутов; долгие запуски проверяй штатным `wait` со снимками/выводом, не прерывай и не перезапускай из-за времени или молчания.

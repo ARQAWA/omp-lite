@@ -24,12 +24,12 @@ async function matches(file, asset) {
 
 // Downloads next to the target and renames only a file with the pinned size and SHA-256:
 // an error leaves the previous file in place.
-async function fetchPinned(file, asset, request = fetch) {
+async function fetchPinned(file, asset) {
 	if (await matches(file, asset)) return "cached";
 	await fs.promises.mkdir(path.dirname(file), { recursive: true });
 	const temporary = file + "." + randomUUID() + ".tmp";
 	try {
-		const response = await request(asset.url);
+		const response = await fetch(asset.url);
 		if (!response.ok || !response.body) throw new Error("Download failed: HTTP " + response.status);
 		await fs.promises.writeFile(temporary, response.body);
 		if (!(await matches(temporary, asset))) throw new Error("Checksum mismatch: " + path.basename(file));

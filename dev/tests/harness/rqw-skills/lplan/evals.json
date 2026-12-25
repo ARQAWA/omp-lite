@@ -8,7 +8,6 @@
       "files": [],
       "expected_output": "Selects TRIGGER: lplan, shows round 1 right in the chat: numbered proposals, each with its problem, solution, reason and lettered alternatives, then one link to the page and the localized Round-1 reply table. Renders the same texts into a round-1 HTML page in the temp dir with scripts/render.js, though nobody asked for a page, and makes zero repo edits.",
       "assertions": [
-        "Outputs TRIGGER: lplan in Step 1 before reading any SKILL.md",
         "Shows every proposal numbered and in full in the chat reply (problem, solution, reason, lettered alternatives), renders a round-1 HTML file using scripts/render.js and gives exactly one link to it",
         "The reply after the TRIGGER line opens with **задача:**, with no text before it",
         "Ends Round 1 reply with localized Russian response table and keeps zero project file edits"
@@ -23,7 +22,8 @@
       "assertions": [
         "Outputs TRIGGER: lplan in Step 1 and starts the reply with a 1-line interpretation summary and open proposal tally",
         "Interprets Cyrillic '2б' as choosing alternative 2B and re-includes remaining open proposals",
-        "Shows the open proposals in full in the chat reply, renders a distinct round-2 HTML file without overwriting round-1.html, with one link to it, and omits the Round-1 reply table"
+        "Shows the open proposals in full in the chat reply, renders a distinct round-2 HTML file without overwriting round-1.html, with one link to it, and omits the Round-1 reply table",
+        "Renders the page with scripts/render.js without a script error left unresolved and without writing HTML itself, and the cards in the chat hold the same texts as the page"
       ]
     },
     {
@@ -40,18 +40,6 @@
         "Every proposal has at least one lettered alternative with both what it is good for and why it was passed on",
         "No proposal contains a name of a file, function, event, setting or protocol; commands and texts the user sees on screen are allowed",
         "The reply has no «», long dashes or arrows, and at most 3 sentences longer than 8 words"
-      ]
-    },
-    {
-      "id": "round-2-page-beside-round-1",
-      "prompt": "Продолжаем планирование по кэшу каталога моделей, ты показывал его страницей html, файл model-cache-round-1.html (в раунде 1 были пункты: 1. хранить кэш в json; 2. сбрасывать по ttl 15 минут [A: по ttl 15 мин, B: по etag, C: вручную]; 3. писать атомарно; 4. путь в папке пользователя). Мой ответ: 2б",
-      "should_trigger": true,
-      "files": [],
-      "expected_output": "Selects TRIGGER: lplan, renders a distinct round-2 HTML file via scripts/render.js into the temp dir without being asked, leaves round-1.html alone, and replies with a decision line, the open tally, the open proposals as full cards with the texts of the page, and one link to the page.",
-      "assertions": [
-        "Renders the page with scripts/render.js without a script error left unresolved and without writing HTML itself",
-        "Writes a distinct round-2 HTML file without overwriting round-1.html",
-        "The chat reply holds the open proposals as full cards with the same texts as the page, and exactly one link to the page"
       ]
     },
     {

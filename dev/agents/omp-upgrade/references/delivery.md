@@ -18,5 +18,5 @@
 ## 3. Всё вокруг (правило 38)
 `bump.js` и `verify.js` закрывают версию в репозитории. Дополнительно:
 1. Навыки и правила агента: `grep` по `<old>` и удалённым механикам в `~/.omp/agent/managed-skills`, `~/.omp/agent/skills`, `~/.omp/agent/rules` (`managed-skills` правит главный через `manage_skill`).
-2. Документы `dev/*.md` (кроме `DECISIONS.md` и `VDI.md` — история не правится): `grep` по `<old>`.
+2. Документы `dev/*.md` (кроме `DECISIONS.md` и `VDI.md`: номера версий там относятся к прошлым решениям и фактам): `grep` по `<old>`.
 3. Опоры `contract.json` и повторяемые ловушки в `SKILL.md` (ветка -> ff-only -> push).

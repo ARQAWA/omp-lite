@@ -39,7 +39,7 @@ function load() {
 }
 
 test("task: our delegation order stands in the description once, the stock push to scout goes", () => {
-	const description = "Spawn `tasks[]` concurrently.\n\n# Inputs\n- `agent`: most specific.\n  - Read-only research MUST use `scout` only when files unknown.\n  - Prefer one agent.";
+	const description = "Spawn `tasks[]` concurrently.\n\n# Inputs\n- `agent`: most specific, inside each `tasks[]` item, NEVER at the top level.\n  - Read-only research MUST use `scout` only when files unknown.\n  - Prefer one agent.";
 	const flat = { name: "_task", description };
 	const nested = { type: "function", function: { name: "task", description } };
 	const other = { name: "read", description };

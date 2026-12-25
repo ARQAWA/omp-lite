@@ -4,41 +4,38 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Назначение:**
 1. общие настройки харнеса: провайдеры, модели, роли, тулы, интерфейс, служебное.
-2. единый список выбора и порог сжатия по окну модели: `f400000` от 500 000 токенов, меньше 500 000 порога от харнеса нет. Порог получают модели четырёх провайдеров со входом, и вне списка выбора.
+2. единый список выбора и порог сжатия по окну модели: `f400000` от 500 000 токенов, меньше 500 000 порога от харнеса нет. Порог получают модели четырёх провайдеров со входом, и вне списка выбора. Остальные окна сжимаются по правилам OMP.
 
 **Правило:** один ключ лежит в одном месте. Здесь только настройки, которые не принадлежат ни одному плагину. Свои настройки несут `rqw-base-tools`, `rqw-harness-interface`, `rqw-codex-adapter`. Итоговый конфиг это сумма их файлов.
 
 **Вход:** `index.js` и `config.yml` из [манифеста](../../../install.manifest.json).
 
-**Подогрев:** `providers.cacheWarmingStrategy: keepalive` не запускает сжатие ради сохранения кэша при долгом вызове тула. Когда подогрев перестаёт окупаться, кэш может истечь. `providers.cacheWarming` не задан: штатный `idle` допускает подогрев и в простое. Обычные пороги сжатия не меняются.
+**Модели:**
+- Открыты `anthropic`, `google-ai-ultra`, `openai-codex`, `opencode-go`. Остальные закрыты в `disabledProviders`, новый провайдер надо добавить туда явно.
+- Список выбора и `perCall` собирает `index.js` в сессии. Из OpenCode Go проходит только точное имя из `enabledModels` файла `config.yml`, у остальных действует запрет `blocked-models.json`. До загрузки фильтра действуют стартовые шаблоны `enabledModels`.
+- Haiku и Luna есть в пикере, но в `task.perCallModelAllow` не попадают.
+- Роль это список через запятую: берётся первая доступная модель, без входа выпадает. Расширение не меняет `modelRoles.default` и `web`.
+- `modelRoles.web` и `retry.fallbackChains.web`: цепочка родного `web_search`. В неё уходит `rqw-codex-adapter`, когда ChatGPT недоступен. OpenCode Go не вошёл: в `omp q` он отвечает 400 `MissingSessionID`, в сессии не проверен.
+- `modelRoles.dictation`: запись, значок и вставку ведёт родная диктовка OMP, расшифровку `pi-voice-stt` из `rqw-windows-pack`, там же клавиша `alt+w`. `stt.submitTrigger` не задан, действует `never`.
 
-**Сжатие:** `compaction.idleEnabled: false` (холодная авточистка после паузы выключена), `compaction.reserveTokens: 32768` (поднимает лимит `turn-prefix` в `soft` до 16 384 и Anthropic `remote` до 16 384 без смещения порогов `f400000` и 272k), `compaction.summaryMaxTokens: 32768` (потолок основной сводки `soft`, нужен моделям с общим бюджетом thinking + output). `compaction.methodOrder`: `remote`, `soft`, `shake`, `handoff`, `snapcompact`. Claude и Codex сжимает сервер провайдера; у OpenCode Go серверного сжатия нет, идёт `soft`. Запись `compaction.modelThresholds` для `anthropic/claude-haiku-5-5` со значением `f400000` открывает Haiku 5.5 окно 1 000 000: фиксированная точка не ниже стандартного окна 100 000 включает расширенное окно. Ввод выше 100 000 токенов у Haiku идёт по дорогому тарифу. Дальше Haiku получает общий порог `f400000` как модель с окном от 500 000.
+**Настройки `config.yml`, где важна причина:**
+- `providers.cacheWarmingStrategy: keepalive`: нет сжатия ради кэша при долгом вызове тула. Когда подогрев перестаёт окупаться, кэш может истечь. `providers.cacheWarming` не задан: штатный `idle` греет и в простое. Обычные пороги сжатия не меняются.
+- `providers.openaiLiveSteering: true`: сообщение во время ответа GPT-6 уходит в этот же ответ. Только `openai-codex` и только по WebSocket (`providers.openaiWebsockets`, по умолчанию `auto`).
+- `providers.streamIdleTimeoutSeconds: 3600`: долгое молчаливое размышление не рвётся раньше часа.
+- `compaction.idleEnabled: false`: холодная авточистка после паузы выключена.
+- `compaction.reserveTokens: 32768`: поднимает лимит `turn-prefix` в `soft` и Anthropic `remote` до 16 384, пороги `f400000` и 272k не сдвигает.
+- `compaction.summaryMaxTokens: 32768`: потолок сводки `soft`, нужен моделям с общим бюджетом thinking и output.
+- `compaction.methodOrder`: Claude и Codex сжимает сервер, у OpenCode Go идёт `soft`.
+- `compaction.modelThresholds` для Haiku 5.5: точка не ниже стандартного окна 100 000 открывает окно 1 000 000. Ввод выше 100 000 токенов идёт по дорогому тарифу.
+- `display.smoothStreaming: false`: текст и аргументы без искусственной печати. `display.collapseCompacted: true` прячет чат до компакшена за сводкой. `display.toolActivity: concise`: вызов одной строкой, без аргументов и вывода. `tui.autoGraph: "off"`: графиков и запросов судье нет.
+- `task.crossInstance: false`: агенты разных окон omp не читают и не будят друг друга. `task.maxRuntimeMs: 0` и `task.softRequestBudget: 0`: срока и бюджета запросов у сабагентов нет, в том числе у `scout` и `sonic`.
+- `wait.idleTimeout: 15m`: период снимков `wait`, работу не прерывает. `computer.enabled: true`: prelude `computer` при активном `eval`.
+- `todo.remindersMax: 0`: толчка про незаконченные пункты в конце хода нет. Подсказки посреди хода и тул `todo` остаются.
+- `claudeResets` и `codexResets` стоят `"no"`: сохранённые сбросы лимитов не тратятся.
+- `secrets.enabled: "off"`: скрытие вставленных секретов, `@s:` и блок `<redacted-content>` выключены.
+- `claude`, `claude-md`, `claude-plugins` в `disabledProviders`: обвязка Claude Code выключена (`.claude/`, `~/.claude/`, `CLAUDE.md`, плагины). Модели Claude и вход в подписку Anthropic работают.
 
-**Руление на лету:** `providers.openaiLiveSteering: true`. Сообщение, набранное во время ответа модели GPT-6, уходит в этот же ответ по WebSocket Codex, а не ждёт границы тула. Работает только на `openai-codex` и только пока соединение идёт по WebSocket (`providers.openaiWebsockets`, по умолчанию `auto`).
-
-**Экран:** `display.smoothStreaming: false` показывает текст и аргументы тулов по мере получения, без искусственной печати. Сам стриминг и остальные анимации не выключены. `display.collapseCompacted: true` прячет чат до компакшена за сводкой. `tui.autoGraph: "off"`: графиков под таблицами и запросов судье нет. `display.toolActivity: concise`: вызовы тулов идут одной строкой (время, статус, тул, цель), без аргументов и вывода.
-
-**Окна omp и работа агентов:** `task.crossInstance: false` (агенты разных окон omp не читают и не будят друг друга), `task.maxRuntimeMs: 0` (явное отсутствие жёсткого срока у сабагентов), `task.softRequestBudget: 0` (бюджета запросов у сабагентов нет, в том числе у `scout` и `sonic`), `wait.idleTimeout: 15m` (период снимков `wait` без прерывания работы), `computer.enabled: true` (включает prelude `computer` при активном `eval`).
-
-**Поиск:** цепочка родного `web_search`: `modelRoles.web: openai-codex/gpt-6-luna`, затем `retry.fallbackChains.web`: `anthropic/claude-sonnet-5-6`, `google-ai-ultra/gemini-4-neon`. Модели без входа выпадают. В неё уходит `rqw-codex-adapter`, когда ChatGPT недоступен. OpenCode Go не вошёл: в `omp q` он отвечает 400 `MissingSessionID`, в сессии не проверен.
-
-**Список задач:** `todo.remindersMax: 0`: OMP не пишет агенту «You stopped with N incomplete todo item(s)», когда тот закончил ход или ждёт ответа владельца. Подсказки посреди хода и тул `todo` остаются.
-
-**Сбросы лимитов:** `autoRedeem5h` и `autoRedeemWeekly` у `claudeResets` и `codexResets`, а также `claudeResets.autoRedeemFable` стоят `"no"`: сохранённые сбросы не тратятся.
-
-**Секреты:** `secrets.enabled: "off"`: скрытие вставленных секретов, `@s:` и блок `<redacted-content>` в промпте выключены.
-
-**Диктовка:** `stt.enabled: true` и `modelRoles.dictation: soniox/stt-async-v6`: запись, значок и вставку текста ведёт родная диктовка OMP, расшифровку делает расширение `pi-voice-stt` из `rqw-windows-pack`. Клавишу `app.stt.toggle: alt+w` задаёт `keybindings.yml` того же модуля; `stt.submitTrigger` не задан, действует `never`.
-
-**Модели:** `anthropic`, `google-ai-ultra`, `openai-codex`, `opencode-go`. Остальные провайдеры закрыты в `disabledProviders`. Фильтр каталога задаёт `enabledModels` и `modelRoles.perCall` в сессии. Для OpenCode Go пропускается только точное имя из `enabledModels` установочного фрагмента: `opencode-go/deepseek-v4.1-flash`. Для остальных действует `blocked-models.json`: в нём старые модели, Sonnet 5.5, Opus 5.5, Astra 6.2, Gemini Hydrogen и Flash-Lite 3.5. Haiku и Luna есть в пикере, но в `task.perCallModelAllow` не попадают.
-
-**Судья:** `modelRoles.judge: opencode-go/gemini-decision-2, opencode-go/jev-1.13-free`: берётся первая доступная.
-
-**Тайм-аут потока:** `providers.streamIdleTimeoutSeconds: 3600` для всех моделей: долгое молчаливое размышление не рвётся раньше часа.
-
-**Хуки:** `session_start` собирает списки из `registry.getAvailableForProviders` (только провайдеры со входом) и подписывается на три источника: `registry.subscribeMirror` (каталог), `scope.onLayersChange` (ограничения `perCall`), `registry.authStorage.credentials.onGeneration` (`/login` и `/logout`: каталог тогда не меняется, зеркало молчит). Слушатель `onGeneration` OMP вызывает синхронно сразу после записи учётных данных, поэтому список пересобирается до того, как OMP обновит выбор модели. `session_shutdown` снимает все три подписки.
-
-**Старт:** `modelRoles.default: anthropic/claude-sonnet-5-6:xhigh`: новая сессия идёт на Sonnet 5.6 с усилием `xhigh`. Sonnet 5.6 стоит первой и в `enabledModels`. До загрузки фильтра используются стартовые шаблоны, но Go уже ограничен одним именем. Расширение не меняет `modelRoles.default` и `web`. Сабагентам `modelRoles.task`: Sonnet 5.6 `high`, запас Terra 6.1 `xhigh`, Helium `high`, DeepSeek V4.1 Flash `high`; модель без входа пропускается.
+**Хуки:** `session_start` собирает списки только из провайдеров со входом и подписывается на три источника: каталог (`subscribeMirror`), ограничения `perCall` (`onLayersChange`), `/login` и `/logout` (`onGeneration`: каталог тогда не меняется, зеркало молчит). `session_shutdown` снимает все три подписки.
 
 **Установка:** по [INSTALL.md](../../../INSTALL.md). Секретов нет.
 
@@ -47,11 +44,7 @@ RQW Runtime Config: общие настройки и список моделей
 **Тест:** `bun test dev/tests/harness/rqw-runtime-config`.
 
 **Границы:**
-- **Обвязка Claude Code выключена:** в `disabledProviders` стоят `claude` (`.claude/` проекта и `~/.claude/`: `CLAUDE.md`, скиллы, команды, хуки, тулы, расширения, `settings.json`, `SYSTEM.md`, MCP), `claude-md` (`CLAUDE.md` в проекте и выше) и `claude-plugins` (плагины Claude Code и их сабагенты). Модели Claude и вход в подписку Anthropic работают. Не выключаются штатно: разовое чтение `~/.claude/history.jsonl` демоном подсказок композера при пустой базе, импорт `--from-claude`, `omp claude-trace`.
-- Фильтр действует в обычных списках выбора сессии и `perCall`. Отдельный каталог `omp models` и явный выбор через `--model`, `--models` или `/switch <имя>` не ограничены этим фильтром.
-- Новый провайдер надо добавить в список явно. Закрыты последние новые: `sarvam`, `stencil`, `subq`.
-- Остальные окна сжимаются по правилам OMP.
+- Обвязка Claude Code штатно выключается не вся: остаются разовое чтение `~/.claude/history.jsonl` демоном подсказок композера при пустой базе, импорт `--from-claude`, `omp claude-trace`.
+- Фильтр действует в обычных списках выбора сессии и `perCall`. Каталог `omp models` и явный выбор через `--model`, `--models` или `/switch <имя>` им не ограничены.
 
-**Механика OMP 19.8.8**, каталог `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `session/context-settings.ts` (`compaction.methodOrder`, `compaction.modelThresholds`), `config/model-registry.ts` (`compactionPointReaches`: точка сжатия не ниже стандартного окна открывает расширенное), `config/model-settings.ts` (`modelRoles`, `enabledModels`, `disabledProviders`), `config/model-resolver.ts` (`normalizeModelPatternList`, `resolveModelRoleValue`: роль это список через запятую, берётся первая доступная модель), `task/model-approval.ts` (список моделей в описании тула `task` строится из `perCall`), `task/settings.ts` (`task.maxRuntimeMs`, `task.softRequestBudget`), `task/executor.ts` (`resolveSoftRequestBudget`: 0 выключает бюджет), `session/settings.ts` (подогрев, `retry.fallbackChains`, `claudeResets.autoRedeemFable`), `session/cache-warmer.ts` (подогрев и стратегия), `tools/settings.ts` (`tools.approvalMode`, `dev.autoqaConsent`, `computer.enabled`, `wait.idleTimeout`), `secrets/settings.ts` (`secrets.enabled`), `modes/controllers/event-controller.ts` (плавное появление текста и аргументов).
-
-Обновление каталога и входа: `config/model-registry.ts` (`getAvailableForProviders`, `subscribeMirror`, поле `authStorage`); в `packages/ai/src`: `auth-storage.ts` (`credentials`), `auth/pool.ts` (`onGeneration`, `bump` после записи учётных данных), `auth/types.ts` (`CredentialsApi.onGeneration`). Слои настроек: `config/settings.ts` (`mirrorState`: глобальный конфиг на Mac, `PI_CONFIG_FILES` на VDI). Выбор в сессии: `session/model-controls.ts` (`getAvailableModels`). Отдельный каталог: `cli/models-cli.ts`.
+Опоры в исходниках OMP: [contract.json](../../../dev/agents/omp-upgrade/contract.json). Без опоры там, `packages/coding-agent/src`: `config/compaction-threshold.ts` (формы порога, точное имя главнее шаблона), `config/model-registry.ts` (`compactionPointReaches`: окно Haiku), `config/model-resolver.ts` (роль списком), `task/model-approval.ts` (модели в описании `task` из `perCall`), `task/executor.ts` (`resolveSoftRequestBudget`), `session/context-settings.ts`, `session/settings.ts` и `session/cache-warmer.ts` (сжатие и подогрев), `session/model-controls.ts` (выбор в сессии), `cli/models-cli.ts` (отдельный каталог). Глобальный слой конфига: файл на Mac, `PI_CONFIG_FILES` на VDI.

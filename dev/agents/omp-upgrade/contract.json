@@ -35,7 +35,7 @@
 		"read": { "starts": "Pass a bare path" },
 		"grep": { "starts": "Search file contents by regex" },
 		"glob": { "starts": "First research response: send it together with the three `grep` calls of `<context_gathering>` step 1.\nFind files recursively" },
-		"edit": { "starts": ["Start with `@@:open path`", "Replaces `old_string`"] },
+		"edit": { "starts": "Start with `@@:open path`" },
 		"write": { "starts": "Creates one file" }
 	},
 	"source": [

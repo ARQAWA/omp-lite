@@ -98,24 +98,22 @@ async function pool(size, jobs) {
 	return rows;
 }
 
-if (import.meta.main) {
-	const spec = json(`${HERE}/evals.json`), ids = process.argv.slice(2).map(Number);
-	const cases = spec.cases.filter(test => !ids.length || ids.includes(test.id));
-	const root = mkdtempSync("/tmp/omp-prompt-evals-"), started = Date.now();
-	let model, rows;
-	await withBroker(root, async env => {
-		// One model for the whole run: the next one only when the provider answered no launch.
-		for (model of spec.models) {
-			rows = await pool(spec.parallel, cases.flatMap(test => Array.from({ length: spec.repeats }, () => async () => {
-				const dir = mkdtempSync(`${root}/${test.id}-`);
-				return { ...judge(test, await launch(dir, test, spec.files, model, env)), dir };
-			})));
-			if (rows.some(row => row.status !== "ERROR")) break;
-		}
-	});
-	// The sandbox HOME holds the unpacked natives of OMP, some 160 MB; sessions and events stay.
-	rmSync(`${root}/home`, { recursive: true, force: true });
-	writeFileSync(`${root}/results.json`, JSON.stringify(rows, null, 1));
-	console.log(`${report(model, rows, cases)}\nВремя: ${Math.round((Date.now() - started) / 1000)} с. Логи: ${root}`);
-	process.exitCode = rows.every(row => row.status === "PASS") ? 0 : 1;
-}
+const spec = json(`${HERE}/evals.json`), ids = process.argv.slice(2).map(Number);
+const cases = spec.cases.filter(test => !ids.length || ids.includes(test.id));
+const root = mkdtempSync("/tmp/omp-prompt-evals-"), started = Date.now();
+let model, rows;
+await withBroker(root, async env => {
+	// One model for the whole run: the next one only when the provider answered no launch.
+	for (model of spec.models) {
+		rows = await pool(spec.parallel, cases.flatMap(test => Array.from({ length: spec.repeats }, () => async () => {
+			const dir = mkdtempSync(`${root}/${test.id}-`);
+			return { ...judge(test, await launch(dir, test, spec.files, model, env)), dir };
+		})));
+		if (rows.some(row => row.status !== "ERROR")) break;
+	}
+});
+// The sandbox HOME holds the unpacked natives of OMP, some 160 MB; sessions and events stay.
+rmSync(`${root}/home`, { recursive: true, force: true });
+writeFileSync(`${root}/results.json`, JSON.stringify(rows, null, 1));
+console.log(`${report(model, rows, cases)}\nВремя: ${Math.round((Date.now() - started) / 1000)} с. Логи: ${root}`);
+process.exitCode = rows.every(row => row.status === "PASS") ? 0 : 1;
