@@ -1,4 +1,4 @@
-// RQW Codex Adapter, OMP 19.8.8: opt-in delegation, AGENTS.md for subagents, live Codex web search, Codex transport.
+// RQW Codex Adapter, OMP 19.8.8: delegation, AGENTS.md for subagents, live Codex web search, Codex transport.
 import { existsSync } from "node:fs";
 import { withOAuthAccess } from "@oh-my-pi/pi-ai";
 import { lookup } from "@oh-my-pi/pi-coding-agent/config/registry";
@@ -6,7 +6,7 @@ import "./agentsmd.js";
 import { research } from "./websearch.js";
 
 const PICK = "omit `agent` by default; `scout` only for read-only search over unknown files; `sonic` only for mechanical edits with exact instructions.";
-const BLOCKED = "Direct agent() and workpool() calls are blocked in eval. Use the task tool for explicitly requested delegation.";
+const BLOCKED = "Direct agent() and workpool() calls are blocked in eval. Use the task tool.";
 const PLANNER =
 	"You gather web evidence. Call web.run to search or to open pages, read what it returns, and refine the queries until the evidence answers the question. Never answer from memory and never use another tool. When the evidence is sufficient, reply with one short line and no tool call.";
 const NO_LOGIN = "No openai-codex ChatGPT login. Run /login openai-codex (a ChatGPT subscription is required).";
@@ -22,11 +22,11 @@ const EDITS = {
 		cut: [
 			"most specific, ",
 		],
-		add: "Do not spawn sub-agents unless the user or applicable AGENTS.md/skill instructions explicitly ask for sub-agents, delegation, or parallel agent work.",
+		add: "The user's standing order: raise sub-agents yourself, unasked. His word on who does the work, how many and which models, or a skill that names a helper, wins over this.\n- Look first with your own `grep`/`read`. Fan out when 2+ slices are left that share no file and do not wait for each other, each about 10+ of your own calls, or when 50+ files must be read, logs and transcripts included. Send the others in one `tasks[]` call, keep one slice and work on while they run.\n- Yourself: one slice, one cause to find, a small edit, what the slices share, the plan, every decision, the final check. A report is a claim: open the lines you rely on.\n- What you may not do yet (a mixed message, a plan without \"делай\", his ban), no sub-agent does either. No checks or opinions of other models on your own.\n- Inside a sub-agent: only when your assignment asks for it.",
 		swap: [
 			[
 				"Read-only research MUST use `scout` only when files unknown.",
-				"Omit `agent` by default: a general worker equal to you. `scout` only for read-only search over unknown files; `sonic` only for mechanical edits with exact instructions. The user names an agent type: pass it in `agent`. The user names a model or effort: set `model` to `provider/id:level` (your own model if none named), no `agent`. Levels: `low`, `medium`, `high`, `xhigh` (extra high), `max`; pass exactly the level the user says. In every task say how thorough to be and exactly what to return.",
+				"Omit `agent` by default: a general worker. `scout` only for read-only search over unknown files; `sonic` only for mechanical edits with exact instructions. The user names an agent type: pass it in `agent`. The user names a model or effort: set `model` to `provider/id:level` (your own model if none named), no `agent`. Levels: `low`, `medium`, `high`, `xhigh` (extra high), `max`; pass exactly the level the user says. In every task say how thorough to be and exactly what to return. Where `<control_words>` name an agent, their line wins over this paragraph.",
 			],
 			[
 				"Tasks NEVER run full builds or whole test suites mid-flight; you run those once at the join. A check scoped to the task's own files that finishes in seconds is fine.",

@@ -3,6 +3,11 @@ import runtimeConfig from "../../../../src/modules/rqw-runtime-config/index.js";
 
 const config = Bun.YAML.parse(await Bun.file(new URL("../../../../src/modules/rqw-runtime-config/config.yml", import.meta.url)).text());
 
+test("subagents share one list of four models, and OMP never nudges a finished turn about todo", () => {
+	expect(config.modelRoles.task).toBe("anthropic/claude-sonnet-5-6:high, openai-codex/gpt-6.1-terra:xhigh, google-ai-ultra/gemini-helium:high, opencode-go/deepseek-v4.1-flash:high");
+	expect(config.todo.remindersMax).toBe(0);
+});
+
 test("cache warming does not force compaction", () => {
 	expect(config.providers.cacheWarmingStrategy).toBe("keepalive");
 });
@@ -135,6 +140,12 @@ test("OpenCode Go keeps only its configured models as the catalog updates", asyn
 		expect(scope.thresholds).toEqual({ "opencode-go/hungerg-free": "f400000" });
 		shutdown();
 	}
+});
+
+test("Haiku and Luna stay in the picker and never reach subagents", async () => {
+	const { scope } = await session([model("anthropic", "claude-sonnet-5-6"), model("anthropic", "claude-haiku-5-5"), model("openai-codex", "gpt-6-luna")]);
+	expect(scope.enabled).toHaveLength(3);
+	expect(scope.allow).toEqual(["anthropic/claude-sonnet-5-6"]);
 });
 
 test("operator and project per-call allowlists both narrow the catalog", async () => {

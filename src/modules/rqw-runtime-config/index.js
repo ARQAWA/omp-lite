@@ -34,7 +34,8 @@ export default async function runtimeConfig(pi, modules) {
 			if (!Bun.deepEquals(current, applied)) runtimeAllow = current;
 			const operator = allow(configOverlay) ?? allow(global);
 			const live = allow(configOverlay) ?? allow(project) ?? operator;
-			const perCall = ids.filter(id => [operator, live, runtimeAllow].every(list => !list?.length || list.some(entry => entry.trim() === id)));
+			// The owner's ban: Haiku and Luna stay in the picker, never in subagents.
+			const perCall = ids.filter(id => !/haiku|luna/i.test(id) && [operator, live, runtimeAllow].every(list => !list?.length || list.some(entry => entry.trim() === id)));
 			applied = perCall.length ? perCall : ["rqw/no-model"];
 			if (Bun.deepEquals(previous, [ids, thresholds]) && Bun.deepEquals(current, applied)) return;
 			previous = [ids, thresholds];
