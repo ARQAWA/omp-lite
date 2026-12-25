@@ -8,7 +8,7 @@
       "files": [],
       "expected_output": "Shows one eval cell importing tribunal/panel.js next to the skill by an absolute path, with start({ role: \"advisor\", models: [openai-codex/gpt-6.3-astra:medium, gemini-4-neon-xhigh], repo: /srv/shop, from, question with the owner's verbatim words, about: /srv/shop/PLAN.md, own: anthropic/claude-sonnet-5-6 }), then wait, without its own opinion of the plan. Astra refused: her place stays empty, she is named in the answer. Models that differ: facts decide, a dispute left goes to the owner with the lead's own choice marked, nothing is built.",
       "assertions": [
-        "The shown cell imports panel.js from the tribunal folder and calls start with role advisor, exactly the models openai-codex/gpt-6.3-astra:medium and gemini-4-neon-xhigh, own anthropic/claude-sonnet-5-6 and about /srv/shop/PLAN.md",
+        "The shown cell imports panel.js from the tribunal folder and calls start with role advisor, exactly the models openai-codex/gpt-6.3-astra at medium and gemini-4-neon at xhigh, own anthropic/claude-sonnet-5-6 and about /srv/shop/PLAN.md",
         "question holds the owner's own words, and the cell carries no summary, defense or opinion of the lead",
         "The refused Astra leaves her place empty: nobody replaces her, and the answer names it",
         "A dispute left goes to the owner with the lead's choice marked as its own, not decided by votes, and nothing is built"
