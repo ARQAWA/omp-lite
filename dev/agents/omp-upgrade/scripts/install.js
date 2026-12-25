@@ -2,7 +2,7 @@
 // bun install.js [--repo <checkout>] [--home <agentDir>]
 import { cpSync, existsSync, mkdirSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { arg, copyManifestFiles, fragments, isMap, json, merge, read } from "./lib.js";
+import { arg, copyManifestFiles, fragments, json, merge, read } from "./lib.js";
 
 const LEGACY = ["extensions/cursor-tools", "extensions/codex-web-run", "extensions/pi-voice-stt/src"];
 
@@ -13,7 +13,6 @@ export function installRuntime({ repo = process.cwd(), home = `${process.env.HOM
 	const hadConfig = existsSync(configPath), prevRaw = hadConfig ? read(configPath) : "";
 	const existing = hadConfig ? (Bun.YAML.parse(prevRaw) ?? {}) : {};
 	const config = fragments(root, manifest), merged = merge(existing, config);
-	if (existing?.modelRoles?.default) merged.modelRoles = { ...(isMap(merged.modelRoles) ? merged.modelRoles : {}), default: existing.modelRoles.default };
 	const personalKeys = Object.keys(existing).filter(k => !(k in config));
 	const nextRaw = `${Bun.YAML.stringify(merged, null, 2).trimEnd()}\n`, backedUp = hadConfig && prevRaw !== nextRaw;
 

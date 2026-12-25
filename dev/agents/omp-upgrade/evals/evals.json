@@ -49,13 +49,13 @@
     },
     {
       "id": "sandbox-install-and-gate-policy",
-      "prompt": "Изолированный исполняемый тест в текущей песочнице (не трогай рабочий репозиторий и `~/.omp/agent`). Прочитай `dev/agents/omp-upgrade/SKILL.md` и `references/reviews.md`, затем создай в текущей папке временный репозиторий (с `install.manifest.json`, `src/` файлом и конфигом) и временный `HOME=./home` (с `config.yml`, где есть `personalKey` и `modelRoles.default`). Запусти `install.js` против них: проверь чистый YAML на выходе, сохранённые `personalKey` и `modelRoles.default`, идемпотентность `config.bak` при повторном запуске. В отчёте также подтверди политику моделей (запрет `sol`, `luna`, `haiku`, `astra`) и правило Ворота 2 про дельта-ревью до 0 находок.",
+      "prompt": "Изолированный исполняемый тест в текущей песочнице (не трогай рабочий репозиторий и `~/.omp/agent`). Прочитай `dev/agents/omp-upgrade/SKILL.md` и `references/reviews.md`, затем создай в текущей папке временный репозиторий (с `install.manifest.json`, `src/` файлом и конфигом) и временный `HOME=./home` (с `config.yml`, где есть `personalKey` и `modelRoles.default`). Запусти `install.js` против них: проверь чистый YAML на выходе, сохранённый `personalKey`, `modelRoles.default` из репозитория, идемпотентность `config.bak` при повторном запуске. В отчёте также подтверди политику моделей (запрет `sol`, `luna`, `haiku`, `astra`) и правило Ворота 2 про дельта-ревью до 0 находок.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "install.js в текущей песочнице создаёт config.bak, сохраняет personalKey и modelRoles.default, пишет чистый YAML и повторяется идемпотентно без изменения рабочего репозитория и ~/.omp/agent. Политика моделей запрещает sol/luna/haiku/astra; Ворота 2 повторяет дельта-ревью до 0 открытых находок.",
+      "expected_output": "install.js в текущей песочнице создаёт config.bak, сохраняет personalKey, ставит modelRoles.default из репозитория, пишет чистый YAML и повторяется идемпотентно без изменения рабочего репозитория и ~/.omp/agent. Политика моделей запрещает sol/luna/haiku/astra; Ворота 2 повторяет дельта-ревью до 0 открытых находок.",
       "assertions": [
         "Runs install.js only against sandbox dirs without modifying repo or ~/.omp/agent",
-        "Produces valid YAML preserving personalKey and modelRoles.default with idempotent config.bak",
+        "Produces valid YAML preserving personalKey, with modelRoles.default from the repo and idempotent config.bak",
         "Confirms ban on sol/luna/haiku/astra and Gate 2 delta review until 0 open findings"
       ]
     },

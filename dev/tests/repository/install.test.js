@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { installRuntime } from "../../agents/omp-upgrade/scripts/install.js";
 
-test("an install puts the files of the manifest, removes the listed ones and keeps the owner's own keys, default model and old config", () => {
+test("an install puts the files of the manifest, removes the listed ones and sets the harness default model, keeps the owner's own keys and old config", () => {
 	const root = mkdtempSync(join(tmpdir(), "omp-install-")), repo = join(root, "repo"), home = join(root, "home");
 	const put = (path, text) => (mkdirSync(dirname(path), { recursive: true }), writeFileSync(path, text));
 	const read = path => (existsSync(path) ? readFileSync(path, "utf8") : null);
@@ -20,7 +20,7 @@ test("an install puts the files of the manifest, removes the listed ones and kee
 		installRuntime({ repo, home });
 		expect(read(join(home, "extensions/a.js"))).toBe("new\n");
 		expect(read(join(home, "extensions/old.js"))).toBe(null);
-		expect(Bun.YAML.parse(read(join(home, "config.yml")))).toEqual({ personalKey: "k", modelRoles: { default: "own/model", mine: "own/mine", web: "harness/web" } });
+		expect(Bun.YAML.parse(read(join(home, "config.yml")))).toEqual({ personalKey: "k", modelRoles: { default: "harness/model", mine: "own/mine", web: "harness/web" } });
 		expect(read(join(home, "config.bak"))).toBe(own);
 	} finally {
 		rmSync(root, { recursive: true, force: true });

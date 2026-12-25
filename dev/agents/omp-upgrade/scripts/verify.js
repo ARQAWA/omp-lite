@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { arg, check, composer, contract, json, leaves, read, release, report, run, runAsync, settingOf, settingsOfAsync, TMP } from "./lib.js";
 
-const roleDrift = (want = {}, got = {}) => Object.entries(want ?? {}).some(([k, v]) => k !== "default" && JSON.stringify(got?.[k]) !== JSON.stringify(v));
+const roleDrift = (want = {}, got = {}) => Object.entries(want ?? {}).some(([k, v]) => JSON.stringify(got?.[k]) !== JSON.stringify(v));
 
 /** Settings our fragments set whose installed value differs from the staged one; personal keys of the machine are not compared. */
 const runtimeDrift = (config, list, live) => [...new Set(leaves(config).map(([path]) => settingOf(list, path)?.id))]
@@ -49,7 +49,7 @@ if (flag("--runtime")) {
 	row("файлы рантайма равны репозиторию", !differs.length, differs.join(", "));
 	const left = manifest.remove.filter(path => existsSync(`${home}/${path}`));
 	row("удалённых путей в рантайме нет", !left.length, left.join(", "));
-	// Effective values of the installed config against the staged one (the list of check); the default model belongs to the machine.
+	// Effective values of the installed config against the staged one (the list of check).
 	const drift = runtimeDrift(config, list, live);
 	row("настройки рантайма равны фрагментам", !drift.length, drift.join(", "));
 }

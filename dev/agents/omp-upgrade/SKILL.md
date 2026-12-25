@@ -36,7 +36,7 @@ description: "Используй этот скилл, когда нужно пе
 |`bun $S/bump.js <old> <new> [--vsix]`|версия во всех местах (`--vsix` ещё пин `omp.exe` и версия VSIX +1)|
 |`bun $S/reference.js <new>`|эталон сторожа из снимков `<new>`: основные `description`, `fields`, `schema`|
 |`bun $S/verify.js [--runtime] [--no-tests]`|ворота согласованности worktree, пишет `$OMP_UP/verify.json`, или `$OMP_UP/verify-runtime.json` при запуске с `--runtime`|
-|`bun $S/install.js`|установка в `~/.omp/agent` (`config.bak`, личные ключи, `modelRoles.default`, YAML)|
+|`bun $S/install.js`|установка в `~/.omp/agent` (`config.bak`, личные ключи, YAML)|
 |`bun $S/probe.js [tui|<slug>]`|живые пробы по `contract.json` (`probes`), пишет `$OMP_UP/probe.md` и `$OMP_UP/probe.json` (`full: true` только при полном запуске без аргумента `<slug\|tui>`)|
 |`bun $S/check.js --main <main>`|детерминированная сверка `scan`, `PLAN.md`, диффа, `D-<n>`, `verify`/`ROADMAP`, а при наличии `verify-runtime.json`/`probe.json` — и их (0 токенов)|
 
