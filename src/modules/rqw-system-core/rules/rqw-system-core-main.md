@@ -36,14 +36,14 @@ Other models check or advise only when the owner orders it: by a word below, or 
 - The project has its own skill for the word: that one runs.
 - Any work on a skill (create, fix, lessons, break down, speed up, split): read `skill://rqw-skill-design`. `AGENTS.md`, rules, and README are not skills.
 - Talking about a check or a skill, quoting it, and "без приёмки" order nothing. You cannot tell: ask one yes/no question.
-- **Reminder.** He forgets these phrases and ordered this line himself: it is no extra, no offer, and no check on your own. Decide on it each time you ask for his go or report finished work. One line, no question mark, no answer expected. The price of a mistake picks it:
+- **Reminder.** He forgets these phrases and ordered this line himself: it is no extra, no offer, and no check on your own. One line, no question mark, no answer expected. The price of a mistake picks it:
   - behavior changes, something is deleted or moved: "**с проверкой:** `делай, в конце приёмка`";
   - money, data, production, a release: "**с тяжёлой проверкой:** `делай, в конце трибунал`";
   - the way is unclear and undoing is costly: "**сначала совет:** `второе мнение, потом делай`".
 
   You ask for his go: right under your question, no blank line between, nothing below it; in `lplan` the template has its place. He ordered the work directly and you asked nothing: the finished report ends with "другие модели не смотрели. **проверить:** `приёмка`" (or `трибунал`).
-  Once per task, in `lplan` once per round. A plain "да" or "делай" after it orders no check: run none and do not bring the line back.
-  No line: an answer, research, docs; a typo, a look, one value he told you to set, temp files; a check already ordered, done, or built into the project procedure; "без приёмки", "сам проверю".
+  Once per task, in `lplan` once per round. A plain "да" or "делай" after it orders no check: run none, and that report has no line.
+  No line: an answer, research, docs; a typo, a look, one harmless value he told you to set, temp files; a check already ordered, done, or built into the project procedure; "без приёмки", "сам проверю".
 </control_words>
 
 <working_with_the_user>

@@ -4920,6 +4920,42 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 
 **Носители:** `install.manifest.json`, `INSTALL.md`, `src/modules/{README.md,rqw-harness-interface/{README.md,compaction-context.js,compaction-context.json},rqw-system-core/{README.md,index.js,rules/rqw-system-core-main.md,rules/rqw-system-core-subagent.md},rqw-skills/{README.md,agents/omp-lite-left.md,prompts/continue.md},rqw-codex-adapter/{README.md,index.js,rqw-codex-adapter.yml,agents/sonic.md},rqw-runtime-config/{README.md,config.yml,index.js}}`, `dev/{DECISIONS.md,agents/omp-upgrade/contract.json,acceptance/{README.md,compaction/{README.md,run.js,evals.json},prompts/{README.md,grade.js,evals.json}}}`, `dev/tests/{install/manifest.test.js,repository/prompt-evals.test.js,harness/{rqw-harness-interface/compaction-context.test.js,rqw-system-core/rqw-system-core.test.js,rqw-codex-adapter/rqw-codex-adapter.test.js,rqw-runtime-config/rqw-runtime-config.test.js}}`.
 
+## D-289 — tribunal: одна проверка вместо двух, совет и проверка только по слову владельца
+
+**Решение:**
+1. **Два скилла вместо трёх.** `tribunal` судит готовую работу, `council` советует до работы или отдаёт работу модели Gemini. `blindreview` и `consensus` удалены, пути стоят в `remove` манифеста. Старое имя `blindreview` в процедуре чужого проекта понимает блок слов.
+2. **Сами не стартуют.** `hide: true` у обоих, слова ловит `<control_words>` в `rqw-system-core-main.md`: предмет выбирает скилл, слово выбирает вес. Быстро все на `medium`. Тяжело Claude на `xhigh`, GPT и Gemini на `high`.
+3. **Состав:** Opus 5.6, Neon, Sol 6.1. «Старшие»: Fable 5.2, Carbon, Astra 6.3, только по слову. Названные им модели приходят ровно они. Кого на компьютере нет, место пустое и названо. Не пришёл или не ответил никто: один раз судит свежая модель ведущего.
+4. **Один скрипт `tribunal/panel.js`** на оба скилла: `start`, `next`, `replace`, `work`. Прогон живёт в своей папке: `order.md`, `diff.patch`, `task.md`, `fixes.patch`. `next` отказывает, пока у номера нет решения с фактом или после починки не повторены `checks`.
+5. **Один взгляд на починку**, его дают те, кто нашёл ошибку. Дальше ведущий доделывает сам. С настоящей ошибкой не выпускается только её кусок. Вопрос владельцу один, в самом конце.
+6. **Слово решает, чинить ли.** «Приёмка», «прими», «трибунал», «блайнд ревью», «хай ревью», «доведи» закрывают работу: починка входит в заказ. «Независимая проверка», «консенсус», «перепроверь»: только отчёт и вопрос.
+7. **Мелочь не ищут и не чинят:** ни судья, ни ведущий, ни `dev/PROCESS.md` п. 19. Обычное ревью не перечисляет недостающие тесты.
+8. **Проверяющие видят то же, что главный агент, и только читают.** Claude и GPT: профиль `omp-lite-reader` (чтение, поиск, MCP ведущего, без скиллов и памяти). `agy`: чистый, `--gemini_dir` в папку прогона, песочница, запрет записи, свои профили читателя и рабочего.
+9. **Напоминание.** Под вопросом «делаю?», в каждом раунде `lplan` и в конце отчёта после прямого приказа стоит одна строка с готовой фразой. Простое «да» значит «без проверки». Памятка `REMINDER` называет эту строку заказанной: без этого модель её забывала.
+10. **Процесс репозитория:** обязательного согласования промптов с двумя моделями нет, эвалы один раз на пачку.
+11. **Заморозка.** Набор слов и скиллов `tribunal`, `council`, `lplan`, `rqw-skill-design` не меняется до слова владельца.
+
+**Заменяет:** D-269 и D-282 (скилл, `gate.js`, `reviewer.md`; в D-282 п. 5 запасную Fable medium: не пришёл Opus, судит модель ведущего); D-283 п. 1-6 и в п. 5 замену каждой отказавшей модели моделью ведущего; D-284 п. 2; D-285 п. 1, 2 и п. 4 в части «модели называет владелец»; D-286 в части строки перед таблицей ответов `lplan`; обязательное согласование текстов в `dev/PROCESS.md` п. 2.
+
+**Основание:** владелец, 2026-12-24: «трибунал это то что закрывает работу выполненную»; «один скилл проверки, я согласен, да»; «Другие модели приходят только по твоему слову. Да, все так»; «по дефолту были модели уровня опуса, неона и соло 6.1»; «починку один раз смотрят те, кто нашел ошибку, я согласен»; «Все должно быть верхнеуровнево, типа четко и отрешенно от вкусовщины»; «с внешними ресурсами, до которых у него есть доступ и будет доступ к основной модели, у него тоже должна быть такая возможность»; «идея охуенная, но я точно забуду. Чтобы у меня агент их напоминал, эти слова»; «не должно быть никакого обязательного согласования». На внедрение, 2026-12-25: «делай». План: `omp-lite-audit/harness-speed-2026-12-24/designs/FINAL-v6.md`.
+
+**Механика OMP 19.8.8** (`~/ai-project/omp-src`): `packages/coding-agent/src/{discovery/helpers.ts,mcp/server-scope.ts,extensibility/skills.ts,task/index.ts,eval/js/tool-bridge.ts}`, `packages/wire/src/index.ts` (`COLLAB_PROMPT_MESSAGE_TYPE`). `agy` 1.6.4: `--gemini_dir` в справке не описан.
+
+**Проверка:**
+- `bun test dev/tests` 205 из 205; `verify.js --no-tests` 249 из 249.
+- **Текст судьи на ключе D-282**, один прогон, Opus 5.6 `medium`: 1 находка из 9, прежний `reviewer.md` находил 2. По правилу плана в `judge.md` возвращены прежние пункты 3-6 и строка находки, мелочь отсекает ведущий. Возвращённый текст на ключе не гонялся.
+- **Слова и напоминание**, `dev/acceptance/prompts`, `claude-sonnet-5-6:medium`, вместе с D-288 и D-290. Две доводки: в правиле точнее названы мелочь и ответ «да», потом строка в `REMINDER`. До них случаи 47 и 50 проходили 6 и 9 раз из 12, после первой 11 и 10 из 12. На окончательном тексте два полных прогона, все 51 случай: слова (27-46) 119 из 120, напоминание (47-51) 30 из 30, критичные 7 из 7. Мимо: один раз напомнила после «не делай ревью» (44). Прочее красное: 14 и 19 падали и на `main`, 26 (`wake`) и 10 ниже.
+- **Живьём, харнес ветки в своём `HOME`, ведущий Sonnet 5.6 `medium`:** «в конце приёмка» 65 с, «в конце трибунал» 100 с, вес верный. Починка целиком 146 с: Opus и Neon нашли три настоящих дефекта, `fixes.patch` содержит только починку, второй круг у обоих `CLEAN`. Отказы `next` на пустом `взял:` и без `checks` есть, без починки отказа нет. Модель, которой нет: место пустое, остальные ответили.
+- **Доступы:** Opus и Sol открыли страницу, `pr://` и `kb_stats` через MCP; Neon открыл страницу через `curl` (200) и `kb_stats`. Читатель `agy` ничего не записал, рабочий пишет только в проект.
+- **Эвалы скиллов**, та же модель: `tribunal` 4 случая, `council` 4, `lplan` 5, без `FAIL`. В первом прогоне `tribunal` без блока слов принял «Трибунал» за `light`: случай уточнён словом «тяжело», повтор зелёный. `omp-upgrade`: `one-reader-then-lead` 4 из 4; `scan-real-diff-risk-r0` в пустой папке раннера не запускается.
+
+**Открыто:**
+- Случай 10 (первый ответ без четвёртого поиска) после слияния слов: 18 из 30, 60%, ниже порога 70% из D-288. Ответ верный во всех 30, Dockerfile читается вторым ходом. Половину блока занимает `Move on`. Ужать блок или принять: не решено.
+- Запасная модель в `start` и `replace` проверена только тестом. Старшие модели, роли («Неон бритвой»), Windows, VDI и второй компьютер вживую не проверены.
+- `tribunal/SKILL.md` 7443 знака, больше сигнала `split:` 7200. Запись через MCP держат только слова роли.
+
+**Носители:** `install.manifest.json`, `src/modules/{README.md,rqw-system-core/{README.md,index.js,rules/rqw-system-core-main.md},rqw-skills/{README.md,agents/omp-lite-reader.md,skills/{tribunal/{SKILL.md,judge.md,panel.js,agy/{omp-lite-reader.md,omp-lite-worker.md}},council/{SKILL.md,advisor.md},lplan/SKILL.md}}}`, `dev/{DECISIONS.md,PROCESS.md,agents/omp-upgrade/{SKILL.md,contract.json,references/reviews.md,evals/evals.json},acceptance/{README.md,prompts/{README.md,evals.json,grade.js}}}`, `dev/tests/{install/manifest.test.js,repository/prompt-evals.test.js,harness/{rqw-system-core/rqw-system-core.test.js,rqw-skills/{rqw-skills.test.js,rqw-skill-design.test.js,tribunal/{panel.test.js,evals.json,fixtures/auth.js},council/evals.json,lplan/evals.json}}}`; удалены `rqw-skills/{blindreview.md,skills/{blindreview,consensus}/,skills/council/member.md}` и их тесты.
+
 ## D-290 — rqw-skill-design: пять действий владельца, скрытый скилл, предел 7200
 
 **Решение:**

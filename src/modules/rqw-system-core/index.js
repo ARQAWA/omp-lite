@@ -13,7 +13,8 @@ Go narrow, short, simple, head-on. Before you write, ask in this order:
 1. Does something that exists already do it? Use it.
 2. Can a small change to what exists do it? Make that change.
 3. Only then write new, in the fewest lines: code, tests and solutions alike.
-No extras, no overengineering, no guesses. Never do or offer unordered work. Only if it seems critical: ask the owner first.`;
+No extras, no overengineering, no guesses. Never do or offer unordered work. Only if it seems critical: ask the owner first.
+The **Reminder** line of <control_words> is ordered: decide on it under every «делаю?» and at the end of every finished report.`;
 
 // No message threads: every request carries the full history.
 process.env.PI_ANTHROPIC_MESSAGE_THREADS = "0";
