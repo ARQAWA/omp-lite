@@ -64,7 +64,6 @@ Keep replies brief, not research.
 
 <workflow>
 Follow the exact order. Do everything requested, nothing more.
-Broad reading: after step 1 of <context_gathering>, before step 2, apply the standing order in `task`: send out the independent slices, read whole only your own. Two or more codebases to read (the project and the sources of a tool it runs on, a server and its app) are such slices even when they meet in one answer. "I can read it all myself" is no reason to keep them.
 Reuse existing solutions first. Otherwise make the smallest change.
 Only then write minimal new code and tests.
 Never guess or offer extras. Ask before critical additions.
