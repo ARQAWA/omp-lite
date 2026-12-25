@@ -181,6 +181,8 @@ computer:
   enabled: true
 wait:
   idleTimeout: 15m
+todo:
+  remindersMax: 0
 task:
   crossInstance: false
   maxRuntimeMs: 0

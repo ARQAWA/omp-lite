@@ -22,6 +22,8 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Поиск:** цепочка родного `web_search`: `modelRoles.web: openai-codex/gpt-6-luna`, затем `retry.fallbackChains.web`: `anthropic/claude-sonnet-5-6`, `google-ai-ultra/gemini-4-neon`. Модели без входа выпадают. В неё уходит `rqw-codex-adapter`, когда ChatGPT недоступен. OpenCode Go не вошёл: в `omp q` он отвечает 400 `MissingSessionID`, в сессии не проверен.
 
+**Список задач:** `todo.remindersMax: 0`: OMP не пишет агенту «You stopped with N incomplete todo item(s)», когда тот закончил ход или ждёт ответа владельца. Подсказки посреди хода и тул `todo` остаются.
+
 **Сбросы лимитов:** `autoRedeem5h` и `autoRedeemWeekly` у `claudeResets` и `codexResets`, а также `claudeResets.autoRedeemFable` стоят `"no"`: сохранённые сбросы не тратятся.
 
 **Секреты:** `secrets.enabled: "off"`: скрытие вставленных секретов, `@s:` и блок `<redacted-content>` в промпте выключены.

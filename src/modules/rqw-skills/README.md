@@ -18,6 +18,10 @@
 
 **Планирование:** `/skill:lplan <задача>` («спланируй», «планерка», «прожарь задачу»). Агент исследует код и пишет прямо в чат нумерованные карточки: проблема, решение, почему так, варианты A/B/C, чем каждый хорош и почему не взят. Текст понятен без контекста: продуктовый язык, без имён файлов и настроек. В каждом раунде, без просьбы, те же тексты ложатся на тёмную страницу для телефона: один пункт на экран, кнопки «назад» и «дальше», варианты видны сразу. Страницу пишет не модель, а `skills/lplan/scripts/render.js` по шаблону `fallback-render.html`, во временную папку, свой файл на раунд; в чате на неё одна ссылка. Установка по манифесту: `skills/lplan/{SKILL.md,fallback-render.html,scripts/render.js}`. Для отключения удали каталог `~/.omp/agent/skills/lplan`. Сценарии: `dev/tests/harness/rqw-skills/lplan/evals.json`.
 
+**Доделать сессию:** `/continue` или словами («освежи память», «перечитай всю переписку», «подними агента, пусть скажет, что осталось»). Сабагент `omp-lite-left` перечитывает всю сессию и сверяет приказы с результатом. Главный открывает места из отчёта сам, делает заказанное и разрешённое, потом говорит до пяти строк и задаёт один вопрос. Читает модель ведущего на `high`; другая: `/continue opus high`. Только узнать: `/continue только отчёт`. Это не приёмка: чтец ищет пропуски и то, что не сходится с заказом. План `lplan` без `делай` и открытый вопрос команда не решает. В длинной сессии после сжатия того же чтеца поднимает `rqw-harness-interface`.
+- `prompts/continue.md`: шаблон OMP, команда разворачивается в обычную фразу. `agents/omp-lite-left.md`: задание чтеца целиком.
+- Правило для главного: строка `Move on` в `rqw-system-core-main.md`.
+
 ## RQW Skill Design
 
 Мета-скилл для создания, анализа, обновления и оптимизации скиллов из текущей сессии по дословным локальным материалам `agentskills.io` с ленивой подгрузкой и картой секций. Один скилл, в `references/` пять справочников, порядок прореживания и порядок эвалов, и скрипт `scripts/run.js`, который проверяет скиллы и гоняет живые эвалы.
@@ -40,8 +44,8 @@
 
 ## Установка и проверка
 
-`install.manifest.json` копирует `skills/<имя>/SKILL.md` каждого скилла, `panel.js`, `judge.md` и два профиля `agy` из `tribunal`, `advisor.md` из `council`, профиль `agents/omp-lite-reader.md`, шаблон и скрипт `lplan`, пять справочников, `thinning.md`, `run-evals.md` и скрипт `rqw-skill-design`. Старые пути `skills/rqw-skills/*`, `skills/blindreview/*`, `skills/consensus/*` и `skills/council/member.md` удаляются блоком `remove`. Зависимостей нет. Нужна новая сессия.
+`install.manifest.json` копирует `skills/<имя>/SKILL.md` каждого скилла, `panel.js`, `judge.md` и два профиля `agy` из `tribunal`, `advisor.md` из `council`, профили `agents/omp-lite-reader.md` и `agents/omp-lite-left.md`, команду `prompts/continue.md`, шаблон и скрипт `lplan`, пять справочников, `thinning.md`, `run-evals.md` и скрипт `rqw-skill-design`. Старые пути `skills/rqw-skills/*`, `skills/blindreview/*`, `skills/consensus/*` и `skills/council/member.md` удаляются блоком `remove`. Зависимостей нет. Нужна новая сессия.
 
-**Выключить:** удалить `~/.omp/agent/skills/<имя>`.
+**Выключить:** удалить `~/.omp/agent/skills/<имя>`; `/continue` и чтец: `~/.omp/agent/prompts/continue.md`, `~/.omp/agent/agents/omp-lite-left.md`.
 
 **Тест:** `bun test dev/tests/harness/rqw-skills`.
