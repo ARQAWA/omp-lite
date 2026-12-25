@@ -135,6 +135,14 @@
 			"to": "skills/inline-procedure/SKILL.md"
 		},
 		{
+			"from": "src/modules/rqw-skills/agents/omp-lite-left.md",
+			"to": "agents/omp-lite-left.md"
+		},
+		{
+			"from": "src/modules/rqw-skills/prompts/continue.md",
+			"to": "prompts/continue.md"
+		},
+		{
 			"from": "src/modules/rqw-skills/skills/lplan/SKILL.md",
 			"to": "skills/lplan/SKILL.md"
 		},

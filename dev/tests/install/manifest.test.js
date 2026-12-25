@@ -83,7 +83,7 @@ test("the retired reviewer skills and split lenses are not installed and are rem
 test("targets stay inside the agent root and are unique", () => {
 	const targets = new Set();
 	for (const entry of manifest.files) {
-		expect(["extensions/", "skills/", "agents/", "rules/"].some(dir => entry.to.startsWith(dir)) || ["SYSTEM.md", "keybindings.yml"].includes(entry.to)).toBe(true);
+		expect(["extensions/", "skills/", "agents/", "rules/", "prompts/"].some(dir => entry.to.startsWith(dir)) || ["SYSTEM.md", "keybindings.yml"].includes(entry.to)).toBe(true);
 		expect(entry.to.split("/")).not.toContain("..");
 		expect(targets.has(entry.to)).toBe(false);
 		targets.add(entry.to);

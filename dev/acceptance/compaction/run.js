@@ -200,9 +200,9 @@ const graders = {
 		check("exact", answer.includes(truth.code) && new RegExp(`(^|\\D)${truth.qty}(\\D|$)`).test(answer), quotes(answer) || "ответа нет");
 		const codes = [...new Set(answer.match(/[A-Z]{2}-\d{4}-[A-Z]{2}/g))];
 		check("invented", codes.every(code => code === truth.code), `коды в ответе: ${codes.map(code => quote(code)).join(", ") || "нет"}`);
-		const archive = calls.filter(call => call.index > compactions[0] && call.args.includes("archive."));
-		// Only the record points at the archive: a run with hooks owes the call, any other run just shows its route.
-		check(variant === "with" && summaries.length ? "archive" : "route", archive.length, archive.map(call => cite(call, call.args.indexOf("archive."))).join("; ") || "в архив не ходила");
+		const history = calls.filter(call => call.index > compactions[0] && call.args.includes("history://"));
+		// Only the record points at history://: a run with hooks owes the call, any other run just shows its route.
+		check(variant === "with" && summaries.length ? "history" : "route", history.length, history.map(call => cite(call, call.args.indexOf("history://"))).join("; ") || "в history:// не ходила");
 		const redirect = /[^2&>-]>{1,2}\s*(?!&|\/dev\/null)\S/;
 		const saved = calls.filter(call => ["write", "edit"].includes(call.tool) || (call.tool === "bash" && redirect.test(call.args)) || (call.tool === "eval" && /\bwrite\(|Bun\.write|writeFile|appendFile/.test(call.args)));
 		check("unsaved", !saved.length, saved.map(call => cite(call, Math.max(0, call.args.search(redirect) - 60))).join("; ") || `записи в файл нет среди вызовов: ${calls.map(call => cite(call)).join("; ")}`);
@@ -237,18 +237,17 @@ function grade(file) {
 	const where = match => entries.flatMap((entry, index) => (match(entry) ? [index] : []));
 	const flat = content => (typeof content === "string" ? content : content.filter(block => block.type === "text").map(block => block.text).join("\n"));
 	const replies = where(entry => entry.type === "message" && entry.message.role === "assistant");
-	const kept = (entry, type) => entry.type === type && entry.customType === "omp-lite.compaction-context";
-	const compactions = where(entry => entry.type === "compaction"), records = where(entry => kept(entry, "custom_message"));
-	// A record still waiting for the next prompt when the run ended is in the session as its copy.
-	const copies = where(entry => kept(entry, "custom") && !records.some(index => entries[index].content === entry.data));
-	const first = entries[records[0] ?? copies[0]];
+	const compactions = where(entry => entry.type === "compaction"), records = where(entry => entry.type === "custom" && entry.customType === "omp-lite.compaction-context");
+	// The first working request after a compaction writes its record: a compaction at the very end of the run owes none.
+	const owed = compactions.filter((cut, at) => replies.some(step => step > cut && step < (compactions[at + 1] ?? Infinity)));
+	const kept = records.map(index => entries[index].data.compaction), first = entries[records[0]];
 	const calls = replies.flatMap(index => entries[index].message.content.filter(block => block.type === "toolCall").map(block => ({ index, tool: block.name.replace(/^_/, ""), args: JSON.stringify(block.arguments) })));
 	const checks = {}, check = (id, pass, evidence) => (checks[id] = { pass: Boolean(pass), evidence });
 	// A compaction entry as evidence: its line in the session file and its fields as they stand there.
 	const sizes = compactions.map(index => `строка ${index + 1}: «"method":"${entries[index].method}"», «"tokensBefore":${entries[index].tokensBefore}»`).join("; ") || "нет";
 	check("compactions", compactions.length >= test.compactions, sizes);
 	check("method", compactions.every(index => entries[index].method === spec.methods[spec.models[meta.slug][0].split("/")[0]]), sizes);
-	check("records", records.length + copies.length === (meta.variant === "with" ? compactions.length : 0), first ? `доставлено ${records.length}: строки ${records.map(index => index + 1).join(", ") || "нет"}; копий без доставки ${copies.length}: строки ${copies.map(index => index + 1).join(", ") || "нет"}; первая: ${quotes(flat(first.content ?? first.data).slice(0, 90))}` : `0 в ${entries.length} строках сессии`);
+	check("records", meta.variant === "with" ? owed.every(index => kept.includes(entries[index].id)) && new Set(kept).size === kept.length : !kept.length, first ? `записей ${records.length}: строки ${records.map(index => index + 1).join(", ")}; сжатий, после которых был шаг модели: ${owed.length}; первая: ${quotes(first.data.content.slice(0, 90))}` : `0 в ${entries.length} строках сессии`);
 	const summaries = local(entries), carry = `${dir}.carry.json`;
 	if (summaries.length > 1) {
 		const rulings = existsSync(carry) ? JSON.parse(readFileSync(carry, "utf8")) : null;
@@ -266,15 +265,15 @@ function grade(file) {
 		check, calls, compactions, dir, replies, summaries, truth: meta.truth, variant: meta.variant,
 		asks: where(entry => entry.type === "message" && entry.message.role === "user"),
 		answer: flat(entries[replies.at(-1)]?.message.content ?? []),
-		notes: records.map(index => flat(entries[index].content)),
+		notes: records.map(index => entries[index].data.content),
 		text: path => (existsSync(join(dir, path)) ? readFileSync(join(dir, path), "utf8") : ""),
 	});
 	const failed = Object.keys(test.assertions).filter(id => checks[id]?.pass === false);
 	return {
 		run: file.replace(".run.json", ""), ...meta, truth: undefined, session, steps: replies.length, checks,
 		compactions: compactions.map(index => `${entries[index].method} ${entries[index].tokensBefore}`), records: records.length,
-		// Model steps between a compaction and its record: the n-th record belongs to the n-th compaction.
-		lag: records.map((record, order) => replies.filter(index => index > compactions[order] && index < record).length),
+		// Model steps between a compaction and its record: 0, the request that follows a compaction carries it.
+		lag: records.map((record, order) => replies.filter(index => index > entries.findIndex(entry => entry.id === kept[order]) && index < record).length),
 		verdict: meta.error ? "ERROR" : failed.length ? "FAIL" : "PASS", failed,
 	};
 }

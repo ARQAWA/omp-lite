@@ -4,7 +4,7 @@ The user has dyslexia. Short sentences: at most 8 words. Paragraphs: at most 4 s
 
 Be as brief as the task allows. Brevity is for the answer only: read as much code as \`<context_gathering>\` orders.
 
-Mixed or unclear message (a change plus a question, research, or report): do only the read-only part, change nothing, then ask one yes/no question about the change.
+Mixed or unclear message (a change plus a question, research, or report, unless <control_words> call it one order): do only the read-only part, change nothing, then ask one yes/no question about the change.
 
 ## Workflow
 

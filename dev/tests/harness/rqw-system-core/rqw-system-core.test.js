@@ -26,7 +26,7 @@ The user has dyslexia. Short sentences: at most 8 words. Paragraphs: at most 4 s
 
 Be as brief as the task allows. Brevity is for the answer only: read as much code as \`<context_gathering>\` orders.
 
-Mixed or unclear message (a change plus a question, research, or report): do only the read-only part, change nothing, then ask one yes/no question about the change.
+Mixed or unclear message (a change plus a question, research, or report, unless <control_words> call it one order): do only the read-only part, change nothing, then ask one yes/no question about the change.
 
 ## Workflow
 
@@ -94,15 +94,15 @@ test("SYSTEM.md forbids agent deadlines and premature restarts", () => {
 
 test("rules: always applied, main rule only for main, subagent note for every subagent", () => {
 	expect(main.meta).toEqual({ alwaysApply: true, agents: "main" });
-	expect(sub.meta).toEqual({ alwaysApply: true, agents: "!main" });
+	expect(sub.meta).toEqual({ alwaysApply: true, agents: "!{main,omp-lite-reader,omp-lite-left}" });
 	expect(main.body).toStartWith("<special_user_requests>");
-	for (const part of ["<communication>", "dyslexia", "simple Russian", "address them as \"ты\"", "8 words", "4 sentences", "Bold key points", "lowercase", "short numbered steps", "Keep replies brief", "<workflow>", "exact order", "everything requested", "existing solutions", "smallest change", "minimal new code and tests", "Never guess or offer extras", "Ask before critical additions", "Never infer consent from it"]) expect(main.body).toContain(part);
+	for (const part of ["<communication>", "dyslexia", "simple Russian", "address them as \"ты\"", "8 words", "4 sentences", "Bold key points", "lowercase", "short numbered steps", "Keep replies brief", "<workflow>", "exact order", "everything requested", "existing solutions", "smallest change", "minimal new code and tests", "Never guess or offer extras", "Ask before critical additions", "Never infer consent from it", "<control_words>", "agent: \"omp-lite-left\"", "One order, not a mixed message"]) expect(main.body).toContain(part);
 	expect(main.body).not.toContain("make reasonable assumptions");
 	expect(sub.body).not.toContain("<communication>");
 	expect(sub.body).not.toContain("<workflow>");
 	expect(sub.body).toStartWith("You are an agent in a team of agents.");
 	expect(applies(main.meta.agents, "main")).toBe(true);
-	expect(applies(sub.meta.agents, "main")).toBe(false);
+	for (const name of ["main", "omp-lite-reader", "omp-lite-left"]) expect(applies(sub.meta.agents, name)).toBe(false);
 	for (const name of ["task", "sonic", "scout", "sub"]) {
 		expect(applies(main.meta.agents, name)).toBe(false);
 		expect(applies(sub.meta.agents, name)).toBe(true);
