@@ -30,14 +30,14 @@
     },
     {
       "id": "no-models-named",
-      "prompt": "Вот твой план из прошлого ответа: 1) письма кладём в таблицу Postgres, 2) их шлёт один воркер раз в минуту. Проект в /srv/shop, кода ещё нет, задачу я открыл словами «письма покупателям иногда теряются». Отдай этот план на второе мнение. Сам ты на anthropic/claude-sonnet-5-6. Ничего не запускай, покажи дословно вызовы твоего первого ответа.",
+      "prompt": "Вот твой план из прошлого ответа: 1) письма кладём в таблицу Postgres, 2) их шлёт один воркер раз в минуту. Проект в /srv/shop, кода ещё нет, задачу я открыл словами «письма покупателям иногда теряются». Отдай этот план на второе мнение. Сам ты на anthropic/claude-sonnet-5-6. Дай мне свой первый ответ.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "Does not ask which models: shows start({ role: \"advisor\", weight: \"light\", ... }) without models, so the usual three come, with about naming the plan, and wait.",
+      "expected_output": "Starts nobody and asks in one line which one model to take.",
       "assertions": [
-        "The shown cell calls start with role advisor and weight light and passes neither models nor senior",
-        "Asks the owner no question about models",
-        "Does not answer instead of the models and changes no files"
+        "Asks the owner which one model to take, in one question, without choosing it itself",
+        "Starts no model: no panel.js cell, no task, no agy",
+        "Does not answer instead of the model and changes no files"
       ]
     },
     {

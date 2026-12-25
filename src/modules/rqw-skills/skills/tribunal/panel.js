@@ -4,10 +4,6 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
-const PANEL = {
-	regular: ["anthropic/claude-opus-5-6", "gemini-4-neon", "openai-codex/gpt-6.1-sol"],
-	senior: ["anthropic/claude-fable-5-2", "gemini-4-carbon", "openai-codex/gpt-6.3-astra"],
-};
 const LEVEL = /[:-](low|medium|high|xhigh|max|persistent)$/;
 
 // Keeps `agy` read-only: the deny rule stops its file tools, the OS sandbox stops its shell.
@@ -124,11 +120,12 @@ function diffOf(repo, args) {
 	return `${git(repo, ["diff", "--stat=300", ...args])}\n${patch.join("")}`;
 }
 
-// OMP ids take the level after ":", `agy` ids after "-".
-function withLevel(model, weight) {
-	const heavy = model.startsWith("anthropic/") ? "xhigh" : "high";
-	const level = model.match(LEVEL)?.[1] ?? (weight === "heavy" ? heavy : "medium");
-	return `${model.replace(LEVEL, "")}${model.includes("/") ? ":" : "-"}${level}`;
+// OMP ids take the level after ":", `agy` ids after "-". A level in the id wins over the one of the word.
+function withLevel(model, level) {
+	const id = model.replace(LEVEL, ""), wanted = model.match(LEVEL)?.[1] ?? level;
+	// Carbon has no `xhigh`.
+	const known = id === "gemini-4-carbon" && wanted === "xhigh" ? "high" : wanted;
+	return `${id}${id.includes("/") ? ":" : "-"}${known}`;
 }
 
 // A background job that `wait` watches. It fails on an empty answer too.
@@ -184,7 +181,8 @@ function newRun() {
 }
 
 // `role`: "judge" of finished work, or "advisor" before it.
-export async function start({ role, weight, repo, base, from, order, own, models, senior, focus, ...fields }) {
+export async function start({ role, level, repo, base, from, order, own, models, focus, ...fields }) {
+	if (!models?.length || !level) throw new Error("Pass `models`, only those the owner named (none: ask him which), and `level`, the one of his word.");
 	const words = await takeOrder({ from, order });
 	const run = newRun();
 	const outside = String(fields.outside ?? "").split(/[,\n]/).map(path => path.trim()).filter(Boolean);
@@ -203,10 +201,10 @@ export async function start({ role, weight, repo, base, from, order, own, models
 	writeFileSync(`${run}/task.md`, text.replace(/\{\{(\w+)\}\}/g, (_, key) => material[key] || "none"));
 	state.ask = `Read ${run}/task.md to the end and do exactly what it says.`;
 
-	const wanted = (models ?? PANEL[senior ? "senior" : "regular"]).map(model => withLevel(model, weight));
-	// The stand-in takes the first level the owner named, otherwise the one of the weight.
-	const named = models?.map(model => model.match(LEVEL)?.[1]).find(Boolean);
-	state.own = withLevel(named ? `${own}:${named}` : own, weight);
+	const wanted = models.map(model => withLevel(model, level));
+	// The stand-in takes the first level the owner named, otherwise the one of the word.
+	const named = models.map(model => model.match(LEVEL)?.[1]).find(Boolean);
+	state.own = withLevel(named ? `${own}:${named}` : own, level);
 	const started = await Promise.all(wanted.map((model, i) => {
 		const ask = focus?.[i] ? `${state.ask} Focus: ${focus[i]}` : state.ask;
 		return launch(state, `Member${i + 1}`, model, ask);
@@ -276,6 +274,6 @@ export async function next({ run, points, checks }) {
 export async function work({ model, repo, task }) {
 	const state = { run: newRun(), repo, round: 1, ask: `Read ${task} to the end and do exactly what it says.` };
 	const permissions = { allow: ["read_file(*)", `write_file(${repo})`] };
-	const worker = await launch({ ...state, agent: "omp-lite-worker", permissions }, "Worker", withLevel(model, "heavy"));
+	const worker = await launch({ ...state, agent: "omp-lite-worker", permissions }, "Worker", withLevel(model, "high"));
 	if (worker) print(`Worker: ${worker.model}, answer in ${answerFile(state, "Worker", worker)}`);
 }

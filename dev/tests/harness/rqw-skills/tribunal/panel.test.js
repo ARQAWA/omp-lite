@@ -121,18 +121,17 @@ const git = (repo, ...args) => Bun.spawnSync(["git", "-C", repo, "-c", "user.ema
 const own = "anthropic/claude-sonnet-5-6";
 async function run(fields = {}, options = {}) {
 	const seen = omp(options);
-	await start({ role: "judge", weight: "light", repo: root, base: "none", order: "owner: сделай X", own, ...fields });
+	await start({ role: "judge", level: "medium", models: ["anthropic/claude-opus-5-6", "gemini-4-neon", "openai-codex/gpt-6.1-sol"], repo: root, base: "none", order: "owner: сделай X", own, ...fields });
 	const folder = seen.printed.find(line => line.startsWith("run: ")).slice(5);
 	folders.push(folder);
 	const models = [...seen.tasks.map(task => task.model), ...seen.agy.map(command => command.match(/--model (\S+)/)[1])];
 	return { ...seen, folder, models, file: name => readFileSync(join(folder, name), "utf8") };
 }
 
-test("the word sets the levels, seniors come only by order, named models come exactly", async () => {
-	expect((await run()).models).toEqual(["anthropic/claude-opus-5-6:medium", "openai-codex/gpt-6.1-sol:medium", "gemini-4-neon-medium"]);
-	expect((await run({ weight: "heavy" })).models).toEqual(["anthropic/claude-opus-5-6:xhigh", "openai-codex/gpt-6.1-sol:high", "gemini-4-neon-high"]);
-	expect((await run({ senior: true })).models).toEqual(["anthropic/claude-fable-5-2:medium", "openai-codex/gpt-6.3-astra:medium", "gemini-4-carbon-medium"]);
-	const { models, tasks, agy } = await run({ weight: "heavy", models: ["openai-codex/gpt-6.3-astra:medium", "gemini-4-neon:low"], focus: ["безопасность", "don't trust"] });
+test("nobody comes unnamed; the word sets the level, a named one wins, Carbon stops at high", async () => {
+	for (const fields of [{ models: undefined }, { models: [] }, { level: undefined }]) await expect(run(fields)).rejects.toThrow("only those the owner named");
+	expect((await run({ level: "xhigh", models: ["anthropic/claude-opus-5-6", "gemini-4-neon", "gemini-4-carbon"] })).models).toEqual(["anthropic/claude-opus-5-6:xhigh", "gemini-4-neon-xhigh", "gemini-4-carbon-high"]);
+	const { models, tasks, agy } = await run({ level: "xhigh", models: ["openai-codex/gpt-6.3-astra:medium", "gemini-4-neon:low"], focus: ["безопасность", "don't trust"] });
 	expect(models).toEqual(["openai-codex/gpt-6.3-astra:medium", "gemini-4-neon-low"]);
 	expect(tasks[0].task).toEndWith("what it says. Focus: безопасность");
 	expect(agy[0]).toContain("Focus: don'\\''t trust'");
@@ -143,7 +142,7 @@ test("a model this computer lacks leaves its place empty; nobody came: the lead'
 	expect(partly.printed).toContain("Member2: gemini-4-neon-medium is absent, agy is not installed or not logged in");
 	expect(partly.printed).toContain("Member3: openai-codex/gpt-6.1-sol:medium is absent. unknown model");
 	expect(partly.printed.at(-1)).toBe("read when all have answered: agent://Member1-x");
-	const nobody = await run({ weight: "heavy" }, { refused: model => !model.startsWith(own), agy: "no" });
+	const nobody = await run({ level: "xhigh" }, { refused: model => !model.startsWith(own), agy: "no" });
 	expect(nobody.models.at(-1)).toBe(`${own}:xhigh`);
 	await expect(replace({ run: nobody.folder })).rejects.toThrow("already asked");
 	const named = await run({ models: ["openai-codex/gpt-6.3-astra:low"] }, { refused: model => !model.startsWith(own) });

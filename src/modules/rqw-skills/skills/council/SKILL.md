@@ -8,7 +8,7 @@ hide: true
 
 Not an order: talk or a quote about advice, or a ban on it. Then close this and go on with his message. Finished work: `skill://tribunal`. The project has its own skill for the word: that one runs.
 
-Other models answer the owner's question alone, on one identical task; you check their facts and bring him one recommendation. The members and the weights are those of `tribunal`: `light` is a second opinion, `heavy` is a council. Nothing is built before his word; an order like "второе мнение, потом делай" is that word, unless the answers overturn the plan.
+Other models answer the owner's question alone, on one identical task; you check their facts and bring him one recommendation. "Второе мнение" is one model, "консилиум" is two; he names them, otherwise ask first. Nothing is built before his word; an order like "второе мнение, потом делай" is that word, unless the answers overturn the plan.
 In a subagent, owner questions go through the parent.
 
 1. **Start.** He asks about a plan you have not written yet: finish it first. A plan newer than his last message: `write` it whole to a real file for `about`. Send `eval` (`language: "js"`) with this cell. It prints who came: tell him that in one line, do not ask, and `wait`:
@@ -16,7 +16,8 @@ In a subagent, owner questions go through the parent.
 const { start } = await import("<absolute directory of this SKILL.md, forward slashes>/../tribunal/panel.js");
 await start({
 	role: "advisor",
-	weight: "<light | heavy>",
+	level: "<medium | high | xhigh, by his word>",
+	models: ["<each model he named, with :level or, for Gemini, -level only if he named one>"],
 	repo: "<work directory>",
 	from: "<5-10 telling words, verbatim, of the owner message that opened this task>",
 	question: "<his verbatim words that ask>",
@@ -24,8 +25,8 @@ await start({
 	own: "<your own provider/model, without the level>",
 });
 ```
-Members, the word that picks the weight, models, seniors, levels, roles, copies, waiting, and failures: the top and step 1 of `skill://tribunal/SKILL.md`.
-2. **Weigh.** Open every fact an answer rests on. Hold your own plan to the same test as theirs: the larger way needs a fact that the smaller one fails. In `heavy`, when facts still contradict each other, once: `await next({ run: "<run folder>", points: ["1 <one side and its facts> / <the other side and its facts>"] })` from the same script, no authors. Taste and priorities go to the owner.
+The question about the models, their ids, levels, roles, copies, waiting, and failures: the top and step 1 of `skill://tribunal/SKILL.md`.
+2. **Weigh.** Open every fact an answer rests on. Hold your own plan to the same test as theirs: the larger way needs a fact that the smaller one fails. Two or more answered and their facts still contradict each other, once: `await next({ run: "<run folder>", points: ["1 <one side and its facts> / <the other side and its facts>"] })` from the same script, no authors. Taste and priorities go to the owner.
 3. **Answer** him in plain words: what to do; how it is today and how it will be, in two sentences; what changes in your plan and the fact that decides it; each dispute left, with your choice marked as yours; what nobody knows; who answered. Say "сошлись" only when they did. You cannot tell the change in two plain sentences: the way is too complex, simplify it first.
 
 ## Worker

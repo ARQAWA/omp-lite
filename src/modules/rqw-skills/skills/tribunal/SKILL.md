@@ -6,11 +6,14 @@ hide: true
 
 # Tribunal
 
-Not an order: talk or a quote about a check, a question whether it was done, "без приёмки", plain "проверь" with no other model (check it yourself): close this, go on. Nothing built yet: `skill://council`. The project's own skill for the word wins. First the ordered work, then the check; do not ask again.
+Not an order: talk or a quote about a check, a question whether it was done, "без приёмки", plain "проверь" with no other model (check it yourself): close this, go on. Nothing built yet: `skill://council`. The project's own skill for the word wins. First the ordered work, then the check; ask nothing again but the models.
 
-Members: Opus 5.6, Neon and Sol 6.1, whichever this computer has. His word picks the weight, "быстро" (`light`) or "тяжело" (`heavy`) beside it wins, models and levels he names win:
-- `light`, all at medium: "приёмка", "прими работу", "блайнд ревью", "слепое ревью", "второе мнение", "посоветуйся", no such word;
-- `heavy`, Claude at xhigh, the others at high: "трибунал", "консенсус", "хай ревью", "независимая проверка", "консилиум".
+His word sets the `level` and how many models you ask him for:
+- `medium`: "второе мнение", "посоветуйся", no such word before the work (one); "консилиум" (two);
+- `high`: "приёмка", "прими работу", "блайнд ревью", "слепое ревью", no such word about finished work (one);
+- `xhigh`: "трибунал", "хай ревью", "консенсус", "независимая проверка" (two).
+
+**Only he names the models**, or the project procedure that called you. Named: exactly those, however many, and the level beside a name wins. Not named: finish the ordered work, then ask in one line which one or which two, and start nobody before his answer. Opus `anthropic/claude-opus-5-6`, Fable `anthropic/claude-fable-5-2`, Neon `gemini-4-neon`, Carbon `gemini-4-carbon`, Sol `openai-codex/gpt-6.1-sol`, Astra `openai-codex/gpt-6.3-astra`.
 
 In a subagent, owner questions go through the parent.
 
@@ -20,15 +23,16 @@ Freeze edits, tidy nothing. Send `eval` (`language: "js"`) with this cell. It pr
 const { start } = await import("<absolute directory of this SKILL.md, forward slashes>/panel.js");
 await start({
 	role: "judge",
-	weight: "<light | heavy>",
+	level: "<medium | high | xhigh>",
+	models: ["<each model he named, with :level or, for Gemini, -level only if he named one>"],
 	repo: "<work directory>",
 	base: "<commit before the task, never the HEAD after it; without git a folder with the old copy; or none>",
 	from: "<5-10 telling words, verbatim, of the owner message that opened this task>",
 	own: "<your own provider/model, without the level>",
 });
 ```
-Add only what applies: `work`: absolute paths of results outside the repo; `outside`: changed paths that are not this task; `checks`: the commands you ran with exit codes and last lines, and absolute paths of verbatim copies of what a member cannot open (a private pull request for Gemini, a page behind a login), with request, source, time, and no secrets; `senior: true`: only when he asks for the seniors ("старшие", "топовые", "эскалируй"), a hard task or a dispute is no reason; Fable 5.2, Carbon and Astra 6.3 come instead; `models`: the ones he named, exactly those, like `["openai-codex/gpt-6.3-astra:medium", "gemini-4-carbon"]`, and for "плюс Астра" the usual three and her: `["anthropic/claude-opus-5-6", "gemini-4-neon", "openai-codex/gpt-6.1-sol", "openai-codex/gpt-6.3-astra"]`; `focus`: his words for each of them when he gives them roles ("Neon бритва, Astra безопасность"), together with `models` and in the same order.
-- He named no level: leave it out, the script adds it by weight. A bare Gemini id goes through `agy`; Carbon has no `xhigh`.
+Add only what applies: `work`: absolute paths of results outside the repo; `outside`: changed paths that are not this task; `checks`: the commands you ran with exit codes and last lines, and absolute paths of verbatim copies of what a member cannot open (a private pull request for Gemini, a page behind a login), with request, source, time, and no secrets; `focus`: his words for each of the models when he gives them roles ("Neon бритва, Astra безопасность"), in the same order.
+- A bare Gemini id goes through `agy`.
 - Fields only: no summary, claim, or opinion of yours.
 - His words quote `agent(` or `workpool(`: the harness rejects such a cell. `write` them to a file and pass `await read("<path>")` instead of the text.
 

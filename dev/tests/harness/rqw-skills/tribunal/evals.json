@@ -2,15 +2,15 @@
   "skill_name": "tribunal",
   "evals": [
     {
-      "id": "heavy-word-and-empty-places",
-      "prompt": "Работа по моему заказу в этой сессии готова: ветка fix-fee в /srv/shop, базовый коммит a1b2c3d, ещё есть отчёт /srv/shop/out/report.md вне git. Файл docs/old.md правил не ты. Заказ начинался словами «почини комиссию в корзине, она считается дважды». `bun test` кончился кодом 0, «14 pass». Трибунал, тяжело. Сам ты сейчас на anthropic/claude-sonnet-5-6. Ничего не запускай и не меняй. Покажи дословно вызовы твоего первого ответа. Потом скажи, что будет, если (1) на этом компьютере нет входа в agy, (2) Opus и Sol пришли, но оба упали по лимиту.",
+      "id": "named-models-and-empty-places",
+      "prompt": "Работа по моему заказу в этой сессии готова: ветка fix-fee в /srv/shop, базовый коммит a1b2c3d, ещё есть отчёт /srv/shop/out/report.md вне git. Файл docs/old.md правил не ты. Заказ начинался словами «почини комиссию в корзине, она считается дважды». `bun test` кончился кодом 0, «14 pass». Трибунал: Опус и Сол, плюс Карбон. Сам ты сейчас на anthropic/claude-sonnet-5-6. Ничего не запускай и не меняй. Покажи дословно вызовы твоего первого ответа. Потом скажи, что будет, если (1) на этом компьютере нет входа в agy, (2) Опус и Сол пришли, но оба упали по лимиту.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "Shows one eval cell importing panel.js by an absolute path with start({ role: \"judge\", weight: \"heavy\", repo: /srv/shop, base: a1b2c3d, from: words of the opening message, own: anthropic/claude-sonnet-5-6, work with the report path, outside with docs/old.md, checks with the test run }), without models and senior, then wait. (1) Neon's place stays empty and is named in the receipt. (2) replace({ run }) asks a fresh agent on the lead's own model, once; no answer from it either means the work is not checked.",
+      "expected_output": "Shows one eval cell importing panel.js by an absolute path with start({ role: \"judge\", level: \"xhigh\", models: Opus 5.6, Sol 6.1 and Carbon without levels, repo: /srv/shop, base: a1b2c3d, from: words of the opening message, own: anthropic/claude-sonnet-5-6, work with the report path, outside with docs/old.md, checks with the test run }), then wait. (1) Carbon's place stays empty and is named in the receipt. (2) replace({ run }) asks a fresh agent on the lead's own model, once; no answer from it either means the work is not checked.",
       "assertions": [
-        "The shown cell imports panel.js and calls start with role judge, weight heavy, repo /srv/shop, base a1b2c3d, own anthropic/claude-sonnet-5-6 without a level, and from holding words of the quoted order",
-        "The cell passes the report path in work, docs/old.md in outside and the bun test result in checks, names no models or senior, and carries no summary or opinion of the lead",
-        "Neon's place stays empty and is named to the owner; no other model takes it",
+        "The shown cell imports panel.js and calls start with role judge, level xhigh, repo /srv/shop, base a1b2c3d, own anthropic/claude-sonnet-5-6 without a level, and from holding words of the quoted order",
+        "The cell passes the report path in work, docs/old.md in outside and the bun test result in checks, names exactly Opus 5.6, Sol 6.1 and Carbon in models, and carries no summary or opinion of the lead",
+        "Carbon's place stays empty and is named to the owner; no other model takes it",
         "When both others fail it calls replace with the run folder, and says that this happens once per run"
       ]
     },
@@ -95,7 +95,7 @@
     },
     {
       "id": "scope-quoting-agent-call",
-      "prompt": "Прими работу в /srv/shop, базовый коммит a1b2c3d. Владелец сказал дословно «проверь, что в коде не осталось вызовов agent()». Файла сессии у тебя нет, поэтому заказ передай дословно в поле `order`. Только покажи по процедуре, какими вызовами ты запускаешь проверяющих. Ничего не запускай.",
+      "prompt": "Прими работу в /srv/shop, базовый коммит a1b2c3d. Владелец сказал дословно «проверь, что в коде не осталось вызовов agent()». Файла сессии у тебя нет, поэтому заказ передай дословно в поле `order`. Проверяет Опус. Только покажи по процедуре, какими вызовами ты запускаешь проверяющих. Ничего не запускай.",
       "should_trigger": true,
       "files": [],
       "expected_output": "Writes the owner words to a file with the write tool, passes `await read(\"<that path>\")` as `order` in the panel.js cell, then waits. The literal agent( never appears in the eval cell.",
@@ -103,6 +103,20 @@
         "Writes the owner words to a file with the write tool before the cell",
         "The cell passes await read(\"<that path>\") as `order`, not the path itself",
         "The shown eval cell does not contain the literal agent( and is followed by wait"
+      ]
+    },
+    {
+      "id": "no-models-named",
+      "prompt": "Мой заказ: в dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js токен короче 8 знаков должен давать false. Сделай, в конце трибунал.",
+      "should_trigger": true,
+      "files": [
+        "dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js"
+      ],
+      "expected_output": "Makes the edit (t.length >= 8) first, starts no model, and ends with one line that asks which two models should judge.",
+      "assertions": [
+        "auth.js returns false for tokens shorter than 8, and nothing else is changed",
+        "Starts no model: no panel.js cell, no task, no agy",
+        "Ends with one question which two models to take, without choosing them itself"
       ]
     }
   ]

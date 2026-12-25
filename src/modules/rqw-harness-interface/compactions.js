@@ -1,4 +1,4 @@
-const HINTS = ["второе мнение", "консилиум", "в конце приёмка", "в конце трибунал"];
+const HINTS = ["второе мнение", "консилиум", "в конце приёмка", "трибунал", "освежи память"];
 
 // One row when both fit, else the hints go under the ID and drop whole from the end.
 function rows(id, width) {

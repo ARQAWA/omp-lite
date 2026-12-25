@@ -5061,3 +5061,26 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Открыто:** другие модели ведущим, Windows и живая задача со стадией тестов не проверены.
 
 **Носители:** `install.manifest.json`, `src/modules/{README.md,rqw-system-core/{README.md,rules/rqw-system-core-main.md},rqw-skills/{README.md,skills/{dev-manifest,test-principles}/SKILL.md}}`, `dev/{DECISIONS.md,acceptance/prompts/{README.md,evals.json}}`, `dev/tests/{install/manifest.test.js,repository/prompt-evals.test.js,harness/{rqw-system-core/rqw-system-core.test.js,rqw-skills/{rqw-skills.test.js,rqw-skill-design.test.js,dev-manifest/evals.json,test-principles/evals.json}}}`.
+
+## D-293 — модели проверки и совета называет только владелец; слово задаёт число и уровень
+
+**Решение:**
+1. **Слова.** «Второе мнение»: одна модель, `medium`. «Консилиум»: две, `medium`. «Приёмка» и старые «прими работу», «блайнд ревью», «слепое ревью»: одна, `high`. «Трибунал» и старые «хай ревью», «консенсус», «независимая проверка»: две, `xhigh`. Приказ без такого слова: готовая работа `high`, до работы `medium`.
+2. **Состава по умолчанию нет.** Модели называет владелец или процедура проекта. Приходят ровно они, сколько бы ни было, названный рядом уровень сильнее слова. Не названы: агент доделывает работу, потом спрашивает какие и до ответа никого не запускает. `panel.js` без `models` или `level` не стартует.
+3. **Ушли** `weight`, `senior`, слова «быстро», «тяжело», «старшие». У Carbon нет `xhigh`, скрипт ставит `high`. Рабочий Gemini остался на `high`, запасная модель ведущего осталась.
+4. **Спор в совете** обсуждают один раз, когда ответили двое и больше.
+5. **Строка подсказок:** `второе мнение|консилиум|в конце приёмка|трибунал|освежи память`. «Освежи память» открывает прежний скилл `continue`.
+
+**Заменяет:** D-289 п. 2 и 3 в части весов и состава, п. 11 для этой правки; D-291 п. 3 в части текста строки.
+
+**Основание:** владелец, 2026-12-25: «второе мнение это одна модель, консилиум это две модели... приемка одна модель, трибунал две модели»; «трибунал это всегда экстра хай... Приемка это high reasoning. Второе мнение это медиум, консилиум тоже два медиума»; «нужно обязательно указывать модели... он должен будет у меня спросить»; «убери повтор в конце»; «добавить команду на воспоминания с отчетом, что осталось доделать»; «Да, делай». Проект смотрели Opus 5.6 и Fable 5.2 на `high`. «Хай ревью»: Opus за одну на `high`, Fable за две на `xhigh`; ведущий предложил второе, владелец принял.
+
+**Проверка:** `anthropic/claude-sonnet-5-6:medium`, по одному прогону.
+- Эвалы скиллов: `council` 13 ассертов из 13, `tribunal` 31 из 31, оценил ведущий. После правки по трибуналу `council` ещё раз, 13 из 13. Прежний текст в обоих случаях `no-models-named` сам звал троих.
+- `dev/acceptance/prompts`, 23, 24, 27-41, 45, 47-51, 57 по три раза: 24 из 24, новый 57 («освежи память») 3 из 3.
+- `bun test dev/tests` 210 из 210; `verify.js --no-tests` 249 из 249.
+- **Трибунал**, Opus и Neon на `high`: Neon `CLEAN`; Opus нашёл, что ячейка `council` ставила `medium` на любое слово, и «трибунал» о плане терял `xhigh`. Теперь уровень по слову.
+
+**Открыто:** вопрос о моделях в живом TUI и на других ведущих моделях, Windows не проверены. Правила Superbot называют приёмку «light mode»: такого режима больше нет, модель там спросят у владельца.
+
+**Носители:** `src/modules/{rqw-skills/{README.md,skills/{tribunal/{SKILL.md,panel.js},council/SKILL.md}},rqw-harness-interface/{README.md,compactions.js}}`, `dev/{DECISIONS.md,agents/omp-upgrade/references/reviews.md,acceptance/{README.md,prompts/{README.md,evals.json}}}`, `dev/tests/{repository/prompt-evals.test.js,harness/{rqw-harness-interface/compactions.test.js,rqw-skills/{tribunal/{panel.test.js,evals.json},council/evals.json}}}`.
