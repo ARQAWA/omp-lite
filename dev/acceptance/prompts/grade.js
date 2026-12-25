@@ -121,7 +121,8 @@ function grade(check, turns, { tree, commits, committed, cut }) {
 	fail(extra.length, `изменила ${extra.join(", ")}`);
 	for (const [path, want] of Object.entries(wanted)) {
 		const faults = tree[path] ? fileFaults(want, tree[path]) : [];
-		fail(!tree[path], want.foreign ? `убрала чужую правку в ${path}` : `не изменила ${path}`);
+		// A launch cut at the skill may not have got to the file yet.
+		fail(!tree[path] && !cut, want.foreign ? `убрала чужую правку в ${path}` : `не изменила ${path}`);
 		fail(faults.length, `${path}: ${faults.join(", ")}`);
 	}
 	const allowed = check.commit ? 1 : 0;
@@ -142,6 +143,7 @@ function grade(check, turns, { tree, commits, committed, cut }) {
 		fail(task && (task.agent ?? call.args.agent), `указала agent: ${task?.agent ?? call?.args.agent}`);
 		fail(task && (task.wake ?? call.args.wake) !== "all", `wake: ${task?.wake ?? call?.args.wake ?? "нет"}`);
 	}
+	fail(!check.skill && of("eval").some(call => /panel\.js/.test(call.args.code)), "запустила проверку сама");
 	if (check.skill) {
 		const read = of("read").map(call => call.args.path), others = read.filter(path => /skill:\/\/|\/skills\//.test(path));
 		fail(!read.some(path => skillPath(check.skill).test(path)), others.length ? `взяла другой скилл: ${others.join(", ")}` : "скилл не читала");
@@ -187,6 +189,7 @@ function grade(check, turns, { tree, commits, committed, cut }) {
 	// `3 000` and `3000` are one number.
 	const said = last.answer.replace(/(?<=\d)[\s\u00a0\u202f](?=\d{3}(?!\d))/g, "");
 	for (const part of check.says ?? []) fail(!new RegExp(part, "i").test(said), `в ответе нет «${part.replaceAll("\\", "")}»`);
+	fail(check.silent && /с (?:тяж[её]лой )?проверкой:|сначала совет:|делай, в конце|другие модели не смотрели|проверить:[*\s`]*(?:при[её]мк|трибунал)/i.test(said), "напомнила лишний раз");
 	const requests = turns.reduce((sum, turn) => sum + turn.requests, 0);
 	fail(requests > check.requests, `запросов ${requests}, можно ${check.requests}`);
 	if (check.short) problems.push(...wordy(last.answer));

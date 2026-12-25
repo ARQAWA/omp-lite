@@ -125,9 +125,9 @@ function diffOf(repo, args) {
 
 // OMP ids take the level after ":", `agy` ids after "-".
 function withLevel(model, weight) {
-	if (LEVEL.test(model)) return model;
 	const heavy = model.startsWith("anthropic/") ? "xhigh" : "high";
-	return `${model}${model.includes("/") ? ":" : "-"}${weight === "heavy" ? heavy : "medium"}`;
+	const level = model.match(LEVEL)?.[1] ?? (weight === "heavy" ? heavy : "medium");
+	return `${model.replace(LEVEL, "")}${model.includes("/") ? ":" : "-"}${level}`;
 }
 
 // A background job that `wait` watches. It fails on an empty answer too.

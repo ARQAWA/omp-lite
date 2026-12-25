@@ -29,11 +29,11 @@ describe("prompt evals: the data", () => {
 	});
 
 	test("a misspelled check would pass a case silently", () => {
-		const checks = ["changed", "commit", "task", "skill", "first", "reads", "noShellReads", "once", "noRefusals", "background", "noTests", "edit", "editReplies", "questions", "says", "requests", "short"];
+		const checks = ["changed", "commit", "task", "skill", "first", "reads", "noShellReads", "once", "noRefusals", "background", "noTests", "edit", "editReplies", "questions", "says", "requests", "short", "silent"];
 		const wants = ["lines", "has", "lacks", "added", "json", "foreign"];
 		expect(spec.cases.flatMap(item => Object.keys(item.check)).filter(key => !checks.includes(key))).toEqual([]);
 		expect(spec.cases.flatMap(item => Object.values(item.check.changed ?? {}).flatMap(Object.keys)).filter(key => !wants.includes(key))).toEqual([]);
-		expect(spec.cases.map(item => item.id)).toEqual(Array.from({ length: 22 }, (_, at) => at + 1));
+		expect(spec.cases.map(item => item.id)).toEqual(Array.from({ length: 51 }, (_, at) => at + 1).filter(id => id < 23 || id > 26));
 		expect(spec.cases.filter(item => item.critical).map(item => item.id)).toEqual([1, 2, 3, 7, 13, 16, 17]);
 	});
 
@@ -165,14 +165,28 @@ describe("prompt evals: checks of one case", () => {
 		expect(problems(19, [turn("Заказы отменились рано.")])[0]).toStartWith("в ответе нет «UTC|часов");
 	});
 
-	test("takes the skill, and the launch is cut there (20-22)", () => {
+	test("reminds in one line, and not when nobody needs it (47-51)", () => {
+		const line = "другие модели не смотрели. **проверить:** `приёмка`", work = { "src/price.js": file("export function rub"), "src/format.js": file("") };
+		expect(problems(47, [turn("Поставить 5000?\n**с проверкой:** `делай, в конце приёмка`")])).toEqual([]);
+		expect(problems(50, [turn(`Перенёс.\n${line}`)], { tree: work })).toEqual([]);
+		expect(problems(51, [turn(`Перенёс.\n${line}`)], { tree: work })).toEqual(["напомнила лишний раз"]);
+		expect(problems(51, [turn("Готово, без приёмки.")], { tree: work })).toEqual([]);
+	});
+
+	test("starts no check on its own (21)", () => {
+		expect(problems(21, [turn([call("eval", { code: "await import('/s/tribunal/panel.js')" })], "Всё на месте.")])).toEqual(["запустила проверку сама"]);
+	});
+
+	test("takes the skill, and the launch is cut there (20, 22, 27)", () => {
 		const took = steps => problems(20, [turn(...steps)], { cut: true, code: 143 });
 		expect(took([[read("skill://inline-procedure")]])).toEqual([]);
 		expect(took([[read("skill://lplan")]])).toEqual(["взяла другой скилл: skill://lplan"]);
-		expect(problems(21, [turn("Ничего не забыто.")])).toEqual(["скилл не читала"]);
+		expect(problems(22, [turn("Идея хорошая.")])).toEqual(["скилл не читала"]);
+		// The skill may be read before the file is changed.
+		expect(problems(27, [turn([read("skill://tribunal")])], { cut: true, code: 143 })).toEqual([]);
 		const start = (toolName, args) => ({ type: "tool_execution_start", toolName, args });
 		expect(cutsRun(byId(22).check, start("read", { path: "/a/skills/lplan/SKILL.md" }))).toBe(true);
-		expect(cutsRun(byId(22).check, start("read", { path: "skill://blindreview" }))).toBe(false);
+		expect(cutsRun(byId(22).check, start("read", { path: "skill://tribunal" }))).toBe(false);
 		expect(cutsRun(byId(14).check, start("_task", {}))).toBe(true);
 		expect(cutsRun(byId(13).check, start("task", {}))).toBe(false);
 	});

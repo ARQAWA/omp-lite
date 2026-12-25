@@ -132,8 +132,8 @@ test("the word sets the levels, seniors come only by order, named models come ex
 	expect((await run()).models).toEqual(["anthropic/claude-opus-5-6:medium", "openai-codex/gpt-6.1-sol:medium", "gemini-4-neon-medium"]);
 	expect((await run({ weight: "heavy" })).models).toEqual(["anthropic/claude-opus-5-6:xhigh", "openai-codex/gpt-6.1-sol:high", "gemini-4-neon-high"]);
 	expect((await run({ senior: true })).models).toEqual(["anthropic/claude-fable-5-2:medium", "openai-codex/gpt-6.3-astra:medium", "gemini-4-carbon-medium"]);
-	const { models, tasks, agy } = await run({ weight: "heavy", models: ["openai-codex/gpt-6.3-astra:medium", "gemini-4-neon"], focus: ["безопасность", "don't trust"] });
-	expect(models).toEqual(["openai-codex/gpt-6.3-astra:medium", "gemini-4-neon-high"]);
+	const { models, tasks, agy } = await run({ weight: "heavy", models: ["openai-codex/gpt-6.3-astra:medium", "gemini-4-neon:low"], focus: ["безопасность", "don't trust"] });
+	expect(models).toEqual(["openai-codex/gpt-6.3-astra:medium", "gemini-4-neon-low"]);
 	expect(tasks[0].task).toEndWith("what it says. Focus: безопасность");
 	expect(agy[0]).toContain("Focus: don'\\''t trust'");
 });
