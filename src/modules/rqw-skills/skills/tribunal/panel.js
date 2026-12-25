@@ -1,6 +1,6 @@
 // Runs inside an OMP `eval` cell: read, write, tool and print are its globals.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
@@ -90,7 +90,7 @@ export async function takeOrder({ from, order }) {
 	// A subagent of an unsaved session has only its own transcript, with no owner words in it.
 	if (!owner.length) {
 		if (!order) throw new Error("No owner words in a session file: pass `order`.");
-		return `Typed by the author, not the whole order.\n\n${order}`;
+		return `Typed by the author: judge only what stands here.\n\n${order}`;
 	}
 	if (!from) return parts.join("\n\n");
 	const plain = text => text.replace(/\s+/g, "").toLowerCase();
@@ -113,7 +113,8 @@ const inGit = repo => spawnSync("git", ["-C", repo, "rev-parse"]).status === 0;
 function treeOf({ run, repo, paths }) {
 	const own = resolve(repo, git(repo, ["rev-parse", "--git-path", "index"]).trim());
 	const env = { GIT_INDEX_FILE: `${run}/index` };
-	if (existsSync(own)) copyFileSync(own, env.GIT_INDEX_FILE);
+	// By the time of the index git knows which files to reread: a newer copy hides an edit made in the same second.
+	if (existsSync(own)) cpSync(own, env.GIT_INDEX_FILE, { preserveTimestamps: true });
 	git(repo, ["add", "-A", "--", ...paths], env);
 	return git(repo, ["write-tree"], env).trim();
 }

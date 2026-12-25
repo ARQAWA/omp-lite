@@ -1,5 +1,5 @@
 import { afterAll, afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { next, replace, start, takeOrder, work } from "../../../../../src/modules/rqw-skills/skills/tribunal/panel.js";
@@ -112,7 +112,7 @@ test("a subagent reads the owner's session; without owner words the author types
 	expect(await takeOrder({})).toContain("заказ владельца");
 	for (const session of [save(join(root, "omp-task-x/B.jsonl"), given), ""]) {
 		omp({ session });
-		expect(await takeOrder({ order: "owner: сделай X" })).toEndWith("not the whole order.\n\nowner: сделай X");
+		expect(await takeOrder({ order: "owner: сделай X" })).toBe("Typed by the author: judge only what stands here.\n\nowner: сделай X");
 		await expect(takeOrder({})).rejects.toThrow("pass `order`");
 	}
 });
@@ -191,6 +191,25 @@ test("the judges see the work with new files, without keys, foreign paths and lo
 	expect(file("fixes.patch").match(/^[-+]\w.*/gm)).toEqual(["-work in a.js", "+fixed"]);
 	for (const part of ["1 взял: никто\n2 не взял: a.js:1", "bun test: 0 again", "+fixed"]) expect(file("points-2-1.md")).toContain(part);
 	await next({ run: folder, points: ["1.1 не взял: a.js:1", "1.2 не взял: a.js:1"] });
+});
+
+test("an edit of the same length in the second the index was written is in the diff", async () => {
+	const repo = join(root, "second"), file = join(repo, "a.js"), second = new Date(1_700_000_000_000);
+	const write = text => {
+		writeFileSync(file, text);
+		utimesSync(file, second, second);
+	};
+	mkdirSync(repo);
+	write("5\n");
+	git(repo, "init", "-q");
+	// Git compares ctime too, and a test cannot set it.
+	git(repo, "config", "core.trustctime", "false");
+	git(repo, "add", ".");
+	git(repo, "commit", "-qm", "base");
+	write("7\n");
+	utimesSync(join(repo, ".git/index"), second, second);
+	const { file: saved } = await run({ repo, base: "HEAD" });
+	expect(saved("diff.patch")).toContain("-5\n+7");
 });
 
 test("outside git the old copy is the base", async () => {
