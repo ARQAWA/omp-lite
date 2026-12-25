@@ -5035,7 +5035,7 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 
 **Открыто:**
 - «Blind review» решения до работы (случай 39) в 4 прогонах из 6 сначала открывает `tribunal`, потом `council`. Скилл верный 6 из 6, медиана 2,1 с, у прежнего `main` 2,4.
-- `tribunal/SKILL.md` 7992 знака, больше сигнала `split:` 7200; жёсткий предел `run.js` 20 000.
+- `tribunal/SKILL.md` 7992 знака, больше сигнала `split:` 7200; жёсткий предел `run.js` 20 000. Владелец, 2026-12-25: «да, оставляем целым».
 - Другие модели ведущим, Windows и второй компьютер не проверены.
 
 **Носители:** `install.manifest.json`, `src/modules/{README.md,rqw-system-core/{README.md,index.js,rules/rqw-system-core-main.md},rqw-skills/{README.md,agents/omp-lite-left.md,skills/{continue,council,lplan,rqw-skill-design,tribunal}/SKILL.md},rqw-codex-adapter/index.js,rqw-harness-interface/{README.md,compactions.js,compaction-context.json}}`, `dev/{DECISIONS.md,acceptance/prompts/{README.md,evals.json,grade.js},agents/omp-upgrade/{contract.json,scripts/tui.py}}`, `dev/tests/{install/manifest.test.js,repository/prompt-evals.test.js,harness/{rqw-codex-adapter/rqw-codex-adapter.test.js,rqw-harness-interface/compactions.test.js,rqw-system-core/rqw-system-core.test.js,rqw-skills/{rqw-skills.test.js,rqw-skill-design.test.js,continue/evals.json,lplan/evals.json}}}`.
