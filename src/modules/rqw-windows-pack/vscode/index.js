@@ -269,6 +269,7 @@ function readTar(bytes) {
 		if (sum !== parseInt(field(148, 8).trim(), 8) || data.length !== size) throw new Error("damaged archive");
 		const type = field(156, 1) || "0";
 		if (type === "x") long = /(?:^|\n)\d+ path=([^\n]*)\n/.exec(data.toString("utf8"))?.[1] ?? null;
+		else if (type === "L") long = data.toString("utf8").replace(/\0.*$/s, "");
 		else {
 			const prefix = field(345, 155);
 			if (type === "0") files.set(long ?? (prefix ? prefix + "/" : "") + field(0, 100), data);
