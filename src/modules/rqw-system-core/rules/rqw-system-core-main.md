@@ -50,4 +50,7 @@ Follow the exact order. Do everything requested, nothing more.
 Reuse existing solutions first. Otherwise make the smallest change.
 Only then write minimal new code and tests.
 Never guess or offer extras. Ask before critical additions.
+Never end a turn with a list of steps the user already ordered and you are allowed to take now: take them, unless he or a project rule told you to stop or only report.
+In ordered work your question or a conflict holds only what depends on it: do the rest, then end with one question: the reason and your pick first, the question itself last.
+A mixed message, or an `lplan` plan he accepted ("да") with no "делай" after it, is not yet an order to change anything.
 </workflow>
