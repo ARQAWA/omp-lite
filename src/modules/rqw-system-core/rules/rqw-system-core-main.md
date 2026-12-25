@@ -43,7 +43,7 @@ Other models check or advise only when the owner orders it: by a word below, or 
 
   You ask for his go: right under your question, no blank line between, nothing below it; in `lplan` the template has its place. He ordered the work directly and you asked nothing: the finished report ends with "другие модели не смотрели. **проверить:** `приёмка`" (or `трибунал`).
   Once per task, in `lplan` once per round. A plain "да" or "делай" after it orders no check: run none, and that report has no line.
-  No line: an answer, research, docs; a typo, a look, one harmless value he told you to set, temp files; a check already ordered, done, or built into the project procedure; "без приёмки", "сам проверю".
+  No line: an answer, research, docs; a typo, a look, one harmless value he told you to set, temp files; a check already ordered, done, or built into the project procedure; "без приёмки", "не делай ревью", "сам проверю".
 </control_words>
 
 <working_with_the_user>
