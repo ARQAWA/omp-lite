@@ -1,4 +1,5 @@
 import { afterEach, expect, mock, test } from "bun:test";
+import { rmSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 // OMP stand-ins: accounts are tried in order, the next one only after an auth error.
@@ -141,9 +142,16 @@ test("web search: a timeout or a planner error after the first fetch keeps the e
 	}
 });
 
-test("web search: turned off in the settings, or without settings as in `omp usage`, our tool is not registered", () => {
+test("web search: turned off in the settings or by the `disabled` file, or without settings as in `omp usage`, our tool is not registered", () => {
 	expect(load({ settings: { "web_search.enabled": false } }).tool).toBeUndefined();
 	expect(load({ get settings() { throw new Error("no settings yet"); } }).tool).toBeUndefined();
+	const disabled = new URL("../../../../src/modules/rqw-codex-adapter/disabled", import.meta.url);
+	writeFileSync(disabled, "");
+	try {
+		expect(load().tool).toBeUndefined();
+	} finally {
+		rmSync(disabled);
+	}
 });
 
 test("web search: it stops after 4 rounds or 8 calls and returns what it has", async () => {
