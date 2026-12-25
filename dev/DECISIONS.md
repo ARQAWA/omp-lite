@@ -815,7 +815,7 @@ Id `arqawa.ompcli` не меняется. Уборка `globalStorage` и гра
 
 **Решение:**
 1. Тулы, пикер, расход, усилие сабагентов, срок молчания: README `rqw-base-tools`, `rqw-harness-interface`, `rqw-codex-adapter`, `rqw-runtime-config`.
-2. По умолчанию `anthropic/claude-sonnet-5-6:xhigh`. Роли, судья и закрытые провайдеры: `config.yml` модуля `rqw-runtime-config`, убранные модели: `blocked-models.json`.
+2. Роли, судья и закрытые провайдеры: `config.yml` модуля `rqw-runtime-config`, убранные модели: `blocked-models.json`.
 3. Из OpenCode Go остался один `deepseek-v4.1-flash`.
 4. `/orch` удалён целиком.
 5. Отличия старого пина VDI перечислять по ID в `contract.json` (`pinDiffs`), новое отличие валит ворота.
@@ -1054,3 +1054,11 @@ Id `arqawa.ompcli` не меняется. Уборка `globalStorage` и гра
 **Основание:** владелец, 2026-12-25: «что здесь есть лишнее, от чего можно избавиться»; «да, чисти всё из раздела 1, и по разделу 2 тоже согласен, делай как советуешь».
 
 **Заменяет:** D-203 и D-290 в части пяти справочников; D-128 в части текста `replace`; D-215 в части места результатов.
+
+## D-296 — модель по умолчанию Opus 5.6 low
+
+**Решение:** `modelRoles.default` в `config.yml` модуля `rqw-runtime-config`: `anthropic/claude-opus-5-6:low`. Роль `task` не менялась.
+
+**Основание:** владелец, 2026-12-25: «сделай модель по умолчанию что бы была Opus Low».
+
+**Заменяет:** модель по умолчанию из D-264.
