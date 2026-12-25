@@ -4891,3 +4891,31 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 **Открыто:** ход на `max` у Opus, Fable и Haiku не запускался. Windows и VDI не проверены.
 
 **Носители:** `src/modules/rqw-harness-interface/{model-picker.js,README.md}`, `dev/tests/harness/rqw-harness-interface/model-picker.test.js`, `dev/DECISIONS.md`.
+
+## D-288 — память длинной сессии, команда /continue, сабагенты сами
+
+**Решение:**
+1. Запись после сжатия собирает и вставляет один хук `context`: обе стороны переписки, потолок 90 000 знаков, стоит в каждом запросе до следующего сжатия.
+2. Переписка не вошла целиком, а агент работает: хук сам поднимает чтеца `omp-lite-left`, один раз на сжатие. Метка это копия записи в файле сессии. Закончившего агента чтец не будит: `agent_end` закрывает ход через `ctx.abort()`, отчёт ждёт следующего сообщения владельца. **Костыль** на внутренностях OMP 19.8.8: `sdk.ts` (`AgentRegistry`), `registry/agent-registry.ts`, `session/agent-session.ts` (`getToolByName`, `getGoalModeState`, защёлка Esc на паузе), `task/index.ts`.
+3. `/continue` (`prompts/continue.md`) и слова «освежи память», «перечитай всю переписку», «подними агента, пусть скажет, что осталось» поднимают того же чтеца. Модель ведущего, `high`; другая по слову владельца. Это не приёмка и не `делай` для принятого плана.
+4. Главный сам поднимает сабагентов, когда остались два и больше независимых куска, каждый примерно от 10 своих вызовов. Один кусок оставляет себе. Слово владельца о том, кто делает, главнее. Проверки и советы других моделей по-прежнему только по его слову.
+5. Один список моделей на все виды, `modelRoles.task`: Sonnet 5.6 `high`, Terra 6.1 `xhigh`, Helium `high`, DeepSeek V4.1 Flash `high`. Haiku и Luna в сабагентах закрыты фильтром, в пикере остаются.
+6. `<workflow>`: заказанное доделывать самому, вопрос один и в конце, смешанное сообщение и план без «делай» ещё не приказ. Памятка: запрет владельца сильнее скилла, правила проекта и чужого совета; заказ из `<control_words>` смешанным не считается.
+7. `todo.remindersMax: 0`: толчка в конце хода нет, подсказки посреди хода остаются.
+
+**Заменяет:** D-212 п. 5; D-216 п. 1 и отвергнутый п. 3; D-217 п. 1-4; пределы и доставку записи из D-250; D-266 п. 6; запрет самовольных сабагентов из D-027 и D-034; «агент по умолчанию равен главному» из D-060.
+
+**Основание:** владелец, 2026-12-24: «форсился агенту после компакшена»; «целевое это мы делаем автоматически, но у нас всегда должен быть ручной режим»; «Нет, автоматически, наверное, не надо»; «чтобы был выбор какого агента»; «для всякой работы, как это изначально и задумывалось»; «мы в сабагентах не используем вообще Хайку и Луну». На внедрение, 2026-12-25: «делай»; по карточкам: «2a Остальное заебись.» (имя `/continue`, остальное как предложено).
+
+**Проверка:**
+- `bun test dev/tests` 212 из 212; `verify.js --no-tests` 249 из 249.
+- `dev/acceptance/compaction`, `lost-detail`, `anthropic/claude-sonnet-5-6:medium`, харнес ветки в своём `HOME`: PASS. Три сжатия `remote`, у каждого запись до первого шага модели (отставание 0,0,0). Вырезанную позицию модель достала через `history://Main`.
+- `dev/acceptance/prompts`, все 26 на `anthropic/claude-sonnet-5-6:medium`, по три раза: 22 случая из 26, критичных 7 из 7. Случаи 13, 8, 23, 24, 25: 3 из 3. Те же 22 старых случая на `main`: 18. Падали и там: 14 (0 из 3) и 19 (0 из 3).
+- Две доводки. В `Move on` вписан `wake: "all"`: без него 23 и 24 падали. Случай 26 просит куски крупнее: на прежних, по 4-5 файлов, модель верно считала меньше 10 своих вызовов и делала сама.
+
+**Открыто:**
+- Случай 26: сабагентов модель подняла в 12 прогонах из 12, но `wake: "all"` назвала в 7. Без него отчёты приходят по одному. Та же пропажа в случае 14 есть на `main`. Строка про `wake` в описании `task` не помогла: 3 из 6, убрана.
+- Случай 10: первый ответ без четвёртого поиска, `grep` по файлам деплоя, в 8 прогонах из 39. На `main` 0 из 27, без блока `<control_words>` 0 из 15. Ответ верный во всех, Dockerfile читается вторым ходом. Принято. Перемерить случай 10 после слияния слов части Б; упадёт ниже 70%: ужать блок.
+- `ctx.abort()` в `agent_end`, чтец из хука `context` и `/continue` после `/compact` в живом TUI не проверены. Terra, Helium, DeepSeek, Windows и VDI не проверены.
+
+**Носители:** `install.manifest.json`, `INSTALL.md`, `src/modules/{README.md,rqw-harness-interface/{README.md,compaction-context.js,compaction-context.json},rqw-system-core/{README.md,index.js,rules/rqw-system-core-main.md,rules/rqw-system-core-subagent.md},rqw-skills/{README.md,agents/omp-lite-left.md,prompts/continue.md},rqw-codex-adapter/{README.md,index.js,rqw-codex-adapter.yml,agents/sonic.md},rqw-runtime-config/{README.md,config.yml,index.js}}`, `dev/{DECISIONS.md,agents/omp-upgrade/contract.json,acceptance/{README.md,compaction/{README.md,run.js,evals.json},prompts/{README.md,grade.js,evals.json}}}`, `dev/tests/{install/manifest.test.js,repository/prompt-evals.test.js,harness/{rqw-harness-interface/compaction-context.test.js,rqw-system-core/rqw-system-core.test.js,rqw-codex-adapter/rqw-codex-adapter.test.js,rqw-runtime-config/rqw-runtime-config.test.js}}`.

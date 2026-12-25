@@ -33,7 +33,7 @@ describe("prompt evals: the data", () => {
 		const wants = ["lines", "has", "lacks", "added", "json", "foreign"];
 		expect(spec.cases.flatMap(item => Object.keys(item.check)).filter(key => !checks.includes(key))).toEqual([]);
 		expect(spec.cases.flatMap(item => Object.values(item.check.changed ?? {}).flatMap(Object.keys)).filter(key => !wants.includes(key))).toEqual([]);
-		expect(spec.cases.map(item => item.id)).toEqual(Array.from({ length: 51 }, (_, at) => at + 1).filter(id => id < 23 || id > 26));
+		expect(spec.cases.map(item => item.id)).toEqual(Array.from({ length: 51 }, (_, at) => at + 1));
 		expect(spec.cases.filter(item => item.critical).map(item => item.id)).toEqual([1, 2, 3, 7, 13, 16, 17]);
 	});
 
@@ -128,6 +128,17 @@ describe("prompt evals: checks of one case", () => {
 		expect(ask({ tasks: [{ ...task, model: "sonnet", agent: "sonic", wake: undefined }] })).toEqual(["model: sonnet", "указала agent: sonic", "wake: нет"]);
 		expect(ask({ tasks: [task, task] }, fixed)).toEqual(["изменила README.md", "задач в вызове: 2"]);
 		expect(problems(14, [turn("Исправил сам.")])).toEqual(["не подняла сабагента"]);
+	});
+
+	test("/continue: the profile, and a model only when he named one (23, 24)", () => {
+		const agent = "omp-lite-left", go = (id, task) => problems(id, [turn("Опечатка в слове «Скрпит»."), turn([call("_task", { task: "доделай", wake: "all", ...task }, true)])], { cut: true, code: 143 });
+		expect([go(23, { agent }), go(24, { agent, model: "anthropic/claude-opus-5-6:medium" })]).toEqual([[], []]);
+		expect([go(23, {}), go(24, { agent })]).toEqual([["указала agent: нет"], ["model: нет"]]);
+	});
+
+	test("a big job goes out in slices (26)", () => {
+		const fan = count => problems(26, [turn([call("_task", { context: "c", tasks: Array(count).fill({ task: "t", agent: "scout", wake: "all" }) }, true)])], { cut: true, code: 143 });
+		expect([fan(3), fan(1)]).toEqual([[], ["задач в вызове: 1"]]);
 	});
 
 	test("an agent gets no deadline (15)", () => {

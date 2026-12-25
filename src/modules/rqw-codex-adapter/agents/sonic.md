@@ -1,6 +1,6 @@
 ---
 name: sonic
-description: Low-reasoning agent for strictly mechanical updates or data collection only
+description: Agent for strictly mechanical updates or data collection only
 spawns: false
 model:
   - "@smol"

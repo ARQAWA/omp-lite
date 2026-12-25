@@ -30,7 +30,7 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Диктовка:** `stt.enabled: true` и `modelRoles.dictation: soniox/stt-async-v6`: запись, значок и вставку текста ведёт родная диктовка OMP, расшифровку делает расширение `pi-voice-stt` из `rqw-windows-pack`. Клавишу `app.stt.toggle: alt+w` задаёт `keybindings.yml` того же модуля; `stt.submitTrigger` не задан, действует `never`.
 
-**Модели:** `anthropic`, `google-ai-ultra`, `openai-codex`, `opencode-go`. Остальные провайдеры закрыты в `disabledProviders`. Фильтр каталога задаёт `enabledModels` и `modelRoles.perCall` в сессии. Для OpenCode Go пропускается только точное имя из `enabledModels` установочного фрагмента: `opencode-go/deepseek-v4.1-flash`. Для остальных действует `blocked-models.json`: в нём старые модели, Sonnet 5.5, Opus 5.5, Astra 6.2, Gemini Hydrogen и Flash-Lite 3.5.
+**Модели:** `anthropic`, `google-ai-ultra`, `openai-codex`, `opencode-go`. Остальные провайдеры закрыты в `disabledProviders`. Фильтр каталога задаёт `enabledModels` и `modelRoles.perCall` в сессии. Для OpenCode Go пропускается только точное имя из `enabledModels` установочного фрагмента: `opencode-go/deepseek-v4.1-flash`. Для остальных действует `blocked-models.json`: в нём старые модели, Sonnet 5.5, Opus 5.5, Astra 6.2, Gemini Hydrogen и Flash-Lite 3.5. Haiku и Luna есть в пикере, но в `task.perCallModelAllow` не попадают.
 
 **Судья:** `modelRoles.judge: opencode-go/gemini-decision-2, opencode-go/jev-1.13-free`: берётся первая доступная.
 
@@ -38,7 +38,7 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Хуки:** `session_start` собирает списки из `registry.getAvailableForProviders` (только провайдеры со входом) и подписывается на три источника: `registry.subscribeMirror` (каталог), `scope.onLayersChange` (ограничения `perCall`), `registry.authStorage.credentials.onGeneration` (`/login` и `/logout`: каталог тогда не меняется, зеркало молчит). Слушатель `onGeneration` OMP вызывает синхронно сразу после записи учётных данных, поэтому список пересобирается до того, как OMP обновит выбор модели. `session_shutdown` снимает все три подписки.
 
-**Старт:** `modelRoles.default: anthropic/claude-sonnet-5-6:xhigh`: новая сессия идёт на Sonnet 5.6 с усилием `xhigh`. Sonnet 5.6 стоит первой и в `enabledModels`. До загрузки фильтра используются стартовые шаблоны, но Go уже ограничен одним именем. Расширение не меняет `modelRoles.default` и `web`.
+**Старт:** `modelRoles.default: anthropic/claude-sonnet-5-6:xhigh`: новая сессия идёт на Sonnet 5.6 с усилием `xhigh`. Sonnet 5.6 стоит первой и в `enabledModels`. До загрузки фильтра используются стартовые шаблоны, но Go уже ограничен одним именем. Расширение не меняет `modelRoles.default` и `web`. Сабагентам `modelRoles.task`: Sonnet 5.6 `high`, запас Terra 6.1 `xhigh`, Helium `high`, DeepSeek V4.1 Flash `high`; модель без входа пропускается.
 
 **Установка:** по [INSTALL.md](../../../INSTALL.md). Секретов нет.
 

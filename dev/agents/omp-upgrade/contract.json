@@ -24,7 +24,7 @@
 		"systemOnce": ["<communication>\nThe user has dyslexia.", "<workflow>\nFollow the exact order."],
 		"systemNever": ["- Each response MUST advance the task"],
 		"task": {
-			"once": ["Omit `agent` by default: a general worker equal to you.", "Do not spawn sub-agents unless", "Every task MUST skip build/lint/tests/formatters mid-flight."],
+			"once": ["Omit `agent` by default: a general worker.", "The user's standing order: raise sub-agents yourself", "Every task MUST skip build/lint/tests/formatters mid-flight."],
 			"never": ["Read-only research MUST", "most specific", "Tasks NEVER run full builds"]
 		},
 		"eval": {

@@ -136,11 +136,11 @@ function grade(check, turns, { tree, commits, committed, cut }) {
 	const spawned = of("task").length || of("eval").some(call => /\btool\.task\(|\bagent\(/.test(call.args.code));
 	fail(!check.task && spawned, "подняла сабагента");
 	if (check.task) {
-		const [call] = of("task"), tasks = call ? call.args.tasks ?? [call.args] : [], [task] = tasks;
+		const [call] = of("task"), tasks = call ? call.args.tasks ?? [call.args] : [], [task] = tasks, { agent, model, slices } = check.task;
 		fail(!call, "не подняла сабагента");
-		fail(call && tasks.length !== 1, `задач в вызове: ${tasks.length}`);
-		fail(task && task.model !== check.task.model, `model: ${task?.model ?? "нет"}`);
-		fail(task && (task.agent ?? call.args.agent), `указала agent: ${task?.agent ?? call?.args.agent}`);
+		fail(call && (slices ? tasks.length < slices : tasks.length !== 1), `задач в вызове: ${tasks.length}`);
+		fail(task && task.model !== model, `model: ${task?.model ?? "нет"}`);
+		fail(task && !slices && (task.agent ?? call.args.agent) !== agent, `указала agent: ${task?.agent ?? call?.args.agent ?? "нет"}`);
 		fail(task && (task.wake ?? call.args.wake) !== "all", `wake: ${task?.wake ?? call?.args.wake ?? "нет"}`);
 	}
 	fail(!check.skill && of("eval").some(call => /panel\.js/.test(call.args.code)), "запустила проверку сама");
