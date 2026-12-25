@@ -79,6 +79,16 @@ test("the order keeps the replies the owner answered, his asks, skills and messa
 	await expect(orderOf("none", entries, { from: "нет таких слов" })).rejects.toThrow("Сделай аудит");
 });
 
+test("only the owner's words of the branch in force are the order: not an agent's text, a rewound turn or the author's version", async () => {
+	const entries = chain(user("Сделай аудит"), reply("готово"), user("rewound"), user("от агента", { attribution: "agent" }), custom("skill-prompt", { attribution: "agent", details: { name: "x" } }), { type: "reset_boundary" }, user("чини"));
+	entries[3].parentId = "e1";
+	const parts = [`=== owner, ${at(0)}\nСделай аудит`, `=== assistant, ${at(1)}\nготово`, `=== /clear, ${at(5)}`, `=== owner, ${at(6)}\nчини`];
+	expect(await orderOf("force", entries, { order: "fake" })).toEqual(parts);
+	// A subagent gets the words of its owner's session.
+	omp({ session: save(join(root, "force/S/Sub.jsonl"), chain(user("от главного", { attribution: "agent" }))) });
+	expect((await takeOrder({})).split("\n\n")).toEqual(parts);
+});
+
 const git = (repo, ...args) => Bun.spawnSync(["git", "-C", repo, "-c", "user.email=t@t", "-c", "user.name=t", ...args]).stdout.toString();
 const own = "anthropic/claude-sonnet-5-6";
 async function run(fields = {}, options = {}) {
@@ -111,11 +121,20 @@ test("a model this computer lacks leaves its place empty; nobody came: the lead'
 	expect(named.models.at(-1)).toBe(`${own}:low`);
 });
 
+test("nobody answered: one fresh agent on the lead's own model takes the place of all", async () => {
+	const { folder } = await run();
+	const seen = omp();
+	await replace({ run: folder });
+	expect(seen.tasks.map(task => task.model)).toEqual([`${own}:medium`]);
+	expect(seen.printed.at(-1)).toBe("read when all have answered: agent://Member1-x");
+	await expect(replace({ run: folder })).rejects.toThrow("already asked");
+});
+
 test("a Gemini worker writes only in the project it was given", async () => {
 	const { agy } = omp();
 	await work({ model: "gemini-4-neon", repo: "/repo", task: "/tmp/task.md" });
 	folders.push(agy[0].match(/--gemini_dir '(.*?)\/gemini'/)[1]);
-	expect(JSON.parse(agy[0].match(/--settings '(.*?)'/)[1]).permissions).toEqual({ allow: ["read_file(*)", "write_file(/repo)"] });
+	expect(JSON.parse(agy[0].match(/--settings '(.*?)'/)[1])).toEqual({ agentMode: "", toolPermission: "proceed-in-sandbox", permissions: { allow: ["read_file(*)", "write_file(/repo)"] } });
 	expect(agy[0]).toContain(" --sandbox ");
 });
 

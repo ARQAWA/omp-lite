@@ -1,4 +1,5 @@
 // Live web search through the ChatGPT Codex backend: a gpt-6-luna planner calls web.run, /alpha/search fetches the text.
+import { getCodexAccountId } from "@oh-my-pi/pi-catalog/wire/codex";
 import { getCodexClientVersion } from "@oh-my-pi/pi-catalog/wire/codex-version";
 import tools from "./web-run.schema.json";
 
@@ -12,15 +13,9 @@ class PlannerError extends Error {}
 
 const message = (role, text) => ({ type: "message", role, content: [{ type: "input_text", text }] });
 
-function accountOf(token) {
-	try {
-		return JSON.parse(Buffer.from(token.split(".")[1], "base64url"))["https://api.openai.com/auth"].chatgpt_account_id;
-	} catch {}
-}
-
 async function post(path, body, access, signal) {
 	const stream = path === "/responses";
-	const accountId = access.accountId ?? accountOf(access.accessToken);
+	const accountId = access.accountId ?? getCodexAccountId(access.accessToken);
 	const response = await fetch(BASE + path, {
 		method: "POST",
 		headers: {

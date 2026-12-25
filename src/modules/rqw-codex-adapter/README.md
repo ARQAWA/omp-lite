@@ -48,7 +48,7 @@ RQW Codex Adapter: одно расширение OMP 19.8.8. Оно делает
 
 `agentsmd.js` патчит `Array.prototype.filter` и ставит `preload` в рабочие потоки: OMP вырезает `AGENTS.md` у сабагента фильтром по имени, выключателя нет.
 
-Опоры в исходниках OMP: [contract.json](../../../dev/agents/omp-upgrade/contract.json). Без опоры там, `packages/coding-agent/src`: `discovery/helpers.ts` (папка расширения), `sdk.ts` (наш тул встаёт на место встроенного), `task/discovery.ts` (профили), `task/executor.ts` (цепочка повторов), `extensibility/extensions/types.ts` (`invokeTool`), `web/search/index.ts` и `config/model-resolver.ts` (родной поиск). Там же в `packages`: `ai/src/auth-retry.ts` (`withOAuthAccess`), `catalog/src/wire/codex-version.ts` (заголовок версии клиента).
+Опоры в исходниках OMP: [contract.json](../../../dev/agents/omp-upgrade/contract.json). Без опоры там, `packages/coding-agent/src`: `discovery/helpers.ts` (папка расширения), `sdk.ts` (наш тул встаёт на место встроенного), `task/discovery.ts` (профили), `task/executor.ts` (цепочка повторов), `extensibility/extensions/types.ts` (`invokeTool`), `web/search/index.ts` и `config/model-resolver.ts` (родной поиск). Там же в `packages`: `ai/src/auth-retry.ts` (`withOAuthAccess`), `catalog/src/wire/codex.ts` (`getCodexAccountId`), `catalog/src/wire/codex-version.ts` (заголовок версии клиента).
 
 ## Выключение
 

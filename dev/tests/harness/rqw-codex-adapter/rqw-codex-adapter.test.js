@@ -17,6 +17,7 @@ mock.module("@oh-my-pi/pi-ai", () => ({
 	},
 }));
 mock.module("@oh-my-pi/pi-coding-agent/config/registry", () => ({ lookup: id => ({ get: settings => settings[id] }) }));
+mock.module("@oh-my-pi/pi-catalog/wire/codex", () => ({ getCodexAccountId: () => undefined }));
 mock.module("@oh-my-pi/pi-catalog/wire/codex-version", () => ({ getCodexClientVersion: () => "99.88.77" }));
 const { default: adapter } = await import("../../../../src/modules/rqw-codex-adapter/index.js");
 
@@ -26,11 +27,11 @@ afterEach(() => {
 	mock.restore();
 });
 
-function load() {
+function load(omp = { settings: {} }) {
 	const hooks = {};
 	let tool;
 	adapter({
-		pi: { settings: {} },
+		pi: omp,
 		zod: { string: () => ({ describe: () => ({}) }), object: shape => shape },
 		on: (name, handler) => (hooks[name] = handler),
 		registerTool: definition => (tool = definition),
@@ -39,8 +40,9 @@ function load() {
 }
 
 test("task: our delegation order stands in the description once, the stock push to scout goes", () => {
-	const description = "Spawn `tasks[]` concurrently.\n\n# Inputs\n- `agent`: most specific, inside each `tasks[]` item, NEVER at the top level.\n  - Read-only research MUST use `scout` only when files unknown.\n  - Prefer one agent.";
-	const flat = { name: "_task", description };
+	const description = "Spawn `tasks[]` concurrently.\n\n# Inputs\n- `agent`: most specific, inside each `tasks[]` item, NEVER at the top level.\n  - Read-only research MUST use `scout` only when files unknown.\n- `context`: shared.\n  - Prefer one agent.";
+	// Only this form has the `wake` field.
+	const flat = { name: "_task", description, input_schema: { properties: { wake: {} } } };
 	const nested = { type: "function", function: { name: "task", description } };
 	const other = { name: "read", description };
 	for (let turn = 0; turn < 3; turn++) load().hooks.before_provider_request({ payload: { tools: [flat, nested, other] } }, {});
@@ -49,6 +51,7 @@ test("task: our delegation order stands in the description once, the stock push 
 		expect(text).not.toContain("MUST use `scout`");
 		expect(text).toEndWith("\n  - Prefer one agent.");
 	}
+	expect([flat, nested.function].map(tool => tool.description.split("- `wake`: set").length - 1)).toEqual([1, 0]);
 	expect(other.description).toBe(description);
 });
 
@@ -125,15 +128,22 @@ test("web search: no login, a 401 on every account or a 429 sends the same query
 	await expect(search(status(500))).rejects.toThrow("500");
 });
 
-test("web search: a timeout after the first fetch keeps the evidence and marks it incomplete", async () => {
-	let planned = false;
-	const found = search(url => {
-		if (url.endsWith("/alpha/search")) return Response.json({ output: "source" });
-		if (planned) throw new DOMException("timed out", "TimeoutError");
-		planned = true;
-		return plan({ open: [{ ref_id: "turn0search0" }] });
-	});
-	await expect(found).resolves.toEqual(answer("[fetch 1]\nsource\n\n[fetch 2]\n[incomplete] timed out"));
+test("web search: a timeout or a planner error after the first fetch keeps the evidence and marks it incomplete", async () => {
+	for (const fail of [() => { throw new DOMException("broken", "TimeoutError"); }, () => sse({ type: "response.failed", response: { error: { message: "broken" } } })]) {
+		let planned = false;
+		const found = search(url => {
+			if (url.endsWith("/alpha/search")) return Response.json({ output: "source" });
+			if (planned) return fail();
+			planned = true;
+			return plan({ open: [{ ref_id: "turn0search0" }] });
+		});
+		await expect(found).resolves.toEqual(answer("[fetch 1]\nsource\n\n[fetch 2]\n[incomplete] broken"));
+	}
+});
+
+test("web search: turned off in the settings, or without settings as in `omp usage`, our tool is not registered", () => {
+	expect(load({ settings: { "web_search.enabled": false } }).tool).toBeUndefined();
+	expect(load({ get settings() { throw new Error("no settings yet"); } }).tool).toBeUndefined();
 });
 
 test("web search: it stops after 4 rounds or 8 calls and returns what it has", async () => {

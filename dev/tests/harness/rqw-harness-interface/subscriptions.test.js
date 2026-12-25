@@ -28,6 +28,7 @@ test("failed and overlapping reads leave marks intact; other sessions do not rea
 	const m = mount(() => { reads++; return new Promise((ok, fail) => { resolve = ok; reject = fail; }); });
 	m.tick(); expect(reads).toBe(1); resolve([]); await flush();
 	m.tick(); reject(new Error("offline")); await flush(); expect(m.painted).toHaveLength(3);
+	m.tick(); expect(reads).toBe(3);
 	for (const override of [{ mode: "print" }, { hasUI: false }, { agent: { kind: "sub" } }]) {
 		const read = mock(() => ""); mount(read, override); expect(read).not.toHaveBeenCalled();
 	}

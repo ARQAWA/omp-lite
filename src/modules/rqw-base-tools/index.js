@@ -11,10 +11,11 @@ import reference from "./rqw-base-tools.reference.json";
 import texts from "./rqw-base-tools.texts.json";
 
 const TIMEOUT_MS = 30000, MAX_FILE_BYTES = 4 * 1024 * 1024;
-const NATIVES = "@oh-my-pi/pi-natives", OMP = "@oh-my-pi/pi-coding-agent/", TUI = "@oh-my-pi/pi-coding-agent/tools/output-meta-format";
+const NATIVES = "@oh-my-pi/pi-natives", OMP = "@oh-my-pi/pi-coding-agent/", TUI = "@oh-my-pi/pi-coding-agent/tools/output-meta-format", UTILS = "@oh-my-pi/pi-utils";
 // OMP resolves its own packages for an extension only when the specifier is written out.
 const MODULES = {
 	[NATIVES]: () => import("@oh-my-pi/pi-natives"),
+	[UTILS]: () => import("@oh-my-pi/pi-utils"),
 	[TUI]: () => import("@oh-my-pi/pi-coding-agent/tools/output-meta-format"),
 	[`${OMP}config/registry`]: () => import("@oh-my-pi/pi-coding-agent/config/registry"),
 	[`${OMP}tools/approval-cache`]: () => import("@oh-my-pi/pi-coding-agent/tools/approval-cache"),
@@ -75,22 +76,10 @@ async function lineCount(path, bytes, length, signal) {
 	return lines + Number(last !== 10);
 }
 
-async function abortable(signal, run) {
-	if (!signal) return run();
-	signal.throwIfAborted();
-	let abort;
-	const cancelled = new Promise((_, reject) => {
-		abort = () => reject(signal.reason);
-		signal.addEventListener("abort", abort, { once: true });
-	});
-	try { return await Promise.race([run(), cancelled]); }
-	finally { signal.removeEventListener("abort", abort); }
-}
-
 // Our own file branches wait for earlier non-read calls; the native tools do it themselves on delegation.
-function waitEarlier(ctx, signal) {
+async function waitEarlier(ctx, signal, load) {
 	const earlier = ctx.toolContext?.toolCall?.earlierSettled?.(call => call.effect !== "read");
-	return earlier && abortable(signal, () => earlier);
+	if (earlier) await (await load(UTILS)).untilAborted(signal, earlier);
 }
 
 async function runRead(params, ctx, signal, onUpdate, load) {
@@ -102,7 +91,7 @@ async function runRead(params, ctx, signal, onUpdate, load) {
 	if (!integer(offset, -Number.MAX_SAFE_INTEGER) || offset === 0 || !integer(limit, 1)) return answer("offset must be a non-zero integer; limit must be a positive integer", true);
 	signal?.throwIfAborted();
 	if (typeof ctx.invokeTool !== "function") throw new Error("Native read is unavailable.");
-	await waitEarlier(ctx, signal);
+	await waitEarlier(ctx, signal, load);
 	const full = absolute(ctx.cwd, path), info = localStat(path, ctx.cwd, true);
 	if (!info?.isFile()) return answer(texts.readRangeTarget, true);
 	if (info.size === 0n) return delegated(ctx, { path }, signal, onUpdate, load);
@@ -156,7 +145,7 @@ async function runGlob(params, ctx, signal, onUpdate, load) {
 		return delegateGlob({ path, hidden, gitignore, limit }, ctx, signal, onUpdate, load);
 	}
 	if (!pattern) return delegateGlob({ path: directory, hidden, gitignore, limit }, ctx, signal, onUpdate, load);
-	if (!nativeGlobPattern(pattern, directory)) await waitEarlier(ctx, signal);
+	if (!nativeGlobPattern(pattern, directory)) await waitEarlier(ctx, signal, load);
 	const root = globRoot(params, ctx.cwd);
 	if (!root) {
 		if (directory && nativeGlobPattern(pattern)) return answer("Use path for a native address or path list.", true);
@@ -223,7 +212,7 @@ function grepPage(matches, cwd, root, offset, limit, before, after) {
 async function runGrep(params, ctx, signal, onUpdate, load) {
 	const { pattern, path, gitignore, output_mode: mode = "content" } = params;
 	const local = !nativeGrep(params) && !nativeAddress(path);
-	if (local) await waitEarlier(ctx, signal);
+	if (local) await waitEarlier(ctx, signal, load);
 	const target = local && localStat(path, ctx.cwd);
 	if (!target) {
 		const extra = Object.keys(params).filter(key => params[key] !== undefined && !["pattern", "path", "case", "gitignore", "skip"].includes(key));

@@ -25,6 +25,7 @@ function setup(natives = engine(), current = reference.settings, cwd = "/repo") 
 		async name => name.endsWith("pi-natives") ? { FileType: { File: 1 }, ...natives }
 			: name.endsWith("registry") ? { lookup: key => ({ get: all => all[key] }) }
 			: name.endsWith("tools/output-meta-format") ? { stripOutputNotice: text => text }
+			: name.endsWith("pi-utils") ? { untilAborted: (_signal, promise) => promise }
 			: {},
 	);
 	const ctx = { cwd, ui: { notify: message => seen.push(message) }, sessionManager: { getSessionId: () => "one", getCwd: () => cwd } };
@@ -109,13 +110,17 @@ test("grep shows numbered matches with context, pages by head_limit and offset, 
 	expect(first).toContain("\n  61:hit 60\n  62-hit 61\n[Showing 60 ");
 	expect(first).toContain("Use offset=60 ");
 	expect(calls[0]).toMatchObject({ pattern: "hit", contextBefore: 1, contextAfter: 1, ignoreCase: true, type: "txt", glob: "*.txt", hidden: true, gitignore: true });
-	const second = await run({ path: "hot.txt", pattern: "hit", offset: 60, head_limit: 10 });
+	const second = await run({ path: "hot.txt", pattern: "hit", offset: 60, head_limit: 10, "-A": 1 });
 	expect(second).toContain("[hot.txt]\n  62:hit 61\n");
+	expect(second).toContain("\n  71:hit 70\n  72-hit 71\n[");
+	expect(calls[1]).toMatchObject({ contextBefore: 0, contextAfter: 1 });
 	expect(second).toContain("Use offset=70 ");
 	expect(await run({ path: "hot.txt", pattern: "hit", output_mode: "count" })).toContain("\nhot.txt:80\n");
-	expect(await run({ path: "hot.txt", pattern: "hit", output_mode: "files_with_matches" })).toContain("\nhot.txt\n");
+	expect(await run({ path: "hot.txt", pattern: "hit", output_mode: "files_with_matches", multiline: true, gitignore: false })).toContain("\nhot.txt\n");
+	expect(calls[3]).toMatchObject({ pattern: "(?s)hit", multiline: true, gitignore: false });
 	ctx.invokeTool = async args => ({ content: [{ type: "text", text: JSON.stringify(args) }] });
 	expect(await run({ path: "skill://test:1-2", pattern: "x", case: false })).toBe('{"path":"skill://test:1-2","pattern":"x","case":false}');
+	expect(await run({ path: "hot.txt", pattern: "x", skip: 1 })).toBe('{"path":"hot.txt","pattern":"x","skip":1}');
 	expect(await run({ path: "a.txt;b.txt", pattern: "x" })).toBe('{"path":"a.txt;b.txt","pattern":"x"}');
 	expect(await run({ path: "skill://test", pattern: "x", head_limit: 2 })).toContain("does not support head_limit");
 }));
@@ -189,8 +194,13 @@ test("read, grep and glob wait for the earlier edits of their batch and see the 
 }));
 
 test("the guard warns once per session when OMP moved a native tool, a setting or the engine, and is silent otherwise", async () => {
-	for (const [natives, warning, change = () => {}, current] of [
+	const noBash = body => (body.tools = body.tools.filter(entry => entry.name !== "bash"));
+	for (const [natives, warning, change = () => {}, current, agent] of [
 		[engine(), undefined],
+		// The list of shell builtins follows the platform.
+		[engine(), undefined, body => (tool(body, "bash").description = tool(body, "bash").description.replace("PATH: ast-grep, awk", "PATH: awk"))],
+		[engine(), "rqw-base-tools: native bash is missing", noBash],
+		[engine(), undefined, noBash, undefined, { kind: "sub" }],
 		[{ ...engine(), descriptions: { grep: "changed" } }, "rqw-base-tools: native grep changed description"],
 		[{ ...engine(), fields: { read: ["path", "new"] } }, "rqw-base-tools: native read changed fields"],
 		[{ ...engine(), schemas: { grep: { ...reference.tools.grep.schema, required: [] } } }, "rqw-base-tools: native grep changed schema"],
@@ -199,6 +209,7 @@ test("the guard warns once per session when OMP moved a native tool, a setting o
 		[engine(), "rqw-base-tools: setting edit.mode changed", undefined, { ...reference.settings, "edit.mode": "apply_patch" }],
 	]) {
 		const { handlers, ctx, seen } = setup(natives, current);
+		ctx.agent = agent;
 		await handlers.session_start({}, ctx);
 		for (let request = 0; request < 2; request++) {
 			const body = payload();
@@ -213,7 +224,7 @@ test("the guard warns once per session when OMP moved a native tool, a setting o
 test("a large grep answer is cut to a page, and the named offset continues with the next match", () => tmp(async dir => {
 	const full = join(dir, "big.txt");
 	await writeFile(full, "");
-	const natives = { ...engine(), grep: async () => ({ matches: Array.from({ length: 300 }, (_, i) => ({ path: full, lineNumber: i + 1, line: "x".repeat(100) })) }) };
+	const natives = { ...engine(), grep: async () => ({ matches: [...Array.from({ length: 300 }, (_, i) => ({ path: full, lineNumber: i + 1, line: "x".repeat(100) })), { path: full, lineNumber: 301, line: "y".repeat(20000) }] }) };
 	const { tools, ctx } = setup(natives, undefined, dir), grep = tools.find(t => t.name === "grep");
 	const run = async offset => (await grep.execute("x", { path: "big.txt", pattern: "x", offset }, undefined, undefined, ctx)).content[0].text;
 	const first = await run();
@@ -222,4 +233,7 @@ test("a large grep answer is cut to a page, and the named offset continues with 
 	expect(first).not.toContain("\n  136:");
 	expect(first).toContain("Use offset=135 ");
 	expect(await run(135)).toContain("[big.txt]\n  136:xxx");
+	const long = await run(300);
+	expect(long.length).toBeLessThan(15000);
+	expect(long).toContain("yyy... [line truncated; use read]\n");
 }));

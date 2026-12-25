@@ -115,6 +115,7 @@ export const merge = (into, from) => {
 	for (const [key, value] of Object.entries(from)) out[key] = isMap(value) ? merge(out[key], value) : value;
 	return out;
 };
+export const fragments = (repo, manifest) => manifest.config.reduce((all, part) => merge(all, Bun.YAML.parse(read(`${repo}/${part.from}`)) ?? {}), {});
 export function copyManifestFiles(repo, dir, manifest) {
 	for (const { from, to } of manifest.files) {
 		mkdirSync(dirname(`${dir}/${to}`), { recursive: true });
@@ -125,7 +126,7 @@ export function stage(repo, dir) {
 	const manifest = json(`${repo}/install.manifest.json`);
 	rmSync(dir, { recursive: true, force: true });
 	copyManifestFiles(repo, dir, manifest);
-	const config = manifest.config.reduce((all, part) => merge(all, Bun.YAML.parse(read(`${repo}/${part.from}`))), {});
+	const config = fragments(repo, manifest);
 	// JSON is YAML.
 	writeFileSync(`${dir}/config.yml`, JSON.stringify(config, null, 1));
 	return { dir, config, manifest };

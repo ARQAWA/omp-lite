@@ -9,9 +9,9 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "../../../..");
 
-function pins(base = root) {
-	const manifest = JSON.parse(fs.readFileSync(path.join(base, "install.manifest.json"), "utf8"));
-	return JSON.parse(fs.readFileSync(path.join(base, manifest.vscode.files.find(entry => entry.to === "runtime.json").from), "utf8"));
+function pins() {
+	const manifest = JSON.parse(fs.readFileSync(path.join(root, "install.manifest.json"), "utf8"));
+	return JSON.parse(fs.readFileSync(path.join(root, manifest.vscode.files.find(entry => entry.to === "runtime.json").from), "utf8"));
 }
 
 async function matches(file, asset) {

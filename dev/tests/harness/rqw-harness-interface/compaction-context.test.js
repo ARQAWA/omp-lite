@@ -40,6 +40,10 @@ test("past the budget an answered agent text keeps its end, another drops out; p
 	const short = record([user(1, "first"), agent(2, "x".repeat(300)), agent(3, "y".repeat(70000)), user(4, "да")]);
 	expect(short).toContain(`<agent>\n${data.cut}${"y".repeat(800)}\n</agent>\n<owner>\nда\n</owner>`);
 	for (const absent of ["y".repeat(801), "x".repeat(300)]) expect(short).not.toContain(absent);
+	// The proposal he answered keeps its place before newer unanswered text; his own words take their share first.
+	const said = record([user(1, "o".repeat(19000)), agent(2, "p".repeat(2000)), user(3, "3b"), agent(4, "n".repeat(40000)), agent(5, "ok"), user(6, "да")]);
+	expect(said).toContain(`<agent>\n${"p".repeat(2000)}\n</agent>`);
+	expect(said).not.toContain("nnn");
 	const capped = record(Array.from({ length: 6 }, (_, index) => user(1, `${index}${"y".repeat(18999)}`)));
 	expect(capped.match(/^\dy/gm)).toEqual(["2y", "3y", "4y", "5y"]);
 	expect(capped).toContain(`${data.cut}\n<owner>\n2y`);

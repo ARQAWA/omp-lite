@@ -125,6 +125,8 @@ async function drive(cwd, args, prompts, log) {
 async function run(test, slug, variant) {
 	const [model, thinking] = spec.models[slug], name = `${test.id}-${slug}-${variant}`, dir = `${TMP}/${name}`, id = crypto.randomUUID(), started = Date.now();
 	rmSync(dir, { recursive: true, force: true });
+	// The judge answers once per run: the answer about the previous run goes.
+	rmSync(`${dir}.carry.json`, { force: true });
 	const { truth, fill = {} } = projects[test.id](dir, dice(spec.seed));
 	for (const args of [["init", "-q"], ["add", "-A"], ["-c", "user.name=eval", "-c", "user.email=eval@local", "commit", "-qm", "init"]]) Bun.spawnSync(["git", ...args], { cwd: dir });
 	const prompts = test.prompts.map(text => text.replace(/\{(\w+)\}/g, (_match, key) => fill[key] ?? spec[key]));

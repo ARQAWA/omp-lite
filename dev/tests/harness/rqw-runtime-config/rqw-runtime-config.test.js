@@ -8,16 +8,19 @@ async function session(models, operator = [], live = [], configOverlay = {}, log
 	const layer = perCallModelAllow => ({ task: { perCallModelAllow } });
 	let settingsChanged, runtime;
 	const scope = {
+		overrides: 0,
 		roles: { web: "openai-codex/gpt-6-luna" },
 		mirrorState: () => ({ global: { ...layer(operator), enabledModels: ["opencode-go/deepseek-v4.1-flash"] }, project: layer(live), configOverlay, overrides: layer(runtime) }),
 		onLayersChange: listener => { settingsChanged = listener; },
 		overrideModelRoles: roles => Object.assign(scope.roles, roles),
 	};
-	const setting = key => ({ override: (scope, value) => { scope[key] = value; } });
+	// OMP tells its listeners about every override, ours too. Past 50 the fake stops: an endless loop must fail, not hang.
+	const changed = () => { if (++scope.overrides < 50) settingsChanged?.(); };
+	const setting = key => ({ override: (scope, value) => { scope[key] = value; changed(); } });
 	const modules = [
 		{ cfgEnabledModels: setting("enabled") },
 		{ cfgCompactionModelThresholds: setting("thresholds") },
-		{ cfgTaskPerCallModelAllow: { override: (scope, value) => { scope.allow = runtime = value; } } },
+		{ cfgTaskPerCallModelAllow: { override: (scope, value) => { scope.allow = runtime = value; changed(); } } },
 	];
 	let listener;
 	const providers = new Set(loggedIn), accounts = new Set();
@@ -34,6 +37,11 @@ async function session(models, operator = [], live = [], configOverlay = {}, log
 		logout: provider => { providers.delete(provider); credentialsChanged(); },
 		restrict: async ids => {
 			live = ids;
+			settingsChanged();
+		},
+		// A restriction set for this session only.
+		overrideAllow: async ids => {
+			runtime = ids;
 			settingsChanged();
 		} };
 }
@@ -94,10 +102,20 @@ test("Haiku and Luna stay in the picker and never reach subagents", async () => 
 	expect(scope.allow).toEqual(["anthropic/claude-sonnet-5-6"]);
 });
 
-test("operator and project per-call allowlists both narrow the catalog", async () => {
+test("our own overrides do not start the update again", async () => {
+	const { scope } = await session([model("anthropic", "claude-sonnet-5-6")]);
+	await Bun.sleep(0);
+	expect(scope.overrides).toBe(3);
+});
+
+test("operator, project and session per-call allowlists all narrow the catalog", async () => {
 	const models = [model("anthropic", "claude-sonnet-5-6"), model("openai-codex", "gpt-6.1-terra"), model("openai-codex", "gpt-6.2-sol")];
-	const { scope, restrict } = await session(models, ["anthropic/claude-sonnet-5-6", " openai-codex/gpt-6.1-terra "], ["openai-codex/gpt-6.1-terra ", "openai-codex/gpt-6.2-sol"]);
+	const { scope, restrict, overrideAllow } = await session(models, ["anthropic/claude-sonnet-5-6", " openai-codex/gpt-6.1-terra "], ["openai-codex/gpt-6.1-terra ", "openai-codex/gpt-6.2-sol"]);
 	expect(scope.allow).toEqual(["openai-codex/gpt-6.1-terra"]);
 	await restrict(["openai-codex/gpt-6.2-sol"]);
 	expect(scope.allow).toEqual(["rqw/no-model"]);
+	await restrict([]);
+	expect(scope.allow).toEqual(["anthropic/claude-sonnet-5-6", "openai-codex/gpt-6.1-terra"]);
+	await overrideAllow(["openai-codex/gpt-6.1-terra", "openai-codex/gpt-6.2-sol"]);
+	expect(scope.allow).toEqual(["openai-codex/gpt-6.1-terra"]);
 });

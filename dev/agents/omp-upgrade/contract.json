@@ -11,6 +11,7 @@
 	"pin": "src/modules/rqw-windows-pack/vscode/runtime.json",
 	"pinDiffs": {},
 	"exports": {
+		"@oh-my-pi/pi-utils": ["untilAborted"],
 		"@oh-my-pi/pi-coding-agent/config/registry": ["lookup"],
 		"@oh-my-pi/pi-coding-agent/config/model-settings": ["cfgEnabledModels"],
 		"@oh-my-pi/pi-coding-agent/session/context-settings": ["cfgCompactionModelThresholds"],

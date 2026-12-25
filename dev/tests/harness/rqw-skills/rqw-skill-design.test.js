@@ -40,6 +40,7 @@ test("checkSkill catches a case without id, a missing input and a bad range, and
 		"eval undefined: kebab id, prompt, should_trigger, files, expected_output, 2-4 assertions",
 		"eval undefined: no file no.txt",
 	]);
+	expect(checkSkill(join(dir, "SKILL.md"), { skill_name: "demo", evals: [{ ...item, id: "one" }, { ...item, id: "two" }] })).toContain("evals: at least 2 should_trigger and 1 near-miss");
 });
 
 test("a hidden skill has only cases that open it, and its workers read it at once, without a catalog", async () => {
@@ -105,15 +106,18 @@ test("a batch with no provider moves to the next model; every case gets its verd
 	const repo = join(root, "suite/repo");
 	commit(repo, { "skills/demo/SKILL.md": md("demo", "body"), "in/data.txt": "before\n" });
 	const item = (id, extra) => ({ id, prompt: id, should_trigger: true, files: [], expected_output: "o", assertions: ["a", "b"], ...extra });
-	const spec = { skill_name: "demo", evals: [item("stops"), item("works", { files: ["in/data.txt"] }), item("miss", { should_trigger: false }), item("grabs", { should_trigger: false })] };
+	const spec = { skill_name: "demo", evals: [item("stops"), item("works", { files: ["in/data.txt"] }), item("miss", { should_trigger: false }), item("grabs", { should_trigger: false }), item("edits", { should_trigger: false }), item("early"), item("other"), item("down")] };
 	const boxes = [];
 	const reply = (cwd, prompt) => {
+		const is = id => prompt.includes(`request:\n${id}`), open = () => toolCall("1", "read", { path: prompt.match(/path: (\S+demo\/SKILL\.md)/)[1] });
+		if (is("edits")) put(cwd, { "extra.txt": "x" });
+		if (is("early")) return omp(assistant(open()), assistant(text("TRIGGER: demo")));
+		if (is("other")) return omp(assistant(text("TRIGGER: NONE"), open()));
 		if (prompt.includes("Stop immediately")) return omp(assistant(text(prompt.includes("request:\ngrabs") ? "TRIGGER: demo" : "TRIGGER: NONE")));
 		if (!prompt.includes("request:\nworks") || !prompt.startsWith("Available")) return omp(assistant(text("TRIGGER: demo")));
 		put(cwd, { "in/data.txt": "after\n", "out.json": "{" });
-		const skill = prompt.match(/path: (\S+demo\/SKILL\.md)/)[1];
 		return omp(
-			assistant(text("TRIGGER: demo"), toolCall("1", "read", { path: skill }), toolCall("2", "bash", { command: "false" })),
+			assistant(text("TRIGGER: demo"), open(), toolCall("2", "bash", { command: "false" })),
 			{ role: "toolResult", toolCallId: "2", isError: true, content: [text("exit 1")] },
 			assistant(text("x".repeat(900) + "END")),
 		);
@@ -121,19 +125,25 @@ test("a batch with no provider moves to the next model; every case gets its verd
 	const which = spyOn(Bun, "which").mockImplementation(bin => bin === "omp" ? "/bin/omp" : null);
 	const spawn = spyOn(Bun, "spawn").mockImplementation(({ cmd, cwd }) => {
 		boxes.push(cwd);
-		const down = cmd.includes("anthropic/claude-sonnet-5-6:medium");
+		// One case without an answer does not send the whole batch to the next model.
+		const down = cmd.includes("anthropic/claude-sonnet-5-6:medium") || cmd.at(-1).includes("request:\ndown");
+		for (const flag of ["--no-skills", "--no-rules", "--no-context-files"]) expect(cmd).toContain(flag);
 		return { pid: 1, stdout: down ? "" : reply(cwd, cmd.at(-1)), stderr: down ? "No API key found for anthropic." : "", exited: Promise.resolve(down ? 1 : 0) };
 	});
 	try {
 		const { ok, report } = await runEvalSuite(spec, join(repo, "skills/demo/SKILL.md"), { homeSkillsDir: join(root, "none") });
 		expect(ok).toBe(false);
-		expect(spawn).toHaveBeenCalledTimes(10);
+		expect(spawn).toHaveBeenCalledTimes(18);
 		expect(report.split("\n")[0]).toBe("worker: omp openai-codex/gpt-6.1-terra:medium");
 		expect(report.match(/^## .*/gm)).toEqual([
 			"## stops | TRIGGER demo | FAIL",
 			"## works | TRIGGER demo | trigger ok",
 			"## miss | TRIGGER NONE | PASS",
 			"## grabs | TRIGGER demo | FAIL",
+			"## edits | TRIGGER NONE | FAIL",
+			"## early | TRIGGER demo | FAIL",
+			"## other | TRIGGER NONE | FAIL",
+			"## down | TRIGGER none | ERROR",
 			"## baseline old_skill works | TRIGGER demo | baseline",
 		]);
 		for (const part of ['- read {"path":"/cat/demo/SKILL.md"}', "-> ERROR exit 1", "unparsable out.json", "A2. b", "x".repeat(900) + "END", "-before\n+after"]) expect(report).toContain(part);

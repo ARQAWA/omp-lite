@@ -15,7 +15,7 @@ test("a round becomes a page with every card, its link is printed, and a second 
 			task: "**тест**",
 			context: "контекст",
 			proposals: [
-				{ problem: "беда {{SOLUTION}}", proposal: "первый", solution: "как будет", title: "почему?", rationale: "причина", alternatives: [{ option: "вариант А", good: "плюс А", passed: "минус А" }, { option: "вариант Б", good: "плюс Б", passed: "минус Б" }] },
+				{ problem: "беда {{SOLUTION}} в <dir>", proposal: "первый", solution: "как будет", title: "почему?", rationale: "причина", alternatives: [{ option: "вариант А", good: "плюс А", passed: "минус А" }, { option: "вариант Б", good: "плюс Б", passed: "минус Б" }] },
 				{ problem: "ещё беда", proposal: "второй", solution: "как станет", title: "зачем?", rationale: "основа", alternatives: [{ option: "вариант В", good: "плюс В", passed: "минус В" }] },
 			],
 		});
@@ -25,7 +25,7 @@ test("a round becomes a page with every card, its link is printed, and a second 
 		const html = readFileSync(out, "utf8");
 		expect(run.stdout.toString().trim()).toBe(`${pathToFileURL(out).href}\n1. первый\n2. второй`);
 		expect(html.match(/<section class="proposal"/g)).toHaveLength(2);
-		for (const text of ["<title>тест</title>", "<h1><strong>тест</strong></h1>", "беда {{SOLUTION}}", "как будет", "ещё беда", "как станет", "вариант Б", "плюс Б", "минус Б", "вариант В"]) expect(html).toContain(text);
+		for (const text of ["<title>тест</title>", "<h1><strong>тест</strong></h1>", "беда {{SOLUTION}} в &lt;dir&gt;", "как будет", "ещё беда", "как станет", "вариант Б", "плюс Б", "минус Б", "вариант В"]) expect(html).toContain(text);
 		expect(render().stdout.toString()).toStartWith(`${pathToFileURL(join(tmp, "lplan-test-round-1-2.html")).href}\n`);
 	} finally {
 		rmSync(tmp, { recursive: true, force: true });
