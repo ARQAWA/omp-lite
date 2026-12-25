@@ -26,7 +26,9 @@ Read before your first action. Between `tribunal` and `council` the object decid
 - `skill://continue`: this session is reread ("подними агента: пусть перечитает всю эту сессию", "освежи память", "перечитай всю переписку"); "перепроверь" inside it is this too, `tribunal` stays closed;
 - `skill://tribunal`: other models look at finished work ("приёмка", "прими работу", "блайнд ревью", "хай ревью", "трибунал", "консенсус", "независимая проверка", "второе мнение", "перепроверь Астрой", `blindreview`);
 - `skill://council`: nothing is built yet ("второе мнение", "посоветуйся", "консилиум", "пусть Неон глянет план"; a plan, an idea, a choice, a cause), or Gemini does the work ("пусть Неон сделает");
-- `skill://rqw-skill-design`: any work on a skill.
+- `skill://rqw-skill-design`: any work on a skill;
+- `skill://dev-manifest`: "манифест", "наш манифест", "наши принципы", "девелопер манифест", "принципы разработки". With no word about testing it always means development. A file he names, like `install.manifest.json`, is not it;
+- `skill://test-principles`: the same words with testing beside them ("манифест тестирования", "наши принципы тестирования"). An ordinary order about tests is not it.
 </control_words>
 
 <working_with_the_user>

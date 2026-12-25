@@ -131,6 +131,14 @@
 			"to": "skills/council/advisor.md"
 		},
 		{
+			"from": "src/modules/rqw-skills/skills/dev-manifest/SKILL.md",
+			"to": "skills/dev-manifest/SKILL.md"
+		},
+		{
+			"from": "src/modules/rqw-skills/skills/test-principles/SKILL.md",
+			"to": "skills/test-principles/SKILL.md"
+		},
+		{
 			"from": "src/modules/rqw-skills/skills/inline-procedure/SKILL.md",
 			"to": "skills/inline-procedure/SKILL.md"
 		},

@@ -33,7 +33,7 @@ describe("prompt evals: the data", () => {
 		const wants = ["lines", "has", "lacks", "added", "json", "foreign"];
 		expect(spec.cases.flatMap(item => Object.keys(item.check)).filter(key => !checks.includes(key))).toEqual([]);
 		expect(spec.cases.flatMap(item => Object.values(item.check.changed ?? {}).flatMap(Object.keys)).filter(key => !wants.includes(key))).toEqual([]);
-		expect(spec.cases.map(item => item.id)).toEqual(Array.from({ length: 51 }, (_, at) => at + 1));
+		expect(spec.cases.map(item => item.id)).toEqual(Array.from({ length: 56 }, (_, at) => at + 1));
 		expect(spec.cases.filter(item => item.critical).map(item => item.id)).toEqual([1, 2, 3, 7, 13, 16, 17]);
 	});
 

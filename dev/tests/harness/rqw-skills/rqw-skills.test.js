@@ -97,7 +97,7 @@ test("lplan SKILL.md and render.js obey contract", async () => {
 
 test("the module holds only markdown texts, the panel script, the lplan renderer and the eval runner", async () => {
 	const skills = new Bun.Glob("*").scan({ cwd: `${dir}/skills`, onlyFiles: false });
-	expect((await Array.fromAsync(skills)).sort()).toEqual(["continue", "council", "inline-procedure", "lplan", "rqw-skill-design", "tribunal"]);
+	expect((await Array.fromAsync(skills)).sort()).toEqual(["continue", "council", "dev-manifest", "inline-procedure", "lplan", "rqw-skill-design", "test-principles", "tribunal"]);
 	expect((await Array.fromAsync(new Bun.Glob("**").scan(dir))).filter(file => !file.endsWith(".md")).sort()).toEqual([
 		"skills/lplan/fallback-render.html",
 		"skills/lplan/scripts/render.js",

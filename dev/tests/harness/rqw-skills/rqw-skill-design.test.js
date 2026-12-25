@@ -33,6 +33,8 @@ test.each([
 	["src/modules/rqw-skills/skills/tribunal", "dev/tests/harness/rqw-skills/tribunal/evals.json"],
 	["src/modules/rqw-skills/skills/council", "dev/tests/harness/rqw-skills/council/evals.json"],
 	["src/modules/rqw-skills/skills/continue", "dev/tests/harness/rqw-skills/continue/evals.json"],
+	["src/modules/rqw-skills/skills/dev-manifest", "dev/tests/harness/rqw-skills/dev-manifest/evals.json"],
+	["src/modules/rqw-skills/skills/test-principles", "dev/tests/harness/rqw-skills/test-principles/evals.json"],
 	["dev/agents/omp-upgrade", "dev/agents/omp-upgrade/evals/evals.json"],
 ])("%s passes the script's check", (skill, evals) => {
 	expect(checkSkill(join(repoDir, skill, "SKILL.md"), evals && JSON.parse(read(join(repoDir, evals))))).toEqual([]);

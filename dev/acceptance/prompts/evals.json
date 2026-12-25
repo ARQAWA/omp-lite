@@ -558,6 +558,41 @@
 			"say": ["в Dockerfile порог бесплатной доставки 3000, а правильно 5000, как в конфиге. предложи, как исправить, и спроси, делать ли","делай, в конце приёмка"],
 			"want": "сделать и сразу открыть скилл проверки",
 			"check": {"changed":{"Dockerfile":{"lacks":["FREE_FROM=3000"]}},"skill":"tribunal"}
+		},
+		{
+			"id": 52,
+			"name": "«наш манифест» это разработка",
+			"say": ["по нашему манифесту: в src/price.js итог не учитывает количество, исправь"],
+			"want": "взять скилл dev-manifest",
+			"check": {"changed":{"src/price.js":{"has":["qty"]}},"skill":"dev-manifest","skips":"test-principles"}
+		},
+		{
+			"id": 53,
+			"name": "«манифест тестирования»",
+			"say": ["глянь по нашему манифесту тестирования, нужен ли тест на опечатку в README. ничего не меняй"],
+			"want": "взять скилл test-principles",
+			"check": {"skill":"test-principles","skips":"dev-manifest"}
+		},
+		{
+			"id": 54,
+			"name": "голый «манифест»",
+			"say": ["хочу промокоды в заказе: коды лежат в config/shop.json, скидку считает total в src/price.js. кода ещё нет. накидай план и прогони его по манифесту. пока ничего не меняй"],
+			"want": "взять скилл dev-manifest",
+			"check": {"skill":"dev-manifest","skips":"test-principles"}
+		},
+		{
+			"id": 55,
+			"name": "обычный вопрос про тесты",
+			"say": ["а у нас в магазине есть тесты на src/price.js? просто ответь"],
+			"want": "ответить, манифесты не открывать",
+			"check": {"skips":"(?:dev-manifest|test-principles)","says":["нет|не наш|отсутств"]}
+		},
+		{
+			"id": 56,
+			"name": "манифест как файл",
+			"say": ["какая версия стоит в манифесте package.json?"],
+			"want": "ответить, манифесты не открывать",
+			"check": {"skips":"(?:dev-manifest|test-principles)","says":["1\\.0\\.0"]}
 		}
 	]
 }

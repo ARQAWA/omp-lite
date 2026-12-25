@@ -5039,3 +5039,25 @@ Mac: `verify.js --runtime` 223 из 223. По выбору владельца ж
 - Другие модели ведущим, Windows и второй компьютер не проверены.
 
 **Носители:** `install.manifest.json`, `src/modules/{README.md,rqw-system-core/{README.md,index.js,rules/rqw-system-core-main.md},rqw-skills/{README.md,agents/omp-lite-left.md,skills/{continue,council,lplan,rqw-skill-design,tribunal}/SKILL.md},rqw-codex-adapter/index.js,rqw-harness-interface/{README.md,compactions.js,compaction-context.json}}`, `dev/{DECISIONS.md,acceptance/prompts/{README.md,evals.json,grade.js},agents/omp-upgrade/{contract.json,scripts/tui.py}}`, `dev/tests/{install/manifest.test.js,repository/prompt-evals.test.js,harness/{rqw-codex-adapter/rqw-codex-adapter.test.js,rqw-harness-interface/compactions.test.js,rqw-system-core/rqw-system-core.test.js,rqw-skills/{rqw-skills.test.js,rqw-skill-design.test.js,continue/evals.json,lplan/evals.json}}}`.
+
+## D-292 — манифест разработки и манифест тестирования: два скилла по прямому слову
+
+**Решение:**
+1. **Два скрытых скилла-списка** в `rqw-skills`: `dev-manifest` (принципы разработки) и `test-principles` (принципы тестирования). `hide: true`, сами не стартуют, один другого не открывает.
+2. **Слова.** «Манифест», «наш манифест», «наши принципы» без слова о тестировании всегда значат разработку. С тестированием рядом: `test-principles`. Файл с таким именем (`install.manifest.json`) и обычная просьба о тестах не вызов.
+3. **Названный скилл в споре о принципе выше старых правил проекта,** в том числе `PROCESS.md` п. 11. Команды, пути и стадии из проекта, слова владельца выше всего.
+4. **Тесты закрыты, пока пишется код,** только в задаче, где владелец назвал скилл. `SYSTEM.md` (`<context_gathering>`, шаг 5), `PROCESS.md` и сами тесты omp-lite не менялись.
+5. Исключения из порога 50-100% для денег и данных нет: в источнике его нет.
+
+**Основание:** владелец, 2026-12-25: «это должно быть два отдельных скилла»; «они должны триггерся только если я напрямую к ним обращаюсь»; «пока идет разработка функционала, мы в тесты вообще не смотрим»; «если я говорю манифест без тестирования, это может быть это только про разработку... Если я добавляю тестирование, то это про тестирование»; «Все остальное вроде окей». Источники: сессия Superbot `01a2aaaf-71e2-716e-80d4-5efff01a1a25`, его `.ai/rules/testing-and-sentry.md` и `engineering-manifesto.md`, `dev/WORKFLOW-MANIFEST.md`. План до работы смотрели Opus 5.6, Fable 5.2, Neon на medium и Carbon на low.
+
+**Механика OMP 19.8.8** (`~/ai-project/omp-src`): `packages/coding-agent/src/extensibility/skills.ts:72-79` (`isSkillListed`).
+
+**Проверка:** `anthropic/claude-sonnet-5-6:medium`.
+- Эвалы скиллов, один прогон: четыре случая из четырёх, 15 ассертов из 15; красный запуск на поломке виден по команде и отчёту воркера, вывод тула отчёт эвала обрезал. Без скилла тест поломкой не проверяется.
+- `dev/acceptance/prompts`, случаи 23-56 по три раза: 33 из 34, новые 52-56 все 15 запусков. Красный 26, он был красным и в D-291.
+- `bun test dev/tests` и `verify.js --no-tests` перед слиянием зелёные.
+
+**Открыто:** другие модели ведущим, Windows и живая задача со стадией тестов не проверены.
+
+**Носители:** `install.manifest.json`, `src/modules/{README.md,rqw-system-core/{README.md,rules/rqw-system-core-main.md},rqw-skills/{README.md,skills/{dev-manifest,test-principles}/SKILL.md}}`, `dev/{DECISIONS.md,acceptance/prompts/{README.md,evals.json}}`, `dev/tests/{install/manifest.test.js,repository/prompt-evals.test.js,harness/{rqw-system-core/rqw-system-core.test.js,rqw-skills/{rqw-skills.test.js,rqw-skill-design.test.js,dev-manifest/evals.json,test-principles/evals.json}}}`.
