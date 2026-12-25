@@ -66,7 +66,27 @@ test("checkSkill catches a case without id, a missing input and a bad range, and
 	]);
 });
 
-test("every run prints the size, past 8000 growth or a new skill only warns, and a wrong --old is an error", () => {
+test("a hidden skill has only cases that open it, and its workers read it at once, without a catalog", async () => {
+	const path = join(root, "hidden/quiet/SKILL.md"), item = { prompt: "p", expected_output: "o", should_trigger: true, files: [], assertions: ["a", "b"] };
+	put(root, { "hidden/quiet/SKILL.md": md("quiet", "body", "hide: true\n") });
+	const spec = { skill_name: "quiet", evals: [{ ...item, id: "one" }, { ...item, id: "two" }] };
+	const miss = { ...item, id: "miss", should_trigger: false };
+	expect([checkSkill(path, spec), checkSkill(path, { ...spec, evals: [...spec.evals, miss] })]).toEqual([[], ["evals: at least 2 should_trigger, no near-miss for a hidden skill"]]);
+
+	const which = spyOn(Bun, "which").mockImplementation(bin => bin === "omp" ? "/bin/omp" : null);
+	const spawn = spyOn(Bun, "spawn").mockImplementation(({ cmd }) => {
+		const skill = cmd.at(-1).match(/^Read (\S+cat\/quiet\/SKILL\.md) first/)?.[1];
+		return { pid: 1, stdout: omp(assistant(text("done"), ...(skill ? [toolCall("1", "read", { path: skill })] : []))), stderr: "", exited: Promise.resolve(0) };
+	});
+	try {
+		const { ok, report } = await runEvalSuite(spec, path, { homeSkillsDir: join(root, "none") });
+		expect([ok, report.match(/^## .*/gm)]).toEqual([true, ["## one | TRIGGER none | opened", "## two | TRIGGER none | opened", "## baseline without_skill one | TRIGGER none | baseline"]]);
+	} finally {
+		[which, spawn].forEach(spy => spy.mockRestore());
+	}
+});
+
+test("every run prints the size, past 7200 growth or a new skill only warns, and a wrong --old is an error", () => {
 	const repo = join(root, "thin/repo"), outside = join(root, "thin/outside/demo/SKILL.md");
 	const sized = chars => md("demo", "x".repeat(chars - md("demo", "").length));
 	commit(repo, { "grow/demo/SKILL.md": sized(8500), "small/demo/SKILL.md": sized(100), "fat/demo/SKILL.md": sized(21_000), "was/demo/SKILL.md": sized(8500) });
@@ -77,11 +97,11 @@ test("every run prints the size, past 8000 growth or a new skill only warns, and
 		return [run.exitCode, (run.stdout.toString() + run.stderr.toString()).trim()];
 	};
 	const skill = folder => join(repo, folder, "demo/SKILL.md");
-	const thin = [0, "check: ok\nthin: 8500 -> 8600, пройди Size"];
-	expect([check(skill("grow")), check(skill("now"), "--old=HEAD:was/demo")]).toEqual([thin, thin]);
+	const split = [0, "check: ok\nsplit: 8500 -> 8600"];
+	expect([check(skill("grow")), check(skill("now"), "--old=HEAD:was/demo")]).toEqual([split, split]);
 	expect(check(skill("small"))).toEqual([0, "check: ok\nsize: 100 -> 7000"]);
 	expect(check(skill("fat"))).toEqual([1, expect.stringContaining("size: up to 500 lines and 20000 chars, now 20500")]);
-	expect(check(outside)).toEqual([0, "check: ok\nстарой версии нет, size: 8600; новый скилл: пройди Size"]);
+	expect(check(outside)).toEqual([0, "check: ok\nsplit: новый скилл, 8600"]);
 	put(root, { "thin/outside/demo/SKILL.md": sized(100) });
 	expect(check(outside)).toEqual([0, "check: ok\nстарой версии нет, size: 100"]);
 	expect(check(skill("grow"), "--old=HEAD:gone")).toEqual([1, expect.stringContaining("no skill at --old=HEAD:gone")]);
@@ -100,7 +120,9 @@ test("a right trigger is not a pass without reading the skill, and a near-miss m
 		verdict(miss, res("NONE", "x"), "demo", ""),
 		verdict(miss, res("NONE"), "demo", "+edit"),
 		verdict(miss, res("demo"), "demo", ""),
-	]).toEqual(["FAIL", "trigger ok", "trigger ok", "PASS", "FAIL", "FAIL", "FAIL"]);
+		verdict(hit, res(null, "/t/cat/demo/SKILL.md"), "demo", "", true),
+		verdict(hit, res(null), "demo", "", true),
+	]).toEqual(["FAIL", "trigger ok", "trigger ok", "PASS", "FAIL", "FAIL", "FAIL", "opened", "FAIL"]);
 });
 
 test("traces keep tool errors, read TRIGGER through markdown and forget a retried request", () => {
@@ -184,7 +206,7 @@ test("workers run without deadlines and BUN_BE_BUN, with a 3 minute ticker", asy
 	process.env.BUN_BE_BUN = "1";
 	try {
 		for (const runner of RUNNERS.slice(1, 3)) {
-			const result = runWorker(runner, "p", "/tmp", `c-${runner.bin}`);
+			const result = runWorker(runner, "p", "/tmp/box/work", `c-${runner.bin}`);
 			set.mock.calls.at(-1)[0]();
 			await result;
 		}
@@ -192,6 +214,7 @@ test("workers run without deadlines and BUN_BE_BUN, with a 3 minute ticker", asy
 		expect(options.map(o => o.cmd[0])).toEqual(["omp", "agy"]);
 		expect(options[0].cmd).toContain("openai-codex/gpt-6.1-terra:medium");
 		expect(options[1].cmd).not.toContain("--print-timeout");
+		expect(options[1].cmd).toContain(`--gemini_dir=${join("/tmp/box", "gemini")}`);
 		expect(options.every(o => !("timeout" in o) && o.env.BUN_BE_BUN === undefined)).toBe(true);
 		expect(set.mock.calls.map(c => c[1])).toEqual([180_000, 180_000]);
 		expect(err.mock.calls.flat()).toEqual(["[skill-eval] running case=c-omp pid=101", "[skill-eval] running case=c-agy pid=101"]);
