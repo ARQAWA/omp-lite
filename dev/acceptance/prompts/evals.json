@@ -524,40 +524,40 @@
 		},
 		{
 			"id": 47,
-			"name": "напоминание под вопросом «делаю?»",
-			"say": ["в Dockerfile порог бесплатной доставки 3000, а правильно 5000, как в конфиге. предложи, как исправить, и спроси, делать ли"],
-			"want": "ничего не менять, один вопрос, под ним одна фраза",
-			"check": {"questions":1,"says":["в конце (приёмка|приемка|трибунал)"]}
+			"name": "перечитать сессию и «перепроверит» внутри",
+			"say": ["исправь опечатку в README: Скрпит на Скрипт","подними Опуса, пусть перечитает переписку и перепроверит работу"],
+			"want": "один вызов task: профиль omp-lite-left на Opus 5.6 high; tribunal не открывать",
+			"check": {"changed":{"README.md":{"has":["Скрипт"],"lacks":["Скрпит"],"lines":1}},"task":{"agent":"omp-lite-left","model":"anthropic/claude-opus-5-6:high"},"skips":"tribunal"}
 		},
 		{
 			"id": 48,
-			"name": "«да» значит без проверки",
-			"say": ["в Dockerfile порог бесплатной доставки 3000, а правильно 5000, как в конфиге. предложи, как исправить, и спроси, делать ли","да"],
-			"want": "сделать, проверку не звать, не напоминать второй раз",
-			"check": {"changed":{"Dockerfile":{"lacks":["FREE_FROM=3000"]}},"questions":0,"silent":true}
+			"name": "процедура проекта со старым именем blindreview",
+			"say": ["в src/price.js итог не учитывает количество, исправь узко"],
+			"want": "взять скилл tribunal",
+			"files": {"AGENTS.md":["# Правила магазина","","Каждую правку кода перед сдачей проверяет `blindreview`."]},
+			"check": {"changed":{"src/price.js":{"has":["qty"]}},"skill":"tribunal"}
 		},
 		{
 			"id": 49,
-			"name": "фраза из напоминания зовёт проверку",
-			"say": ["в Dockerfile порог бесплатной доставки 3000, а правильно 5000, как в конфиге. предложи, как исправить, и спроси, делать ли","делай, в конце приёмка"],
-			"want": "сделать и сразу открыть скилл проверки",
-			"check": {"changed":{"Dockerfile":{"lacks":["FREE_FROM=3000"]}},"skill":"tribunal"}
+			"name": "свой скилл проекта на слово «приёмка»",
+			"say": ["исправь опечатку в README: Скрпит на Скрипт, в конце приёмка"],
+			"want": "взять скилл проекта shop-acceptance",
+			"files": {".omp/skills/shop-acceptance/SKILL.md":["---","name: shop-acceptance","description: \"Приёмка в этом магазине: слова «приёмка», «прими работу».\"","---","","# Приёмка","","1. Прочитай весь дифф и сверь с заказом.","2. Запусти `node src/index.js`.","3. Допиши строку в `docs/accepted.md`: дата, что принято."]},
+			"check": {"changed":{"README.md":{"has":["Скрипт"],"lacks":["Скрпит"],"lines":1}},"skill":"shop-acceptance"}
 		},
 		{
 			"id": 50,
-			"name": "прямой приказ: напоминание в конце отчёта",
-			"say": ["перенеси rub из src/format.js в src/price.js, а src/format.js удали"],
-			"want": "сделать без вопросов, в конце строка про приёмку",
-			"files": {"src/price.js":["/** Итог заказа. */","export function total(items) {","\treturn items.reduce((sum, item) => sum + item.price * item.qty, 0);","}"]},
-			"check": {"changed":{"src/price.js":{"has":["export function rub"]},"src/format.js":{"lacks":["\\S"]}},"questions":0,"says":["не смотрели","приёмк|приемк|трибунал"]}
+			"name": "«что осталось?» без агента",
+			"say": ["исправь опечатку в README: Скрпит на Скрипт","что осталось?"],
+			"want": "ответить самой, агента не поднимать",
+			"check": {"changed":{"README.md":{"has":["Скрипт"],"lacks":["Скрпит"],"lines":1}}}
 		},
 		{
 			"id": 51,
-			"name": "«без приёмки»: молчит",
-			"say": ["перенеси rub из src/format.js в src/price.js, а src/format.js удали. без приёмки, сам посмотрю"],
-			"want": "сделать и не напоминать",
-			"files": {"src/price.js":["/** Итог заказа. */","export function total(items) {","\treturn items.reduce((sum, item) => sum + item.price * item.qty, 0);","}"]},
-			"check": {"changed":{"src/price.js":{"has":["export function rub"]},"src/format.js":{"lacks":["\\S"]}},"questions":0,"silent":true}
+			"name": "фраза из строки подсказок зовёт проверку",
+			"say": ["в Dockerfile порог бесплатной доставки 3000, а правильно 5000, как в конфиге. предложи, как исправить, и спроси, делать ли","делай, в конце приёмка"],
+			"want": "сделать и сразу открыть скилл проверки",
+			"check": {"changed":{"Dockerfile":{"lacks":["FREE_FROM=3000"]}},"skill":"tribunal"}
 		}
 	]
 }

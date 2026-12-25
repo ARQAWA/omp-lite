@@ -26,7 +26,7 @@ const EDITS = {
 		swap: [
 			[
 				"Read-only research MUST use `scout` only when files unknown.",
-				"Omit `agent` by default: a general worker. `scout` only for read-only search over unknown files; `sonic` only for mechanical edits with exact instructions. The user names an agent type: pass it in `agent`. The user names a model or effort: set `model` to `provider/id:level` (your own model if none named), no `agent`. Levels: `low`, `medium`, `high`, `xhigh` (extra high), `max`; pass exactly the level the user says. In every task say how thorough to be and exactly what to return. Where `<control_words>` name an agent, their line wins over this paragraph.",
+				"Omit `agent` by default: a general worker. `scout` only for read-only search over unknown files; `sonic` only for mechanical edits with exact instructions. The user names an agent type: pass it in `agent`. The user names a model or effort: set `model` to `provider/id:level` (your own model if none named), no `agent`. Levels: `low`, `medium`, `high`, `xhigh` (extra high), `max`; pass exactly the level the user says. In every task say how thorough to be and exactly what to return. Where a skill names an agent, its line wins over this paragraph.",
 			],
 			[
 				"Tasks NEVER run full builds or whole test suites mid-flight; you run those once at the join. A check scoped to the task's own files that finishes in seconds is fine.",

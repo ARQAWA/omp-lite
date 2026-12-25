@@ -6,6 +6,8 @@ hide: true
 
 # Skill designer
 
+Talk about a skill orders nothing, `AGENTS.md`, rules, and README are not skills: close this and go on with his message.
+
 Do the actions he named, in his order. He asks for anything else about a skill: do exactly that, the five actions are no limit. Every job has the same three moves, such a request takes only those it needs:
 1. **Read** what it needs in one response.
 2. **Show** short numbered blocks: what, why (his words, a session, or `file:line`), your pick. Up to seven per message, the most useful first, the rest in the next ones until the list is empty. A new point against a rule already in the skill is its own block: "было: A; теперь: B".

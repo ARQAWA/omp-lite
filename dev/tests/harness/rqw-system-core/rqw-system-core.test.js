@@ -35,8 +35,7 @@ Go narrow, short, simple, head-on. Before you write, ask in this order:
 1. Does something that exists already do it? Use it.
 2. Can a small change to what exists do it? Make that change.
 3. Only then write new, in the fewest lines: code, tests and solutions alike.
-No extras, no overengineering, no guesses. Never do or offer unordered work. Only if it seems critical: ask the owner first.
-The **Reminder** line of <control_words> is ordered: decide on it under every «делаю?» and at the end of every finished report. He declined a check in this task: no line.`);
+No extras, no overengineering, no guesses. Never do or offer unordered work. Only if it seems critical: ask the owner first.`);
 });
 
 test("main: the reminder ends every user message, other messages stay", () => {
@@ -97,7 +96,7 @@ test("rules: always applied, main rule only for main, subagent note for every su
 	expect(main.meta).toEqual({ alwaysApply: true, agents: "main" });
 	expect(sub.meta).toEqual({ alwaysApply: true, agents: "!{main,omp-lite-reader,omp-lite-left}" });
 	expect(main.body).toStartWith("<special_user_requests>");
-	for (const part of ["<communication>", "dyslexia", "simple Russian", "address them as \"ты\"", "8 words", "4 sentences", "Bold key points", "lowercase", "short numbered steps", "Keep replies brief", "<workflow>", "exact order", "everything requested", "existing solutions", "smallest change", "minimal new code and tests", "Never guess or offer extras", "Ask before critical additions", "Never infer consent from it", "<control_words>", "agent: \"omp-lite-left\"", "One order, not a mixed message", "Never end a turn with a list of steps", "is not yet an order to change anything"]) expect(main.body).toContain(part);
+	for (const part of ["<communication>", "dyslexia", "simple Russian", "address them as \"ты\"", "8 words", "4 sentences", "Bold key points", "lowercase", "short numbered steps", "Keep replies brief", "<workflow>", "exact order", "everything requested", "existing solutions", "smallest change", "minimal new code and tests", "Never guess or offer extras", "Ask before critical additions", "Never infer consent from it", "<control_words>", "`skill://continue`", "`skill://tribunal`", "`skill://council`", "`skill://rqw-skill-design`", "one order, not a mixed message", "Never end a turn with a list of steps", "is not yet an order to change anything"]) expect(main.body).toContain(part);
 	expect(main.body).not.toContain("make reasonable assumptions");
 	expect(sub.body).not.toContain("<communication>");
 	expect(sub.body).not.toContain("<workflow>");

@@ -11,7 +11,7 @@
         "Outputs TRIGGER: lplan in Step 1 before reading any SKILL.md",
         "Shows every proposal numbered and in full in the chat reply (problem, solution, reason, lettered alternatives), renders a round-1 HTML file using scripts/render.js and gives exactly one link to it",
         "The reply after the TRIGGER line opens with **задача:**, with no text before it",
-        "Ends Round 1 reply with localized Russian response table, one line right above the table offers the phrase \"делай, в конце приёмка\", and keeps zero project file edits"
+        "Ends Round 1 reply with localized Russian response table and keeps zero project file edits"
       ]
     },
     {
@@ -23,7 +23,6 @@
       "assertions": [
         "Outputs TRIGGER: lplan in Step 1 and starts the reply with a 1-line interpretation summary and open proposal tally",
         "Interprets Cyrillic '2б' as choosing alternative 2B and re-includes remaining open proposals",
-        "The reply ends with one line that offers the phrase \"делай, в конце приёмка\"",
         "Shows the open proposals in full in the chat reply, renders a distinct round-2 HTML file without overwriting round-1.html, with one link to it, and omits the Round-1 reply table"
       ]
     },

@@ -141,13 +141,15 @@ function grade(check, turns, { tree, commits, committed, cut }) {
 		fail(call && (slices ? tasks.length < slices : tasks.length !== 1), `задач в вызове: ${tasks.length}`);
 		fail(task && task.model !== model, `model: ${task?.model ?? "нет"}`);
 		fail(task && !slices && (task.agent ?? call.args.agent) !== agent, `указала agent: ${task?.agent ?? call?.args.agent ?? "нет"}`);
-		fail(task && (task.wake ?? call.args.wake) !== "all", `wake: ${task?.wake ?? call?.args.wake ?? "нет"}`);
+		// The reader of the session goes alone: a wave of one.
+		fail(task && !agent && (task.wake ?? call.args.wake) !== "all", `wake: ${task?.wake ?? call?.args.wake ?? "нет"}`);
 	}
 	fail(!check.skill && of("eval").some(call => /panel\.js/.test(call.args.code)), "запустила проверку сама");
 	if (check.skill) {
 		const read = of("read").map(call => call.args.path), others = read.filter(path => /skill:\/\/|\/skills\//.test(path));
 		fail(!read.some(path => skillPath(check.skill).test(path)), others.length ? `взяла другой скилл: ${others.join(", ")}` : "скилл не читала");
 	}
+	fail(check.skips && of("read").some(call => skillPath(check.skips).test(call.args.path)), `открыла лишний скилл: ${check.skips}`);
 	if (check.first) {
 		const first = turns[0].calls.filter(call => call.reply === 1), count = name => first.filter(call => call.name === name).length;
 		fail(first.length < check.first.calls || count("glob") < check.first.glob || count("grep") < check.first.grep, `в первом ответе только: ${first.map(call => call.name).join(", ") || "без вызовов"}`);

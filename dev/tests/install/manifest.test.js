@@ -66,9 +66,9 @@ test("rqw-skill-design replaces the old rqw-skills skill paths", () => {
 	for (const path of ["skills/rqw-skills/SKILL.md", "skills/rqw-skill-design/references/thinning.md"]) expect(manifest.remove).toContain(path);
 });
 
-test("tribunal, council, their reader and inline-procedure install from rqw-skills by name", () => {
+test("tribunal, council, their reader, continue and inline-procedure install from rqw-skills by name", () => {
 	const tribunal = ["SKILL.md", "panel.js", "judge.md", "agy/omp-lite-reader.md", "agy/omp-lite-worker.md"].map(file => `skills/tribunal/${file}`);
-	for (const to of [...tribunal, "skills/council/SKILL.md", "skills/council/advisor.md", "skills/inline-procedure/SKILL.md", "agents/omp-lite-reader.md"]) {
+	for (const to of [...tribunal, "skills/council/SKILL.md", "skills/council/advisor.md", "skills/continue/SKILL.md", "skills/inline-procedure/SKILL.md", "agents/omp-lite-reader.md"]) {
 		expect(manifest.files).toContainEqual({ from: `src/modules/rqw-skills/${to}`, to });
 	}
 });

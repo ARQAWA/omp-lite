@@ -59,7 +59,7 @@ def has_session_id(path):
 
 out = {}
 out["статуслайн"] = wait(want["status"], 40)
-out["полный ID сессии"] = wait(want["sessionId"] + session_id, 10)
+out["полный ID сессии"] = wait(session_id, 10)
 pump(3)
 send("\x1b[1;2A")
 out["пикер открылся"] = wait(want["title"], 10)

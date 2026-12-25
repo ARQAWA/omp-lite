@@ -1,6 +1,6 @@
 ---
 name: omp-lite-left
-description: Rereads the whole session and says what is in force, done and left. Only by `Move on` in `<control_words>`, or started by the harness after a compaction.
+description: Rereads the whole session and says what is in force, done and left. Only by `skill://continue`, or started by the harness after a compaction.
 tools: [read, grep, glob, bash]
 thinkingLevel: high
 skills: []

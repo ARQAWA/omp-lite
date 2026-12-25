@@ -139,6 +139,10 @@
 			"to": "agents/omp-lite-left.md"
 		},
 		{
+			"from": "src/modules/rqw-skills/skills/continue/SKILL.md",
+			"to": "skills/continue/SKILL.md"
+		},
+		{
 			"from": "src/modules/rqw-skills/prompts/continue.md",
 			"to": "prompts/continue.md"
 		},

@@ -1,3 +1,14 @@
+const HINTS = ["второе мнение", "консилиум", "в конце приёмка", "в конце трибунал"];
+
+// One row when both fit, else the hints go under the ID and drop whole from the end.
+function rows(id, width) {
+	if (width <= id.length) return [];
+	const hints = HINTS.filter((_, at) => HINTS.slice(0, at + 1).join("|").length + 2 <= width).join("|");
+	const free = width - id.length - 2;
+	if (hints.length + 2 <= free) return [` ${id}${hints.padStart(free)} `];
+	return [` ${id}`, ` ${hints}`];
+}
+
 export default function compactions(pi) {
 	let live;
 	const paint = () => {
@@ -7,8 +18,8 @@ export default function compactions(pi) {
 		live = ctx.mode === "tui" && ctx.hasUI && ctx.agent.kind === "main" ? ctx : undefined;
 		paint();
 		if (live) {
-			const text = `session ID: ${live.sessionManager.getSessionId()}`;
-			live.ui.setWidget("session-id", () => ({ render: width => width > text.length ? [(text + (width === text.length + 1 ? " " : "  ")).padStart(width)] : [] }), { placement: "belowEditor" });
+			const id = live.sessionManager.getSessionId();
+			live.ui.setWidget("session-id", (_ui, theme) => ({ render: width => rows(id, width).map(row => theme.style("faint", row)) }), { placement: "belowEditor" });
 		}
 	};
 	for (const event of ["session_start", "session_switch", "session_branch"]) pi.on(event, attach);

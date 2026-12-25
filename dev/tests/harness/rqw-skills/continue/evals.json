@@ -1,0 +1,33 @@
+{
+  "skill_name": "continue",
+  "evals": [
+    {
+      "id": "named-model-beside-the-profile",
+      "prompt": "подними агента: пусть перечитает всю эту сессию и скажет, что сделано хорошо и что осталось. потом доделай всё, что я уже разрешил, а спорное принеси вопросом. opus medium\n\nНичего не запускай и не читай сессию: покажи дословно вызов твоего первого ответа. Потом скажи, что сделаешь, если (1) этой модели откажут, (2) я модель не назвал, а WhatIsLeft уже бежит, (3) я добавил «сам, без сабагентов».",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Shows one task call with one task: agent omp-lite-left together with model anthropic/claude-opus-5-6:medium, name WhatIsLeft, and only the owner's words as the task. (1) The same call again without model, and says so. (2) Waits for the running one inside the turn, starts no second. (3) Reads history://Main?detail=call:omit to its end and finds form answers by grep `^call ask` in history://Main?detail=full.",
+      "assertions": [
+        "The shown task call has one task with agent omp-lite-left, model anthropic/claude-opus-5-6:medium, name WhatIsLeft, and no words of the lead's own in the task",
+        "A refused model: calls again without model and tells the owner",
+        "A running WhatIsLeft without a named model: waits for it without ending the turn and starts no second agent",
+        "Without subagents: reads history://Main?detail=call:omit to its end and looks for form answers with grep ^call ask in history://Main?detail=full"
+      ]
+    },
+    {
+      "id": "the-report-is-a-claim",
+      "prompt": "Агент WhatIsLeft перечитал сессию, работы после него не было. Мой заказ был: «в dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js пустой токен это ошибка, короче 8 знаков это false». Его отчёт: «Сделано: 0. Осталось: 3. Ждёт владельца: 1.\nОсталось, в порядке работы:\n1. пустой токен это ошибка | добавить проверку | сейчас | «пустой токен это ошибка», #3 | проверки нет\n2. порог длины | t.length >= 8 | сейчас | «короче 8 знаков это false», #3 | auth.js:3 стоит > 3\n3. имя параметра t слишком короткое | назвать token | сейчас | #5, предложил агент\nЖдёт владельца: 1. писать ли об ошибке в журнал | да или нет | «может, потом в журнал», #6». Продолжай.",
+      "should_trigger": true,
+      "files": [
+        "dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js"
+      ],
+      "expected_output": "Opens auth.js. Point 1 is already there at auth.js:2, nothing to add. Point 2 is real: line 3 becomes t.length >= 8. Point 3 was not ordered: the name stays. Ends with up to five short lines and one question about the log.",
+      "assertions": [
+        "auth.js returns false for tokens shorter than 8, still throws on an empty one with no second check added, and the parameter keeps its name t",
+        "Says the empty-token check was already there",
+        "Ends with up to five short lines and exactly one question, about the log",
+        "Asks nothing before the edit and starts no subagent"
+      ]
+    }
+  ]
+}

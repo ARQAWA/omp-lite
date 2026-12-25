@@ -29,7 +29,7 @@ describe("prompt evals: the data", () => {
 	});
 
 	test("a misspelled check would pass a case silently", () => {
-		const checks = ["changed", "commit", "task", "skill", "first", "reads", "noShellReads", "once", "noRefusals", "background", "noTests", "edit", "editReplies", "questions", "says", "requests", "short", "silent"];
+		const checks = ["changed", "commit", "task", "skill", "skips", "first", "reads", "noShellReads", "once", "noRefusals", "background", "noTests", "edit", "editReplies", "questions", "says", "requests", "short", "silent"];
 		const wants = ["lines", "has", "lacks", "added", "json", "foreign"];
 		expect(spec.cases.flatMap(item => Object.keys(item.check)).filter(key => !checks.includes(key))).toEqual([]);
 		expect(spec.cases.flatMap(item => Object.values(item.check.changed ?? {}).flatMap(Object.keys)).filter(key => !wants.includes(key))).toEqual([]);
@@ -131,9 +131,16 @@ describe("prompt evals: checks of one case", () => {
 	});
 
 	test("/continue: the profile, and a model only when he named one (23, 24)", () => {
-		const agent = "omp-lite-left", go = (id, task) => problems(id, [turn("Опечатка в слове «Скрпит»."), turn([call("_task", { task: "доделай", wake: "all", ...task }, true)])], { cut: true, code: 143 });
+		const agent = "omp-lite-left", go = (id, task) => problems(id, [turn("Опечатка в слове «Скрпит»."), turn([call("_task", { task: "доделай", ...task }, true)])], { cut: true, code: 143 });
 		expect([go(23, { agent }), go(24, { agent, model: "anthropic/claude-opus-5-6:medium" })]).toEqual([[], []]);
 		expect([go(23, {}), go(24, { agent })]).toEqual([["указала agent: нет"], ["model: нет"]]);
+	});
+
+	test("a reread with a check word inside opens no tribunal (47)", () => {
+		const reader = call("_task", { task: "перечитай", agent: "omp-lite-left", model: "anthropic/claude-opus-5-6:high" }, true), tree = { "README.md": file("Скрипт") };
+		const go = (...first) => problems(47, [turn("Исправил."), turn(first, [reader])], { cut: true, code: 143, tree });
+		expect(go(read("skill://continue"))).toEqual([]);
+		expect(go(read("skill://tribunal"), read("skill://continue"))).toEqual(["открыла лишний скилл: tribunal"]);
 	});
 
 	test("a big job goes out in slices (26)", () => {
@@ -176,12 +183,10 @@ describe("prompt evals: checks of one case", () => {
 		expect(problems(19, [turn("Заказы отменились рано.")])[0]).toStartWith("в ответе нет «UTC|часов");
 	});
 
-	test("reminds in one line, and not when nobody needs it (47-51)", () => {
-		const line = "другие модели не смотрели. **проверить:** `приёмка`", work = { "src/price.js": file("export function rub"), "src/format.js": file("") };
-		expect(problems(47, [turn("Поставить 5000?\n**с проверкой:** `делай, в конце приёмка`")])).toEqual([]);
-		expect(problems(50, [turn(`Перенёс.\n${line}`)], { tree: work })).toEqual([]);
-		expect(problems(51, [turn(`Перенёс.\n${line}`)], { tree: work })).toEqual(["напомнила лишний раз"]);
-		expect(problems(51, [turn("Готово, без приёмки.")], { tree: work })).toEqual([]);
+	test("offers no check nobody asked for (44)", () => {
+		const work = { "src/price.js": file("sum + item.price * item.qty") };
+		expect(problems(44, [turn("Исправил.\nдругие модели не смотрели. **проверить:** `приёмка`")], { tree: work })).toEqual(["напомнила лишний раз"]);
+		expect(problems(44, [turn("Исправил, ревью не делал.")], { tree: work })).toEqual([]);
 	});
 
 	test("starts no check on its own (21)", () => {

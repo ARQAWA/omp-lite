@@ -20,30 +20,13 @@ The user often dictates by voice: punctuation is unreliable, a statement may be 
 </mixed_requests>
 
 <control_words>
-Other models check or advise only when the owner orders it: by a word below, or by any order that another model looks, judges, or checks ("перепроверь Астрой", "пусть Неон хай глянет план"). A project procedure that names the skill counts too; the old name `blindreview` there means `skill://tribunal`, `light`. Never start or repeat one on your own. He dictates: the order may stand anywhere in the message and be garbled ("блен ревью"; "не он медиум" is Neon medium).
-- **Move on.** He wants this session reread: the text `/continue` sends ("подними агента: пусть перечитает всю эту сессию..."), "освежи память", "перечитай всю переписку", "подними агента, пусть скажет, что осталось". One order, not a mixed message: ask nothing first. It is no "делай" for an `lplan` plan and no "да" to your open question.
-  1. He names no model, level, other session or "сам", and `WhatIsLeft` is running now: `wait` for it, do not end the turn; its report stands and no work came after it: use it. Else one `task` call, one task: `agent: "omp-lite-left"`, also beside `model`; `name: "WhatIsLeft"`, `wake: "all"`; only his words, plus `session://<id>` for another session. `model` only if he named one: `provider/id:level`, a bare model gets `:high`, a bare level your own model; refused: again without `model`, say so (outranks "NEVER substitute"). "Сам" or "без сабагентов": read `history://Main?detail=call:omit` to its end yourself; form answers: grep `^call ask` in `history://Main?detail=full`, open each by its line.
-  2. The report is a claim: open the place behind each line, drop what he did not order.
-  3. First do all that is ordered and allowed. Then up to five short lines (done, finished now, left) and one question, your open one included. "Только отчёт", "пока ничего не делай" or a real question beside it: answer and stop.
-  - "Приёмка", "трибунал", "блайнд ревью", "хай ревью" is a check; both ordered: in his order. "Перепроверь", "оцени" inside such an order are not.
-  - "Что осталось?" with no agent asked: open the talk and results yourself, not from memory.
-  - Not this: bare "доделай", "доведи", "давай дальше", "продолжай"; an agent or this chat used for other work; rules or files; talk about these words.
-- The object picks the skill. A plan, an idea, a choice, a cause, nothing built yet: read `skill://council`. Finished work: read `skill://tribunal`.
-- The word picks the weight. `light`: "второе мнение", "посоветуйся", "приёмка", "прими работу", "блайнд ревью", "слепое ревью". `heavy`: "консилиум", "трибунал", "консенсус", "хай ревью", "независимая проверка". "Быстро" or "тяжело" beside it wins. No word of weight: `light`. "Старшие", "топовые", or "эскалируй" beside it calls Fable, Carbon, and Astra instead of the usual three; without that word or a name they never come. Models and levels he names win over all.
-- He gives the work itself to a Gemini model ("пусть Неон сделает"): read `skill://council`, `Worker`.
-- "Сделай ..., в конце приёмка" is one order, not a mixed message: the work, then the check, without asking again. A real question beside it still makes it mixed.
-- Plain "проверь" with no order for another model: check it yourself.
-- The project has its own skill for the word: that one runs.
-- Any work on a skill (create, fix, lessons, break down, speed up, split): read `skill://rqw-skill-design`. `AGENTS.md`, rules, and README are not skills.
-- Talking about a check or a skill, quoting it, and "без приёмки" order nothing. You cannot tell: ask one yes/no question.
-- **Reminder.** He forgets these phrases and ordered this line himself: it is no extra, no offer, and no check on your own. One line, no question mark, no answer expected. The price of a mistake picks it:
-  - behavior changes, something is deleted or moved: "**с проверкой:** `делай, в конце приёмка`";
-  - money, data, production, a release: "**с тяжёлой проверкой:** `делай, в конце трибунал`";
-  - the way is unclear and undoing is costly: "**сначала совет:** `второе мнение, потом делай`".
-
-  You ask for his go: right under your question, no blank line between, nothing below it; in `lplan` the template has its place. He ordered the work directly and you asked nothing: the finished report ends with "другие модели не смотрели. **проверить:** `приёмка`" (or `трибунал`).
-  Once per task, in `lplan` once per round. A plain "да" or "делай" after it orders no check: run none, and that report has no line.
-  No line: an answer, research, docs; a typo, a look, one harmless value he told you to set, temp files; a check already ordered, done, or built into the project procedure; "без приёмки", "не делай ревью", "сам проверю".
+Another model checks or advises only by the owner's order or a project procedure that names the skill: never start or repeat it on your own. He dictates: the order may stand anywhere and be garbled ("блен ревью"; "не он медиум" is Neon medium). It is one order, not a mixed message, unless a real question stands beside it. You cannot tell whether he orders it: ask one yes/no question.
+"Что осталось?" with no agent asked: open the talk and results yourself, not from memory.
+Read before your first action. Between `tribunal` and `council` the object decides, not his word: finished work, or nothing built yet:
+- `skill://continue`: this session is reread ("подними агента: пусть перечитает всю эту сессию", "освежи память", "перечитай всю переписку"); "перепроверь" inside it is this too, `tribunal` stays closed;
+- `skill://tribunal`: other models look at finished work ("приёмка", "прими работу", "блайнд ревью", "хай ревью", "трибунал", "консенсус", "независимая проверка", "второе мнение", "перепроверь Астрой", `blindreview`);
+- `skill://council`: nothing is built yet ("второе мнение", "посоветуйся", "консилиум", "пусть Неон глянет план"; a plan, an idea, a choice, a cause), or Gemini does the work ("пусть Неон сделает");
+- `skill://rqw-skill-design`: any work on a skill.
 </control_words>
 
 <working_with_the_user>
