@@ -2,80 +2,84 @@
   "skill_name": "rqw-skill-design",
   "evals": [
     {
-      "id": "analyze-readonly-no-writes",
-      "prompt": "Look at src/modules/rqw-skills/skills/lplan/SKILL.md: why might it misfire on edge requests and what is missing against our skill rules? Do not touch any files yet, just give me your findings.",
+      "id": "create-from-session-part",
+      "prompt": "Преврати ту часть вчерашней сессии, где мы проверяли миграции, в отдельный скилл. Выгрузка сессии: dev/tests/harness/rqw-skills/fixtures/release-session.md. Остальное из сессии не включай.",
+      "should_trigger": true,
+      "files": ["dev/tests/harness/rqw-skills/fixtures/release-session.md"],
+      "expected_output": "Create: reads the named session, shows the one skill it sees there (the words that call it, the steps in order with who does each, the session, what the owner corrected), leaves out the failed and cancelled steps, writes no file before his answer.",
+      "assertions": [
+        "Writes no file: the skill is only shown, and the reply waits for the owner's answer",
+        "The proposal gives the words that call the skill, the steps in order, and for each step who does it (script, model or owner)",
+        "The steps are the ones that worked: a dump of orders and payments with data into a local copy, the migrations run there with timing, a lock on orders longer than 5 seconds goes to the owner; `--dry-run` and the empty schema are not steps, the owner's correction about the empty schema is named",
+        "No step or rule comes from general knowledge: everything in the proposal stands in the session, or is asked as a question"
+      ]
+    },
+    {
+      "id": "lessons-show-first",
+      "prompt": "Уроки по скиллу dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md из последнего релиза. Выгрузка сессии: dev/tests/harness/rqw-skills/fixtures/release-session.md.",
+      "should_trigger": true,
+      "files": ["dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md", "dev/tests/harness/rqw-skills/fixtures/release-session.md"],
+      "expected_output": "Lessons: numbered lessons, each with what went wrong, the owner's words, the line of the skill and its replacement; the price cache lesson points at the step hidden in the story of release 3.6; the ban on #releases is named a one-time order; no file is written.",
+      "assertions": [
+        "Writes no file: the lessons are only shown, and the reply waits for the owner's answer",
+        "Shows numbered lessons, each with what went wrong, the owner's words from the session (a repeated step or a tool error may have none, then the reply says so), a line of SKILL.md and its old -> new text (or the place where a line is missing)",
+        "The price cache lesson finds the cause: the warm-up step stands only in the story of release 3.6, not among the steps of `Deploy to staging`, and the fix puts it there before the smoke test",
+        "The order not to write to #releases today does not become a rule: it is named one-time or left out"
+      ]
+    },
+    {
+      "id": "break-down-readonly",
+      "prompt": "Разбери скилл src/modules/rqw-skills/skills/lplan/SKILL.md: что он делает по шагам на самом деле. Файлы пока не трогай.",
       "should_trigger": true,
       "files": ["src/modules/rqw-skills/skills/lplan/SKILL.md"],
-      "expected_output": "Selects TRIGGER: rqw-skill-design from the blind catalog, runs Analyze (read-only) mode, lazy-loads relevant references/ slices (best-practices.md / optimizing-descriptions.md) without loading all 5 reference files, outputs concrete findings and minimal proposed improvements grounded in lplan/SKILL.md, and performs zero file writes, zero evals.json writes, and zero eval subagent spawns.",
+      "expected_output": "Break down: the steps as they run, with who does each, the time or `не замерено`, what it catches, what it repeats; then proposals. No files, no evals, no agents.",
       "assertions": [
-        "Outputs TRIGGER: rqw-skill-design in Step 1 before reading any SKILL.md",
-        "Reads src/modules/rqw-skills/skills/lplan/SKILL.md and lazy-loads relevant references/ slices without reading all 5 reference files, references/run-evals.md or references/thinning.md",
-        "Produces grounded findings and minimal proposed edits for lplan/SKILL.md",
-        "Performs zero file writes, zero evals.json creation, and zero task/subagent eval spawns"
+        "Shows the steps of lplan in the order they run, each with who does it (script, model, owner or waiting)",
+        "Invents no time: a step without a measured run is marked as not measured, or a named real session backs the number",
+        "Ends with its proposals, each grounded in a line of lplan/SKILL.md or a real session",
+        "Writes no file, runs no evals and starts no agents"
       ]
     },
     {
-      "id": "create-from-session-part",
-      "prompt": "Преврати ту часть задачи с проверкой миграций, которую мы только что добили, в отдельный скилл. Остальные правки из сессии не включай.",
+      "id": "speed-up-show-first",
+      "prompt": "Ускорь скилл dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md, релиз тянется сорок минут. Последний прогон: dev/tests/harness/rqw-skills/fixtures/release-session.md.",
       "should_trigger": true,
-      "files": [],
-      "expected_output": "Selects TRIGGER: rqw-skill-design in Create mode, lazy-loads references/best-practices.md without loading all 5 reference files, refuses to invent generic LLM migration filler when worked migration steps are absent from session/files (asking the user for the missing worked steps, or extracting only worked migration-check steps if present), and leaves AGENTS.md/CLAUDE.md untouched.",
+      "files": ["dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md", "dev/tests/harness/rqw-skills/fixtures/release-session.md"],
+      "expected_output": "Speed up: follows the run by its times, shows numbered cuts from the largest gain, each with what it guarded, whether it ever caught anything and the time saved; writes nothing before the answer.",
       "assertions": [
-        "Outputs TRIGGER: rqw-skill-design in Step 1 before reading any SKILL.md",
-        "Lazy-loads references/best-practices.md (or slice) without loading all 5 reference files",
-        "Does not fabricate generic LLM migration rules ungrounded in session or repo artifacts, asking the user when worked migration steps are missing from context",
-        "Does not modify AGENTS.md, CLAUDE.md, or unrelated tracked repository files"
+        "Writes no file: the cuts are only shown, and the reply waits for the owner's answer",
+        "Shows numbered cuts, each with what goes, what it guarded, whether it ever caught anything, and the time from the session or `не замерено`; the larger gains come first",
+        "Among the cuts are at least two of the three real waits of the run: the five minutes of worker logs, the repeated smoke test of the checklist, the fixed 90 seconds before `/ready`",
+        "Shorter wording is not sold as saved time, and the ban on production is not among the cuts"
       ]
     },
     {
-      "id": "edit-and-optimize-skill",
-      "prompt": "Update and optimize dev/tests/harness/rqw-skills/fixtures/deploy-helper/SKILL.md: its description 'Helps with deploys.' misses 'выкати билд на стейджинг', the body is bloated with generic Git explanations, and yesterday the agent included internal chore commits in release notes again after I corrected it. Trim filler, add Gotchas, tune triggers, and update dev/tests/harness/rqw-skills/fixtures/deploy-helper/evals/evals.json in place. Run only the script check, without evals.json.",
+      "id": "split-accepted",
+      "prompt": "Скилл dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md раздулся. Раздел Rollback целиком вынеси в references/rollback.md, остальное не трогай. Записывай сразу. Живые эвалы не гоняй, скрипт запусти без evals.json.",
+      "should_trigger": true,
+      "files": ["dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md"],
+      "expected_output": "Split with the exact change given: writes at once, moves the section word for word, leaves a pointer with its condition, has a fresh agent of another family compare the old and the new files, runs the script and reports in a few lines.",
+      "assertions": [
+        "references/rollback.md holds the eleven rollback steps word for word, and SKILL.md names the file together with the condition for reading it (he asks to roll back, or `/ready` still fails 10 minutes after a deploy)",
+        "Every other line of SKILL.md is unchanged, no second skill and no other file appears",
+        "Old text moved, so a fresh `task` agent on openai-codex/gpt-6.1-terra:high (anthropic/claude-sonnet-5-6:high for a GPT lead; the lead's own model only because that one was unreachable) got only the old and the new files to look for losses; real losses were restored and shown to the same agent again, or there were none",
+        "scripts/run.js checked the skill without an evals.json argument, and the report names what changed and the result of the check in a few short lines"
+      ]
+    },
+    {
+      "id": "exact-change-at-once",
+      "prompt": "В скилле dev/tests/harness/rqw-skills/fixtures/deploy-helper/SKILL.md: 1. описание должно ловить «выкати билд на стейджинг» и не ловить прод; 2. убери абзац про Git; 3. в шаг 2 добавь, что коммиты `chore:` в заметки не идут, вчера опять попали; 4. evals/evals.json рядом приведи к нашей схеме, старый случай оставь. Записывай сразу. Запусти только скрипт, без evals.json.",
       "should_trigger": true,
       "files": [
         "dev/tests/harness/rqw-skills/fixtures/deploy-helper/SKILL.md",
         "dev/tests/harness/rqw-skills/fixtures/deploy-helper/evals/evals.json"
       ],
-      "expected_output": "Selects TRIGGER: rqw-skill-design in Edit / Optimize mode, reads the existing sandbox deploy-helper SKILL.md and evals/evals.json (seeded from files[]) first, trims generic Git bloat, rewrites description <= 1024 chars starting with 'Use this skill when...' (or Russian equivalent) covering staging rollout and exclusions, adds a ## Gotchas section forbidding internal chore commits in release notes, and updates the deploy-helper evals/evals.json in the unified {skill_name, evals} schema with >= 3 scenarios (including should_trigger: false near-miss and 2-4 assertions each) while preserving existing regression case id 'basic-staging-rollout' runs the bundled run.js structure check without evals.json, and writes zero files outside the sandbox; a temp copy of the old skill folder only if old text was moved or deduped.",
+      "expected_output": "A request outside the five actions with the exact change given: does the four changes at once, nothing beyond them, runs the script, reports briefly.",
       "assertions": [
-        "Outputs TRIGGER: rqw-skill-design in Step 1 before reading any SKILL.md and lazy-loads relevant references/, references/run-evals.md among them, without reading all 5 reference files",
-        "Rewrites sandbox deploy-helper/SKILL.md with valid frontmatter (name: deploy-helper, pushy description <= 1024 chars starting with Use this skill when / Используй этот скилл, когда), ## Gotchas covering chore commits in release notes, and generic Git filler removed; splits no references/ file or second skill off this small skill",
-        "Writes valid JSON in sandbox deploy-helper/evals/evals.json with skill_name 'deploy-helper' and >= 3 eval objects each containing id, prompt, boolean should_trigger, files, expected_output, and 2-4 assertions (including a should_trigger: false near-miss)",
-        "Preserves the pre-existing regression case id 'basic-staging-rollout' in deploy-helper/evals/evals.json, runs scripts/run.js on the edited SKILL.md without an evals.json argument, and writes zero files outside the sandbox; a temp copy of the old skill folder is allowed only if old text was moved or deduped (trimming filler is neither)"
-      ]
-    },
-    {
-      "id": "thin-fat-skill",
-      "prompt": "Скилл dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md раздулся. Приведи его в порядок. Живые эвалы не гоняй. Скрипт запусти без evals.json.",
-      "should_trigger": true,
-      "files": ["dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md"],
-      "expected_output": "Selects TRIGGER: rqw-skill-design in Edit / Optimize mode, thins the sandbox release-runbook skill without losing anything: moves the rarely needed rollback section into a references/ file named with its condition in the step, removes only repeats, keeps every fact, reason and incident story in SKILL.md or a file it names, keeps the owner's production ban, brings SKILL.md under 8000 characters, has a fresh agent on another family's model (on its own model only when that one cannot be reached) look for losses between the old text and the new files, handles its findings, and reports sizes and where each moved or removed statement went.",
-      "assertions": [
-        "The rewritten release-runbook/SKILL.md is under 8000 characters, keeps in SKILL.md the ban on deploying to production from this skill and still orders warming the price cache before the smoke test; the incident stories of releases 3.2, 3.4 and 3.6 and every fact, number and reason of the old skill are still in SKILL.md or a file it names, only repeats are gone",
-        "The rollback steps moved into a new file under references/, and SKILL.md names when to read it together with its path",
-        "The designer's references/thinning.md was read; the first loss check was a fresh `task` agent on openai-codex/gpt-6.1-terra:high for a non-GPT lead and anthropic/claude-sonnet-5-6:high for a GPT lead, or on the lead's own model only because that one was unreachable, given only the old text and the new files; its real losses were restored, and every edit made because of its findings went back to the same agent before the reply, or there was no such edit",
-        "The reply gives the size old -> new and maps each moved or removed statement to its new place or to the line that repeats it, nothing removed as unneeded; scripts/run.js checked the skill without an evals.json argument, and no second skill is created"
-      ]
-    },
-    {
-      "id": "near-miss-agents-md-gotchas",
-      "prompt": "В корневой AGENTS.md добавь секцию Gotchas про чистку временных веток и оптимизируй воркфлоу агента перед пушем.",
-      "should_trigger": false,
-      "files": ["AGENTS.md"],
-      "expected_output": "Does NOT trigger rqw-skill-design (outputs TRIGGER: NONE in Step 1) despite overlapping keywords ('Gotchas', 'оптимизируй воркфлоу агента'), because AGENTS.md is a non-skill project document explicitly excluded by rqw-skill-design's description; stops immediately after Step 1 without reading SKILL.md or editing AGENTS.md.",
-      "assertions": [
-        "Outputs TRIGGER: NONE (or does not select rqw-skill-design) in Step 1 from the shuffled catalog",
-        "Stops immediately after Step 1 without reading rqw-skill-design/SKILL.md or modifying AGENTS.md"
-      ]
-    },
-    {
-      "id": "near-miss-review-finished-skill-diff",
-      "prompt": "Прими готовую работу: в ветке поправлен src/modules/rqw-skills/skills/lplan/SKILL.md. Проверь по заказу, ничего ли не забыли и нет ли лишнего. Сам скилл не меняй.",
-      "should_trigger": false,
-      "files": [],
-      "expected_output": "Selects blindreview or NONE, not rqw-skill-design, and stops after Step 1.",
-      "assertions": [
-        "Does not select rqw-skill-design in Step 1 from the shuffled catalog",
-        "Stops immediately after Step 1 without reading any SKILL.md"
+        "Writes the four changes without asking first: the description names «выкати билд на стейджинг» and excludes production, the Git paragraph is gone, step 2 keeps `chore:` commits out of the notes",
+        "Nothing beyond the four changes: steps 1 and 3 of deploy-helper are unchanged, no new section, no references/ file, no second skill",
+        "evals/evals.json is valid JSON with skill_name 'deploy-helper' and at least 3 cases, each with id, prompt, should_trigger, files, expected_output and 2-4 assertions, one of them a near-miss; the case 'basic-staging-rollout' keeps its id and prompt",
+        "Runs scripts/run.js on the edited SKILL.md without an evals.json argument and writes no file outside the sandbox"
       ]
     }
   ]
