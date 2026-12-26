@@ -1,5 +1,5 @@
 import { afterAll, afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { next, replace, start, takeOrder, work } from "../../../../../src/modules/rqw-skills/skills/tribunal/panel.js";
@@ -100,13 +100,25 @@ async function run(fields = {}, options = {}) {
 	return { ...seen, folder, models, file: name => readFileSync(join(folder, name), "utf8") };
 }
 
-test("nobody comes unnamed; the word sets the level, a named one wins, Carbon stops at high", async () => {
+test("nobody comes unnamed; the word sets the level, a named one wins", async () => {
 	for (const fields of [{ models: undefined }, { models: [] }, { level: undefined }]) await expect(run(fields)).rejects.toThrow("only those the owner named");
-	expect((await run({ level: "xhigh", models: ["anthropic/claude-opus-5-6", "gemini-4-neon", "gemini-4-carbon"] })).models).toEqual(["anthropic/claude-opus-5-6:xhigh", "gemini-4-neon-xhigh", "gemini-4-carbon-high"]);
+	expect((await run({ level: "xhigh", models: ["anthropic/claude-opus-5-6", "gemini-4-neon"] })).models).toEqual(["anthropic/claude-opus-5-6:xhigh", "gemini-4-neon-xhigh"]);
 	const { models, tasks, agy } = await run({ level: "xhigh", models: ["openai-codex/gpt-6.3-astra:medium", "gemini-4-neon:low"], focus: ["безопасность", "don't trust"] });
 	expect(models).toEqual(["openai-codex/gpt-6.3-astra:medium", "gemini-4-neon-low"]);
 	expect(tasks[0].task).toEndWith("what it says. Focus: безопасность");
 	expect(agy[0]).toContain("Focus: don'\\''t trust'");
+});
+
+test("a new run deletes the runs nobody touched for three days and no younger one", async () => {
+	const [old, young] = ["tribunal-test-old", "tribunal-test-young"].map(name => join(tmpdir(), name));
+	for (const [dir, days] of [[old, 4], [young, 2]]) {
+		mkdirSync(dir, { recursive: true });
+		folders.push(dir);
+		const touched = new Date(Date.now() - days * 86_400_000);
+		utimesSync(dir, touched, touched);
+	}
+	await run();
+	expect([old, young].map(dir => existsSync(dir))).toEqual([false, true]);
 });
 
 test("a model this computer lacks leaves its place empty; nobody came: the lead's own model, once", async () => {

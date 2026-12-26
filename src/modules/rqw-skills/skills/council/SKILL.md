@@ -16,7 +16,7 @@ In a subagent, owner questions go through the parent.
 const { start } = await import("<absolute directory of this SKILL.md, forward slashes>/../tribunal/panel.js");
 await start({
 	role: "advisor",
-	level: "<medium | high | xhigh, by his word>",
+	level: "medium",
 	models: ["<each model he named, with :level or, for Gemini, -level only if he named one>"],
 	repo: "<work directory>",
 	from: "<5-10 telling words, verbatim, of the owner message that opened this task>",
@@ -26,7 +26,7 @@ await start({
 });
 ```
 The question about the models, their ids, levels, roles, copies, waiting, and failures: the top and step 1 of `skill://tribunal/SKILL.md`.
-2. **Weigh.** Open every fact an answer rests on. Hold your own plan to the same test as theirs: the larger way needs a fact that the smaller one fails. Two or more answered and their facts still contradict each other, once: `await next({ run: "<run folder>", points: ["1 <one side and its facts> / <the other side and its facts>"] })` from the same script, no authors. Taste and priorities go to the owner.
+2. **Weigh.** Open every fact an answer rests on. Hold your own plan to the same test as theirs: the larger way needs a fact that the smaller one fails. Two or more answered and their advice differs: they must agree. `await next({ run: "<run folder>", points: ["1 <one side and its facts> / <the other side and its facts>"] })` from the same script, no authors, `wait`, and again while a round brings a new fact or moves a side. Taste and priorities go to the owner.
 3. **Answer** him in plain words: what to do; how it is today and how it will be, in two sentences; what changes in your plan and the fact that decides it; each dispute left, with your choice marked as yours; what nobody knows; who answered. Say "сошлись" only when they did. You cannot tell the change in two plain sentences: the way is too complex, simplify it first.
 
 ## Worker

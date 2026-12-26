@@ -1,10 +1,15 @@
+import { onTestFinished } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createCli } from "../../../../src/modules/rqw-windows-pack/vscode/index.js";
 
-export const temp = () => mkdtempSync(join(tmpdir(), "rqw-windows-pack-"));
+export function temp() {
+	const dir = mkdtempSync(join(tmpdir(), "rqw-windows-pack-"));
+	onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+	return dir;
+}
 export const sha = data => createHash("sha256").update(data).digest("hex");
 
 export function write(file, data) {

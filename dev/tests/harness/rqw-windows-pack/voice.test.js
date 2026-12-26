@@ -1,8 +1,8 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import voice from "../../../../src/modules/rqw-windows-pack/voice/index.js";
+import { temp } from "./helpers.js";
 
 const { fetch: nativeFetch, setTimeout: nativeTimeout } = globalThis;
 afterEach(() => Object.assign(globalThis, { fetch: nativeFetch, setTimeout: nativeTimeout }));
@@ -51,7 +51,7 @@ test("every other request of the process reaches the native fetch unchanged", as
 });
 
 test("the Soniox key comes from the variable, else from the key file, read for every recording", async () => {
-	const dir = mkdtempSync(join(tmpdir(), "rqw-voice-test-"));
+	const dir = temp();
 	const file = join(dir, "key.txt");
 	writeFileSync(join(dir, "stt.json"), JSON.stringify({ provider: { apiKeyFile: file } }));
 	const env = { PI_STT_CONFIG: join(dir, "stt.json") };

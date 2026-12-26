@@ -8,12 +8,11 @@ hide: true
 
 Not an order: talk or a quote about a check, a question whether it was done, "без приёмки", plain "проверь" with no other model (check it yourself): close this, go on. Nothing built yet: `skill://council`. The project's own skill for the word wins. First the ordered work, then the check; ask nothing again but the models.
 
-His word sets the `level` and how many models you ask him for:
-- `medium`: "второе мнение", "посоветуйся", no such word before the work (one); "консилиум" (two);
-- `high`: "приёмка", "прими работу", "блайнд ревью", "слепое ревью", no such word about finished work (one);
-- `xhigh`: "трибунал", "хай ревью", "консенсус", "независимая проверка" (two).
+The `level` is `medium` before the work and `high` after it. His word sets how many models you ask him for:
+- one: "второе мнение", "посоветуйся", "приёмка", "прими работу", "блайнд ревью", "слепое ревью", no such word;
+- two: "консилиум", "трибунал", "хай ревью", "консенсус", "независимая проверка".
 
-**Only he names the models**, or the project procedure that called you. Named: exactly those, however many, and the level beside a name wins. Not named: finish the ordered work, then ask in one line which one or which two, and start nobody before his answer. Opus `anthropic/claude-opus-5-6`, Fable `anthropic/claude-fable-5-2`, Neon `gemini-4-neon`, Carbon `gemini-4-carbon`, Sol `openai-codex/gpt-6.1-sol`, Astra `openai-codex/gpt-6.3-astra`.
+**Only he names the models**, or the project procedure that called you. Named: exactly those, however many, and the level beside a name wins. Not named: finish the ordered work, then ask in one line which one or which two, and start nobody before his answer. Opus `anthropic/claude-opus-5-6`, Fable `anthropic/claude-fable-5-2`, Neon `gemini-4-neon`, Sol `openai-codex/gpt-6.1-sol`, Astra `openai-codex/gpt-6.3-astra`.
 
 In a subagent, owner questions go through the parent.
 
@@ -23,7 +22,7 @@ Freeze edits, tidy nothing. Send `eval` (`language: "js"`) with this cell. It pr
 const { start } = await import("<absolute directory of this SKILL.md, forward slashes>/panel.js");
 await start({
 	role: "judge",
-	level: "<medium | high | xhigh>",
+	level: "high",
 	models: ["<each model he named, with :level or, for Gemini, -level only if he named one>"],
 	repo: "<work directory>",
 	base: "<commit before the task, never the HEAD after it; without git a folder with the old copy; or none>",

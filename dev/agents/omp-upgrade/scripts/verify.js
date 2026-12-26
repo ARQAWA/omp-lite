@@ -1,6 +1,6 @@
 // Gates of consistency: the harness of a checkout against the OMP version its INSTALL.md names.
 // bun verify.js [--repo <checkout>] [--runtime] [--no-tests]. `--runtime`: the installed harness and OMP too. Exit 1 on any FAIL.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { arg, check, composer, contract, json, leaves, read, release, report, run, runAsync, settingOf, settingsOfAsync, TMP } from "./lib.js";
 
@@ -61,4 +61,6 @@ writeFileSync(`${TMP}/${flag("--runtime") ? "verify-runtime.json" : "verify.json
 console.log(report(`ворота, OMP ${version}, ${repo}`, rows));
 if (composerRow.ok) console.log(`- PASS ${composerRow.id}`);
 if (known.length) console.log(`- известные отличия пина ${pin.version}, ${known.length}: ${known.join("; ")}`);
+// Only an upgrade reads this folder later, and it names its own in OMP_UP.
+if (!process.env.OMP_UP) rmSync(TMP, { recursive: true, force: true });
 process.exit(code);

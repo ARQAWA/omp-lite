@@ -36,7 +36,6 @@
     "openai-codex/gpt-6.2-sol": "Sol 6.2",
     "openai-codex/gpt-6.1-sol": "Sol 6.1",
     "openai-codex/gpt-6.1-terra": "Terra 6.1",
-    "google-ai-ultra/gemini-4-carbon": "Carbon 4",
     "google-ai-ultra/gemini-4-neon": "Neon 4",
     "google-ai-ultra/gemini-helium": "Helium",
     "opencode-go/deepseek-v4.1-flash": "DeepSeek Flash 4.1",

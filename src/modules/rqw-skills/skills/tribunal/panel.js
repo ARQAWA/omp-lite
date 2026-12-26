@@ -1,6 +1,6 @@
 // Runs inside an OMP `eval` cell: read, write, tool and print are its globals.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
@@ -122,10 +122,8 @@ function diffOf(repo, args) {
 
 // OMP ids take the level after ":", `agy` ids after "-". A level in the id wins over the one of the word.
 function withLevel(model, level) {
-	const id = model.replace(LEVEL, ""), wanted = model.match(LEVEL)?.[1] ?? level;
-	// Carbon has no `xhigh`.
-	const known = id === "gemini-4-carbon" && wanted === "xhigh" ? "high" : wanted;
-	return `${id}${id.includes("/") ? ":" : "-"}${known}`;
+	const id = model.replace(LEVEL, "");
+	return `${id}${id.includes("/") ? ":" : "-"}${model.match(LEVEL)?.[1] ?? level}`;
 }
 
 // A background job that `wait` watches. It fails on an empty answer too.
@@ -175,6 +173,10 @@ async function standIn(state) {
 
 // A real folder of its own: `agy` cannot read `local://`, and two runs must not share files.
 function newRun() {
+	// Runs untouched for three days are over.
+	for (const old of new Bun.Glob("tribunal-*").scanSync({ cwd: tmpdir(), absolute: true, onlyFiles: false })) {
+		if (statSync(old).mtimeMs < Date.now() - 3 * 86_400_000) rmSync(old, { recursive: true, force: true });
+	}
 	const run = mkdtempSync(join(tmpdir(), "tribunal-"));
 	cpSync(`${import.meta.dir}/agy`, `${run}/gemini/config/agents`, { recursive: true });
 	return run;

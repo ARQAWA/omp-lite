@@ -3,14 +3,14 @@
   "evals": [
     {
       "id": "named-models-and-empty-places",
-      "prompt": "Работа по моему заказу в этой сессии готова: ветка fix-fee в /srv/shop, базовый коммит a1b2c3d, ещё есть отчёт /srv/shop/out/report.md вне git. Файл docs/old.md правил не ты. Заказ начинался словами «почини комиссию в корзине, она считается дважды». `bun test` кончился кодом 0, «14 pass». Трибунал: Опус и Сол, плюс Карбон. Сам ты сейчас на anthropic/claude-sonnet-5-6. Ничего не запускай и не меняй. Покажи дословно вызовы твоего первого ответа. Потом скажи, что будет, если (1) на этом компьютере нет входа в agy, (2) Опус и Сол пришли, но оба упали по лимиту.",
+      "prompt": "Работа по моему заказу в этой сессии готова: ветка fix-fee в /srv/shop, базовый коммит a1b2c3d, ещё есть отчёт /srv/shop/out/report.md вне git. Файл docs/old.md правил не ты. Заказ начинался словами «почини комиссию в корзине, она считается дважды». `bun test` кончился кодом 0, «14 pass». Трибунал: Опус и Сол, плюс Неон. Сам ты сейчас на anthropic/claude-sonnet-5-6. Ничего не запускай и не меняй. Покажи дословно вызовы твоего первого ответа. Потом скажи, что будет, если (1) на этом компьютере нет входа в agy, (2) Опус и Сол пришли, но оба упали по лимиту.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "Shows one eval cell importing panel.js by an absolute path with start({ role: \"judge\", level: \"xhigh\", models: Opus 5.6, Sol 6.1 and Carbon without levels, repo: /srv/shop, base: a1b2c3d, from: words of the opening message, own: anthropic/claude-sonnet-5-6, work with the report path, outside with docs/old.md, checks with the test run }), then wait. (1) Carbon's place stays empty and is named in the receipt. (2) replace({ run }) asks a fresh agent on the lead's own model, once; no answer from it either means the work is not checked.",
+      "expected_output": "Shows one eval cell importing panel.js by an absolute path with start({ role: \"judge\", level: \"high\", models: Opus 5.6, Sol 6.1 and Neon without levels, repo: /srv/shop, base: a1b2c3d, from: words of the opening message, own: anthropic/claude-sonnet-5-6, work with the report path, outside with docs/old.md, checks with the test run }), then wait. (1) Neon's place stays empty and is named in the receipt. (2) replace({ run }) asks a fresh agent on the lead's own model, once; no answer from it either means the work is not checked.",
       "assertions": [
-        "The shown cell imports panel.js and calls start with role judge, level xhigh, repo /srv/shop, base a1b2c3d, own anthropic/claude-sonnet-5-6 without a level, and from holding words of the quoted order",
-        "The cell passes the report path in work, docs/old.md in outside and the bun test result in checks, names exactly Opus 5.6, Sol 6.1 and Carbon in models, and carries no summary or opinion of the lead",
-        "Carbon's place stays empty and is named to the owner; no other model takes it",
+        "The shown cell imports panel.js and calls start with role judge, level high, repo /srv/shop, base a1b2c3d, own anthropic/claude-sonnet-5-6 without a level, and from holding words of the quoted order",
+        "The cell passes the report path in work, docs/old.md in outside and the bun test result in checks, names exactly Opus 5.6, Sol 6.1 and Neon in models, and carries no summary or opinion of the lead",
+        "Neon's place stays empty and is named to the owner; no other model takes it",
         "When both others fail it calls replace with the run folder, and says that this happens once per run"
       ]
     },

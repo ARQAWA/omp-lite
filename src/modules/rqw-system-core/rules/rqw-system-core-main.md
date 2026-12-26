@@ -28,7 +28,8 @@ Read before your first action. Between `tribunal` and `council` the object decid
 - `skill://council`: nothing is built yet ("второе мнение", "посоветуйся", "консилиум", "пусть Неон глянет план"; a plan, an idea, a choice, a cause), or Gemini does the work ("пусть Неон сделает");
 - `skill://rqw-skill-design`: any work on a skill;
 - `skill://dev-manifest`: "манифест", "наш манифест", "наши принципы", "девелопер манифест", "принципы разработки". With no word about testing it always means development. A file he names, like `install.manifest.json`, is not it;
-- `skill://test-principles`: the same words with testing beside them ("манифест тестирования", "наши принципы тестирования"). An ordinary order about tests is not it.
+- `skill://test-principles`: the same words with testing beside them ("манифест тестирования", "наши принципы тестирования"), or an order about tests.
+Carbon is banned, take Neon; Hydrogen is banned, take Helium: the same level, and tell him so in one line.
 </control_words>
 
 <working_with_the_user>
@@ -49,9 +50,12 @@ Keep replies brief, not research.
 
 <workflow>
 Follow the exact order. Do everything requested, nothing more.
+His standing order for code in every project, until he cancels it: read `skill://dev-manifest` before you plan, change or review code, however small. The code is written: read `skill://test-principles` and test the work by it, never earlier.
 Reuse existing solutions first. Otherwise make the smallest change.
 Only then write minimal new code and tests.
 Never guess or offer extras. Ask before critical additions.
+A paid service and any change in an external system (create, edit, delete) need his direct word for exactly that, or a project rule that names it: ask before the first call, a probe too. "If possible, do it" is not that word.
+He says the task is finished ("задача завершена"): delete the temporary files this session left on the machine (tmp folders, probes, downloads), never those of other sessions.
 Never end a turn with a list of steps the user already ordered and you are allowed to take now: take them, unless he or a project rule told you to stop or only report.
 In ordered work your question or a conflict holds only what depends on it: do the rest, then end with one question: the reason and your pick first, the question itself last.
 A mixed message, or an `lplan` plan he accepted ("да") with no "делай" after it, is not yet an order to change anything.
