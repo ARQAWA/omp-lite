@@ -100,6 +100,8 @@
 		{ "use": "rqw-skills tribunal panel.js: папка сабагентов это путь сессии без .jsonl", "path": "packages/coding-agent/src/session/session-manager.ts", "has": "return sessionFile\\.slice\\(0, -JSONL_SUFFIX_LENGTH\\);" },
 		{ "use": "rqw-skills tribunal panel.js: отказ модели до запуска это ошибка вызова, id агента в details.progress", "path": "packages/coding-agent/src/task/index.ts", "has": "function createTaskModeError[\\s\\S]*isError: true[\\s\\S]*failed preflight: \\$\\{error\\}[\\s\\S]*progress: \\{\\s*index,\\s*id: agentId," },
 		{ "use": "rqw-skills tribunal panel.js: сообщение владельца из другого клиента", "path": "packages/wire/src/index.ts", "has": "COLLAB_PROMPT_MESSAGE_TYPE = \"collab-prompt\"" },
+		{ "use": "rqw-speech: клавиша расширения", "path": "packages/coding-agent/src/modes/controllers/input-controller.ts", "has": "this\\.#extensionShortcuts\\.get\\(key\\.id\\)" },
+		{ "use": "rqw-speech: Option+символ без kitty это alt+символ", "path": "packages/tui/src/driver/input/keys.ts", "has": "return printable\\(rest, seq, ALT\\);" },
 		{ "use": "rqw-windows-pack: слои конфига на VDI", "path": "packages/coding-agent/src/config/config-overlays.ts", "has": "process\\.env\\.PI_CONFIG_FILES\\?\\.split\\(path\\.delimiter\\)" },
 		{ "use": "rqw-windows-pack voice: расшифровка берёт глобальный fetch", "path": "packages/ai/src/transcription/openai-transcriptions.ts", "has": "form\\.append\\(\"file\",[\\s\\S]*options\\.fetch \\?\\? fetch[\\s\\S]*/audio/transcriptions" },
 		{ "use": "rqw-windows-pack voice: api openai-transcriptions даёт модели вид stt", "path": "packages/catalog/src/types.ts", "has": "\"openai-transcriptions\": \"stt\"" }

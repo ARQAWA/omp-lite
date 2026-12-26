@@ -46,6 +46,10 @@
 		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/scripts/run.js", "to": "skills/rqw-skill-design/scripts/run.js" },
 		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/references/best-practices.md", "to": "skills/rqw-skill-design/references/best-practices.md" },
 		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/references/run-evals.md", "to": "skills/rqw-skill-design/references/run-evals.md" },
+		{ "from": "src/modules/rqw-speech/index.js", "to": "extensions/rqw-speech/index.js" },
+		{ "from": "src/modules/rqw-speech/text.js", "to": "extensions/rqw-speech/text.js" },
+		{ "from": "src/modules/rqw-speech/speak.py", "to": "extensions/rqw-speech/speak.py" },
+		{ "from": "src/modules/rqw-speech/rqw-speech.json", "to": "extensions/rqw-speech/rqw-speech.json" },
 		{ "from": "src/modules/rqw-windows-pack/voice/index.js", "to": "extensions/pi-voice-stt/index.js" },
 		{ "from": "src/modules/rqw-windows-pack/voice/stt.windows.json", "to": "extensions/pi-voice-stt/stt.windows.json" },
 		{ "from": "src/modules/rqw-windows-pack/voice/keybindings.yml", "to": "keybindings.yml" }

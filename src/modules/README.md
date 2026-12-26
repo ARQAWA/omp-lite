@@ -21,6 +21,7 @@ README модуля описывает:
 - `rqw-base-tools` — тулинг файлов одним расширением: `grep`, `glob`, `read` по образцу Cursor с родным маршрутом для редких целей, свои описания `bash` и `write`, указания для `eval`, сторож, родной многофайловый `sloppy edit`, метка целого файла; настройки тулов в `rqw-base-tools.yml`. Тест: `dev/tests/harness/rqw-base-tools/`.
 - `rqw-codex-adapter` — одно расширение: самостоятельное делегирование и три профиля сабагентов, `AGENTS.md` для сабагентов, Codex-поиск `web_search`, тюнинг транспорта Codex; настройки `task` в `rqw-codex-adapter.yml`. Тест: `dev/tests/harness/rqw-codex-adapter/`.
 - `rqw-windows-pack` — харнес на Windows VDI: расширение VS Code `arqawa.ompcli` (вкладки OMP, комплектные программы, Update, установка харнеса по манифесту) и расшифровка родной диктовки OMP через Soniox, на Mac и на VDI. Тест: `dev/tests/harness/rqw-windows-pack/`.
+- [`rqw-speech`](rqw-speech/README.md) — клавиша Shift+Option+3 читает последний ответ вслух по-русски голосом Silero, только на Mac. Тест: `dev/tests/harness/rqw-speech/`.
 
 Каждый README описывает свой модуль.
 
