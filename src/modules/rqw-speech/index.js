@@ -2,8 +2,7 @@
 import data from "./rqw-speech.json";
 import toSpeech from "./text.js";
 
-const { keys, description, python, model, speaker, rate, tempo } = data;
-const home = path => `${process.env.HOME}/${path}`;
+const { keys, description, folder, rate, tempo } = data;
 
 function textOf({ message }) {
 	if (message?.role !== "assistant") return "";
@@ -16,7 +15,11 @@ export default function speech(pi) {
 	const press = async ctx => {
 		if (running.length) return stop();
 		const answer = ctx.sessionManager.getBranch().map(textOf).findLast(Boolean);
-		const voice = Bun.spawn([home(python), `${import.meta.dir}/speak.py`, home(model), speaker, `${rate}`], {
+		// The binary of OMP runs a script as plain Bun with this variable.
+		const voice = Bun.spawn([process.execPath, `${import.meta.dir}/speak.js`], {
+			env: { ...process.env, BUN_BE_BUN: "1" },
+			// No voice on this machine: the start fails and OMP shows it.
+			cwd: `${process.env.HOME}/${folder}`,
 			stdin: new Blob([toSpeech(answer)]),
 			stdout: "pipe",
 			stderr: "ignore",

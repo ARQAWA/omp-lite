@@ -48,7 +48,7 @@
 		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/references/run-evals.md", "to": "skills/rqw-skill-design/references/run-evals.md" },
 		{ "from": "src/modules/rqw-speech/index.js", "to": "extensions/rqw-speech/index.js" },
 		{ "from": "src/modules/rqw-speech/text.js", "to": "extensions/rqw-speech/text.js" },
-		{ "from": "src/modules/rqw-speech/speak.py", "to": "extensions/rqw-speech/speak.py" },
+		{ "from": "src/modules/rqw-speech/speak.js", "to": "extensions/rqw-speech/speak.js" },
 		{ "from": "src/modules/rqw-speech/rqw-speech.json", "to": "extensions/rqw-speech/rqw-speech.json" },
 		{ "from": "src/modules/rqw-windows-pack/voice/index.js", "to": "extensions/pi-voice-stt/index.js" },
 		{ "from": "src/modules/rqw-windows-pack/voice/stt.windows.json", "to": "extensions/pi-voice-stt/stt.windows.json" },
@@ -203,7 +203,8 @@
 		"extensions/rqw-orch/route.js",
 		"extensions/rqw-orch/execute.js",
 		"extensions/rqw-orch/profiles.json",
-		"extensions/rqw-orch/prompts.json"
+		"extensions/rqw-orch/prompts.json",
+		"extensions/rqw-speech/speak.py"
 	],
 	"config": [
 		{ "from": "src/modules/rqw-runtime-config/config.yml" },

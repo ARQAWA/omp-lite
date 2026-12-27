@@ -7,4 +7,6 @@
 
 - [rqw-windows-pack/release/](rqw-windows-pack/release/index.js) — выпуск `arqawa.ompcli` одним вызовом: проверки, сборка, сверка, публикация, ожидание Marketplace, запись `D-<n>`, push, уборка `dist/`. `mp_token.py` берёт токен из входа Azure CLI.
 
+- [rqw-speech/convert.py](rqw-speech/convert.py) — один раз переводит модель Silero в файлы ONNX для `speak.js`. Команда: README модуля [`rqw-speech`](../../src/modules/rqw-speech/README.md).
+
 Это не набор tools продукта и не часть установки OMP. Скрипты не переиспользуют внутренности продукта; граница определена в [AGENTS.md](../../AGENTS.md).

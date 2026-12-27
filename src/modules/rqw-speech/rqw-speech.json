@@ -1,7 +1,6 @@
 {
 	"keys": ["alt+shift+3", "alt+#", "alt+№"],
-	"python": "PycharmProjects/new_ai_ANKI/.venv/bin/python",
-	"model": "PycharmProjects/new_ai_ANKI/__files/audio/piper_models/v5_ru.pt",
+	"folder": ".local/share/rqw-speech",
 	"speaker": "xenia",
 	"rate": 24000,
 	"tempo": 1.66,

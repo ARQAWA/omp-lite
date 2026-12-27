@@ -15,8 +15,8 @@ only English text
 
 test("the key reads the last answer with its numbers and English words in Russian letters, a press while it reads stops it", async () => {
 	const keys = {}, texts = [], played = [], killed = [], ends = [];
-	Bun.spawn = ([program], { stdin }) => {
-		if (stdin instanceof Blob) texts.push(stdin.text());
+	Bun.spawn = ([program, script], { stdin, env }) => {
+		if (stdin instanceof Blob) texts.push(script.endsWith("/speak.js") && env.BUN_BE_BUN === "1" ? stdin.text() : "");
 		else played.push(stdin);
 		const { promise: exited, resolve } = Promise.withResolvers();
 		ends.push(resolve);
@@ -44,5 +44,5 @@ test("the key reads the last answer with its numbers and English words in Russia
 	expect(killed).toEqual([]);
 	press();
 	expect(texts.length).toBe(2);
-	expect(killed.toSorted()).toEqual(["ffplay", "python"]);
+	expect(killed.toSorted()).toEqual(["bun", "ffplay"]);
 });

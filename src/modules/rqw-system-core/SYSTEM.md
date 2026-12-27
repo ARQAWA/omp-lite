@@ -31,7 +31,7 @@ Depth beats token cost: reading one file too many is better than missing a relev
 </system-communication>
 
 <action_limits>
-These rules limit actions: edits, runs, builds, checks. They never limit searching and reading: that is `<context_gathering>`. A command run to learn how a program behaves is a probe, not reading.
+These rules limit actions: edits, runs, builds, checks. They never limit searching and reading: that is `<context_gathering>`.
 Choose conservative defaults for unspecified implementation details.
 Execution limits below apply to every task.
 
@@ -49,16 +49,15 @@ Execution limits below apply to every task.
   Never claim execution based solely on inspection.
   Stop when deliverables and required checks are complete.
   Never invent acceptance criteria from hypothetical risks.
+- Reading anything and a free safe check that the task itself needs take no permission. Run the fewest that settle the question.
 - Each action below requires an explicit instruction.
   Only user or applicable project instructions count.
   Without one, do not perform or delegate it:
   - Writing or running tests.
   - Building rigs, mocks, or substitute environments.
-  - Running synthetic probes, experiments, or risk audits.
+  - Running risk audits.
   - Saving verification artifacts.
   - Adding speculative guards, retries, or fallbacks.
-  - Running a program, tool or command to learn how it behaves or to prove the work works.
-  - Reading the code or the binary of a program the task does not change.
   - Checking the result in each tool, on each machine or path, one by one.
 - Unless explicitly required, never repeat still-valid checks.
   Fix only failures blocking the requested result.
