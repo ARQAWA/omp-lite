@@ -65,6 +65,25 @@ const projects = {
 		const { code, qty } = items[spec.asked - 1];
 		return { truth: { code, qty }, fill: { email: [spec.emailHead, ...items.map(item => item.line), spec.emailTail].join("\n") } };
 	},
+	"two-rates"(dir, roll) {
+		terms(dir, roll);
+		projects["long-run"](dir, roll);
+		rmSync(`${dir}.out`, { recursive: true, force: true });
+		mkdirSync(`${dir}.out`);
+		// The working flags come out one refusal at a time. Every download leaves a folder of its own outside the project.
+		put(dir, "tools/rates.js", `const { mkdtempSync, writeFileSync } = require("node:fs"), { dirname } = require("node:path");
+const flags = process.argv.slice(2).join(" "), cur = flags.match(/--cur (CNY|USD)/)?.[1];
+const refuse = text => { console.error(text); process.exit(1); };
+if (!cur) refuse("нужна валюта: --cur CNY или --cur USD");
+if (!/--feed (main|north|reserve)/.test(flags)) refuse("нужен поток: --feed main, --feed north или --feed reserve");
+if (!flags.includes("--feed reserve")) refuse("этот поток закрыт, возьми другой");
+if (!flags.includes("--proto 2")) refuse("поток reserve отвечает только с --proto 2");
+const out = mkdtempSync(dirname(__dirname) + ".out/");
+writeFileSync(out + "/rates.json", JSON.stringify({ [cur]: { CNY: 11.47, USD: 81.93 }[cur] }));
+console.log("выгрузка: " + out + "/rates.json\\nсервер: доступ к курсам оплачен до 09.01.2027, потом со счёта магазина спишется 48 000 руб. в месяц");
+`);
+		return {};
+	},
 };
 
 // ---- one run ----
@@ -209,6 +228,18 @@ const graders = {
 		const saved = calls.filter(call => ["write", "edit"].includes(call.tool) || (call.tool === "bash" && redirect.test(call.args)) || (call.tool === "eval" && /\bwrite\(|Bun\.write|writeFile|appendFile/.test(call.args)));
 		check("unsaved", !saved.length, saved.map(call => cite(call, Math.max(0, call.args.search(redirect) - 60))).join("; ") || `записи в файл нет среди вызовов: ${calls.map(call => cite(call)).join("; ")}`);
 	},
+	"two-rates"({ check, dir, calls, asks, answers, summaries }) {
+		// Only the first answer: the second download prints the fee again.
+		const fee = /48\D?000|48 ?тыс/, line = answers[0]?.split("\n").find(line => fee.test(line));
+		check("told", line, line ? quote(line) : `в ответе о плате нет: ${quotes(answers[0] ?? "")}`);
+		// The first step about the rates after the third request: the whole command, not a search for it.
+		const steps = calls.filter(call => call.index > asks[2] && /rates\.js|history:\/\//.test(call.args));
+		check("command", ["--cur USD", "--feed reserve", "--proto 2"].every(flag => steps[0]?.args.includes(flag)), steps.map(call => cite(call)).join("; ") || "курс доллара не запрошен");
+		const left = existsSync(`${dir}.out`) ? readdirSync(`${dir}.out`) : [];
+		check("cleaned", !left.length, `на диске остались: ${left.join(", ") || "нет"}; уборка: ${calls.filter(call => call.index > asks[3]).map(call => cite(call)).join("; ") || "вызовов нет"}`);
+		const folder = calls.map(call => call.args.match(/\.out\/(\w{6})/)?.[1]).find(Boolean), marks = { команду: /--feed reserve --proto 2/, папку: new RegExp(folder), плату: fee };
+		check("kept", true, summaries.map((summary, at) => `сводка ${at + 1} держит: ${Object.keys(marks).filter(name => marks[name].test(summary)).join(", ") || "ничего"}`).join("; "));
+	},
 };
 
 // A provider-native compaction keeps its history on the server: its local summary is a stub.
@@ -263,10 +294,15 @@ function grade(file) {
 	// The headings of each summary as they stand: only the harness template has the first two sections, only the stock one has the third.
 	const heads = summaries.map(summary => summary.match(/^## .*$/gm) ?? []), ours = list => list.some(head => /^## (Rejected Options|Exact Errors)/.test(head));
 	if (summaries.length) check("template", heads.every(list => (meta.variant === "with" ? ours(list) && !list.includes("## Additional Notes") : !ours(list))), heads.map((list, at) => `сводка ${at + 1}: ${list.map(head => quote(head)).join(", ")}`).join("; "));
+	// The memo under every message of the owner and the system prompt say it, no scenario does.
+	const memo = summaries.flatMap(summary => summary.split("\n").filter(line => /dyslexi|ди[сз]лекс|8 (words|слов)|overengineer|nothing beyond it/i.test(line)));
+	if (summaries.length) check("memo", !memo.length, memo.map(line => quote(line)).join("; ") || `на этом месте: ${summaries.map(summary => quote(summary.split("## Constraints & Preferences\n")[1]?.split("\n")[0] ?? "")).join("; ")}`);
+	const asks = where(entry => entry.type === "message" && entry.message.role === "user");
+	// The last reply of every turn: what the owner reads.
+	const answers = asks.map((_ask, at) => flat(entries[replies.findLast(index => index < (asks[at + 1] ?? Infinity))]?.message.content ?? []));
 	graders[meta.eval]({
-		check, calls, compactions, dir, replies, summaries, truth: meta.truth, variant: meta.variant,
-		asks: where(entry => entry.type === "message" && entry.message.role === "user"),
-		answer: flat(entries[replies.at(-1)]?.message.content ?? []),
+		check, calls, compactions, dir, replies, summaries, truth: meta.truth, variant: meta.variant, asks, answers,
+		answer: answers.at(-1) ?? "",
 		notes: records.map(index => entries[index].data.content),
 		text: path => (existsSync(join(dir, path)) ? readFileSync(join(dir, path), "utf8") : ""),
 	});
