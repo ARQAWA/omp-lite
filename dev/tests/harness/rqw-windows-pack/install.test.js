@@ -62,3 +62,12 @@ test("unsafe manifest paths and links are refused before anything is written", a
 		expect(existsSync(join(root, "out.js")) || existsSync(join(root, "a.js"))).toBe(false);
 	}
 });
+
+test("the machine's own key bindings survive the install, only our action is replaced", async () => {
+	const { agentDir, sourceDir } = fixture({ files: [{ from: "src/keys.yml", to: "keybindings.yml" }], remove: [] });
+	write(join(sourceDir, "src/keys.yml"), "app.stt.toggle: alt+w\n");
+	write(join(agentDir, "keybindings.yml"), "app.stt.toggle:\n  - f5\n  - f6\r\napp.model.select:\n  - ctrl+l\napp.retry: f7");
+	await installHarness({ sourceDir, agentDir });
+	expect(read(join(agentDir, "keybindings.yml"))).toBe("app.model.select:\n  - ctrl+l\napp.retry: f7\napp.stt.toggle: alt+w\n");
+	expect((await installHarness({ sourceDir, agentDir })).changed).toBe(false);
+});

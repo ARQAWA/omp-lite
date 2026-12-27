@@ -309,7 +309,7 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 	const int = z.number().int(), nonnegative = int.min(0).max(Number.MAX_SAFE_INTEGER).optional();
 	pi.on("session_start", (_event, ctx) => {
 		// On Windows the VSIX brings the OMP of its pin. Without dots: the version gate allows only the current one there.
-		const tested = process.platform === "win32" ? "19_8_8".replaceAll("_", ".") : "19.8.14";
+		const tested = process.platform === "win32" ? "19_8_14".replaceAll("_", ".") : "19.8.14";
 		if (pi.pi.VERSION !== tested && ctx.agent?.kind === "main") ctx.ui.notify(`OMP ${pi.pi.VERSION}, а харнес проверен на ${tested}`, "warning");
 	});
 
@@ -353,9 +353,8 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 		if (canon(toolName) !== "edit" || typeof input?.input !== "string") return;
 		const parts = sections(input.input), path = part => FILE_HEADER.exec(part)?.[1].trim(), files = parts.map(path).filter(Boolean);
 		if (files.length < 2) return;
-		// The older OMP pinned on the VDI has neither this limit nor the module.
-		const { requireOnePlace } = await load(PLACE).catch(() => ({}));
-		const together = (...targets) => { try { requireOnePlace?.(targets, ctx.cwd, "", ""); return true; } catch { return false; } };
+		const { requireOnePlace } = await load(PLACE);
+		const together = (...targets) => { try { requireOnePlace(targets, ctx.cwd, "", ""); return true; } catch { return false; } };
 		if (together(...files)) return;
 		// The files of our project stay; without any, those beside the first file.
 		const base = [join(ctx.cwd, "_"), files[0]].find(place => files.some(file => together(place, file)));

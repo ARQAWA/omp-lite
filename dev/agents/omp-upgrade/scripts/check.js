@@ -8,7 +8,7 @@ const js = (d, f) => { try { return JSON.parse(rd(d, f)); } catch { return null;
 const sep = l => /^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(l);
 const git = (d, ...a) => run(["git", "-C", d, ...a]);
 const lim = a => a.slice(0, 6).join("; ");
-// `19_8_8` is the pin of the VSIX in the version guard: bump.js --vsix moves it too.
+// A version with underscores is the pin of the VSIX in the version guard: bump.js --vsix moves it too.
 const verOnly = (d, o, n) => {
 	const pick = (s, fn) => (o && n ? d.split("\n").filter(l => l[0] === s && !l.startsWith(s + s + s)).map(fn) : []);
 	const m = pick("-", l => l.slice(1).replaceAll(o, n).replace(/\b\d+_\d+_\d+\b/g, n?.replaceAll(".", "_"))), ps = pick("+", l => l.slice(1));

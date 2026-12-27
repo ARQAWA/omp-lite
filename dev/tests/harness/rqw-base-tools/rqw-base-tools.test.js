@@ -20,7 +20,7 @@ function setup(natives = engine(), cwd = "/repo", VERSION = "19.8.14") {
 		{ zod: { string: field, boolean: field, number: field, enum: field, union: field, object: field }, pi: { VERSION }, logger: { warn() {} }, on: (name, fn) => (handlers[name] = fn), registerTool: tool => tools.push(tool) },
 		async name => name.endsWith("pi-natives") ? { FileType: { File: 1 }, ...natives }
 			: name.endsWith("tools/output-meta-format") ? { stripOutputNotice: text => text }
-			: name.endsWith("payload-scope") ? natives.requireOnePlace ? { requireOnePlace: natives.requireOnePlace } : Promise.reject(new Error("no such module"))
+			: name.endsWith("payload-scope") ? { requireOnePlace: natives.requireOnePlace }
 			: { untilAborted: (_signal, promise) => promise },
 	);
 	const ctx = { cwd, agent: { kind: "main" }, ui: { notify: message => seen.push(message) } };
@@ -224,8 +224,6 @@ test("edit runs without the files of another repository and its answer names the
 	}
 	expect(await call(rows("/other/b.js") + rows("/other/c.js"))).toBeUndefined();
 	expect(answer()).toBeUndefined();
-	// The older OMP on the VDI has no such module: the call runs as it is.
-	expect(await setup().handlers.tool_call({ toolName: "edit", toolCallId: "e", input: { input: rows("a.js") + rows("/other/b.js") } }, ctx)).toBeUndefined();
 });
 
 test("read, grep and glob wait for the earlier edits of their batch and see the new files", () => tmp(async dir => {

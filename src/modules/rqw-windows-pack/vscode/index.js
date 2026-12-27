@@ -171,6 +171,12 @@ async function rollback(agentDir) {
 	await drop(base);
 }
 
+// The machine's own key bindings stay: only the actions of our file are replaced.
+function mergeKeys(own, ours) {
+	const rest = ours.match(/^[\w.]+(?=:)/gm).reduce((text, action) => text.replace(new RegExp("^" + action + ":[^\n]*\n?(?:[ \t-][^\n]*\n?)*", "gm"), ""), own);
+	return (rest && !rest.endsWith("\n") ? rest + "\n" : rest) + ours;
+}
+
 // Installs one payload. `pointer` is one more file of the same transaction: the revision pointer of Update.
 // `log` names every step for the output channel.
 async function installHarness({ sourceDir, agentDir, pointer, log = () => {} }) {
@@ -191,10 +197,12 @@ async function installHarness({ sourceDir, agentDir, pointer, log = () => {} }) 
 	};
 	const changes = [];
 	for (const entry of manifest.files) {
-		const data = await fsp.readFile(await source(entry.from));
+		let data = await fsp.readFile(await source(entry.from));
 		const target = safe(agentDir, entry.to);
 		await assertNoLinks(agentDir, target);
-		if (!(await fsp.readFile(target).catch(() => null))?.equals(data)) changes.push({ target, data });
+		const current = await fsp.readFile(target).catch(() => null);
+		if (current && entry.to === "keybindings.yml") data = Buffer.from(mergeKeys(current.toString("utf8"), data.toString("utf8")));
+		if (!current?.equals(data)) changes.push({ target, data });
 	}
 	for (const relative of manifest.remove ?? []) {
 		const target = safe(agentDir, relative);
@@ -269,7 +277,6 @@ function readTar(bytes) {
 		if (sum !== parseInt(field(148, 8).trim(), 8) || data.length !== size) throw new Error("damaged archive");
 		const type = field(156, 1) || "0";
 		if (type === "x") long = /(?:^|\n)\d+ path=([^\n]*)\n/.exec(data.toString("utf8"))?.[1] ?? null;
-		else if (type === "L") long = data.toString("utf8").replace(/\0.*$/s, "");
 		else {
 			const prefix = field(345, 155);
 			if (type === "0") files.set(long ?? (prefix ? prefix + "/" : "") + field(0, 100), data);

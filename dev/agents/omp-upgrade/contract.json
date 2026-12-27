@@ -6,7 +6,7 @@
 		"open": ["anthropic", "google-ai-ultra", "openai-codex", "opencode-go"]
 	},
 	"pin": "src/modules/rqw-windows-pack/vscode/runtime.json",
-	"pinDiffs": { "19_8_8": ["импорт @oh-my-pi/pi-coding-agent/edit/payload-scope"] },
+	"pinDiffs": {},
 	"exports": {
 		"@oh-my-pi/pi-natives": ["glob", "grep", "FileType.File"],
 		"@oh-my-pi/pi-utils": ["untilAborted"],
