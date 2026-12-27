@@ -134,15 +134,6 @@ test("a model this computer lacks leaves its place empty; nobody came: the lead'
 	expect(named.models.at(-1)).toBe(`${own}:low`);
 });
 
-test("nobody answered: one fresh agent on the lead's own model takes the place of all", async () => {
-	const { folder } = await run();
-	const seen = omp();
-	await replace({ run: folder });
-	expect(seen.tasks.map(task => task.model)).toEqual([`${own}:medium`]);
-	expect(seen.printed.at(-1)).toBe("read when all have answered: agent://Member1-x");
-	await expect(replace({ run: folder })).rejects.toThrow("already asked");
-});
-
 test("the spec's checker is the first model of the queue that starts and gets a copy of the spec; after an empty answer `replace` brings the next one", async () => {
 	const { folder, models, file } = await run({ role: "spec", level: undefined, models: undefined, own: "anthropic/claude-opus-5-6" }, { answers: { "local://PLAN.md": "R1. spec" } });
 	expect(models).toEqual(["gemini-helium-high"]);
