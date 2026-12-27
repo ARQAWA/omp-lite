@@ -9,13 +9,14 @@
 		"open": ["anthropic", "google-ai-ultra", "openai-codex", "opencode-go"]
 	},
 	"pin": "src/modules/rqw-windows-pack/vscode/runtime.json",
-	"pinDiffs": {},
+	"pinDiffs": { "19_8_8": ["импорт @oh-my-pi/pi-coding-agent/edit/payload-scope"] },
 	"exports": {
 		"@oh-my-pi/pi-utils": ["untilAborted"],
 		"@oh-my-pi/pi-coding-agent/config/registry": ["lookup"],
 		"@oh-my-pi/pi-coding-agent/config/model-settings": ["cfgEnabledModels"],
 		"@oh-my-pi/pi-coding-agent/session/context-settings": ["cfgCompactionModelThresholds"],
 		"@oh-my-pi/pi-coding-agent/task/settings": ["cfgTaskPerCallModelAllow"],
+		"@oh-my-pi/pi-coding-agent/edit/payload-scope": ["requireOnePlace"],
 		"@oh-my-pi/pi-coding-agent/tools/approval-cache": ["approvalDirectoryKey", "approvalCacheKeyForPath"],
 		"@oh-my-pi/pi-coding-agent/tools/approval-targets": ["approvalTreeSearchKey"]
 	},
@@ -93,6 +94,8 @@
 		{ "use": "rqw-base-tools: проброс toolCall в toolContext расширения", "path": "packages/coding-agent/src/extensibility/extensions/runner.ts", "has": "toolCall: delegation\\.context\\.toolCall" },
 		{ "use": "rqw-base-tools: окна вывода bash и eval (tools.artifact*)", "path": "packages/coding-agent/src/tools/output-meta.ts", "has": "export function resolveOutputSinkWindows\\(" },
 		{ "use": "rqw-base-tools: режимы edit", "path": "packages/coding-agent/src/edit/settings.ts", "has": "id: \"edit\\.mode\"[\\s\\S]*default: \"sloppy\"[\\s\\S]*env: \"PI_EDIT_VARIANT\"" },
+		{ "use": "rqw-base-tools: чистка и сводка берут путь чтения из details.readTarget", "path": "packages/agent/src/compaction/utils.ts", "has": "return fileTargets\\(result\\)\\?\\.readTarget \\?\\? splitPathAndSel\\(path\\);" },
+		{ "use": "rqw-base-tools, костыль: чужой репозиторий отменяет весь edit; запрет пропал: хук tool_call убрать", "path": "packages/coding-agent/src/edit/index.ts", "has": "requireOnePlace\\(this\\.#writtenTargets\\(params\\)" },
 		{ "use": "rqw-base-tools: частичный sloppy edit", "path": "crates/edit/src/modes/sloppy/mod.rs", "has": "PARTIAL_NOTICE[\\s\\S]*apply_section[\\s\\S]*staged\\.iter\\(\\)\\.any" },
 		{ "use": "rqw-base-tools: условные строки services в bash", "path": "packages/coding-agent/src/prompts/tools/bash.md", "has": "Long-lived services:\n- Use `name` for a supervised server, `ready` to await startup\\. No command `timeout`; pty defaults true\\.\n- ready needs log regex or port \\(both if given\\); host defaults localhost, ready\\.timeout 30s\\.\n- `notify` \\(regex\\) sends each matching output line as a follow-up while the service runs\\.\n\\{% if canManageServices %\\}\n- `o2ctl services add <name> <pid\\|%job>` adopts a job you intentionally backgrounded\\. NEVER adopt another tool's self-managed daemon\\.\n- `o2ctl services list`, `status <name>`, `logs <name> \\[--lines N\\]`, `restart <name>`, `stop <name>`, `detach <name>` \\(unregisters an adopted service without stopping it\\)\\.\n\\{% endif %\\}" },
 		{ "use": "rqw-base-tools texts.wait: строка про вотчер в описании wait", "path": "packages/coding-agent/src/prompts/tools/wait.md", "has": "\n- Need a specific external PID to exit\\? Run `pidwait -p PID` once with a finite timeout\\. For remote state use its blocking watcher \\(e\\.g\\. `gh run watch`\\); only if none exists, use one bounded remote check in bash\\. NEVER ask the user to check back later\\.\n\\{% if endTurn %\\}\n- Nothing left but an expected result or reply\\? End your turn; its arrival wakes you\\. Need the result before you can answer\\? Use `wait`\\.\n" },
@@ -105,6 +108,7 @@
 		{ "use": "rqw-skills tribunal panel.js: сообщения не от агента и не синтетические это слова владельца", "path": "packages/coding-agent/src/session/messages.ts", "has": "m\\.role === \"user\"\\) return m\\.attribution !== \"agent\" && m\\.synthetic !== true;" },
 		{ "use": "rqw-skills tribunal panel.js: папка сабагентов это путь сессии без .jsonl", "path": "packages/coding-agent/src/session/session-manager.ts", "has": "return sessionFile\\.slice\\(0, -JSONL_SUFFIX_LENGTH\\);" },
 		{ "use": "rqw-skills tribunal panel.js: отказ модели до запуска это ошибка вызова, id агента в details.progress", "path": "packages/coding-agent/src/task/index.ts", "has": "function createTaskModeError[\\s\\S]*isError: true[\\s\\S]*failed preflight: \\$\\{error\\}[\\s\\S]*progress: \\{\\s*index,\\s*id: agentId," },
+		{ "use": "rqw-skills tribunal panel.js: отказ тула в eval это isError", "path": "packages/coding-agent/src/eval/js/tool-bridge.ts", "has": "if \\(hasError\\) value\\.isError = true;" },
 		{ "use": "rqw-skills tribunal panel.js: сообщение владельца из другого клиента", "path": "packages/wire/src/index.ts", "has": "COLLAB_PROMPT_MESSAGE_TYPE = \"collab-prompt\"" },
 		{ "use": "rqw-speech: клавиша расширения", "path": "packages/coding-agent/src/modes/controllers/input-controller.ts", "has": "this\\.#extensionShortcuts\\.get\\(key\\.id\\)" },
 		{ "use": "rqw-speech: Option+символ без kitty это alt+символ", "path": "packages/tui/src/driver/input/keys.ts", "has": "return printable\\(rest, seq, ALT\\);" },

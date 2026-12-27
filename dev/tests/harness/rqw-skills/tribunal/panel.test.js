@@ -34,7 +34,8 @@ function omp({ session = "", refused = () => false, answers = {}, agy = "yes" } 
 		},
 		task: async ({ tasks: [task] }) => {
 			seen.tasks.push(task);
-			if (refused(task.model)) return { hasError: true, text: "unknown model" };
+			// Both names of the error mark in turn: the current OMP and the older one on the VDI.
+			if (refused(task.model)) return { [seen.tasks.length % 2 ? "hasError" : "isError"]: true, text: "unknown model", details: { progress: [{ id: "refused" }] } };
 			return { text: "", details: { progress: [{ id: `${task.name}-x` }] } };
 		},
 	};

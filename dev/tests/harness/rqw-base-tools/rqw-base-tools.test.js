@@ -25,6 +25,7 @@ function setup(natives = engine(), current = reference.settings, cwd = "/repo") 
 		async name => name.endsWith("pi-natives") ? { FileType: { File: 1 }, ...natives }
 			: name.endsWith("registry") ? { lookup: key => ({ get: all => all[key] }) }
 			: name.endsWith("tools/output-meta-format") ? { stripOutputNotice: text => text }
+			: name.endsWith("payload-scope") ? natives.requireOnePlace ? { requireOnePlace: natives.requireOnePlace } : Promise.reject(new Error("no such module"))
 			: name.endsWith("pi-utils") ? { untilAborted: (_signal, promise) => promise }
 			: {},
 	);
@@ -101,7 +102,7 @@ test("grep shows numbered matches with context, pages by head_limit and offset, 
 		calls.push(opts);
 		if (opts.mode === "count") return { matches: [{ path: full, matchCount: 80 }] };
 		if (opts.mode === "filesWithMatches") return { matches: [{ path: full }] };
-		return { matches };
+		return { matches, literalFallback: opts.pattern === "(" ? "unclosed group" : undefined };
 	} };
 	const { tools, ctx } = setup(natives, undefined, dir), grep = tools.find(t => t.name === "grep");
 	const run = async args => (await grep.execute("x", args, undefined, undefined, ctx)).content[0].text;
@@ -118,6 +119,7 @@ test("grep shows numbered matches with context, pages by head_limit and offset, 
 	expect(await run({ path: "hot.txt", pattern: "hit", output_mode: "count" })).toContain("\nhot.txt:80\n");
 	expect(await run({ path: "hot.txt", pattern: "hit", output_mode: "files_with_matches", multiline: true, gitignore: false })).toContain("\nhot.txt\n");
 	expect(calls[3]).toMatchObject({ pattern: "(?s)hit", multiline: true, gitignore: false });
+	expect(await run({ path: "hot.txt", pattern: "(" })).toContain("[Invalid regex (unclosed group); searched as literal text]");
 	ctx.invokeTool = async args => ({ content: [{ type: "text", text: JSON.stringify(args) }] });
 	expect(await run({ path: "skill://test:1-2", pattern: "x", case: false })).toBe('{"path":"skill://test:1-2","pattern":"x","case":false}');
 	expect(await run({ path: "hot.txt", pattern: "x", skip: 1 })).toBe('{"path":"hot.txt","pattern":"x","skip":1}');
@@ -151,12 +153,13 @@ test("read returns exactly the asked lines with their numbers, counts a negative
 		if (!range) return { content: [{ type: "text", text: JSON.stringify(args) }] };
 		const start = +range[1], end = range[2] ? +range[2] : 6, numbers = Array.from({ length: end - start + 1 }, (_, i) => i + start);
 		const body = content.split("\n").slice(start - 1, end).join("\n");
-		return { content: [{ type: "text", text: body }], details: { raw: true, fileSize: content.length, totalLines: 5, displayContent: { text: body, lineNumbers: numbers }, meta: { source: { type: "path", value: full } } } };
+		return { content: [{ type: "text", text: body }], details: { raw: true, fileSize: content.length, totalLines: 5, displayContent: { text: body, lineNumbers: numbers }, meta: { source: { type: "path", value: full } }, readTarget: { path: full, sel: "raw" } } };
 	};
 	const run = async args => (await reader.execute("x", args, undefined, undefined, ctx)).content[0].text;
 	expect((await reader.execute("x", { path, offset: 0 }, undefined, undefined, ctx)).isError).toBe(true);
 	expect(await run({ path, offset: 2, limit: 3 })).toBe(`2:two\n3:\n4:${notice}\n[1 more lines. Use offset=5 to continue]`);
 	expect(await run({ path, offset: -2 })).toBe(`4:${notice}\n5:five`);
+	expect((await reader.execute("x", { path, offset: 2, limit: 3 }, undefined, undefined, ctx)).details.readTarget).toEqual({ path, sel: "2-4" });
 	const eofInvoke = ctx.invokeTool, eofText = "Line 99 is beyond end of file (5 lines total). Use :1- to read from the start, or :5 to read the last line.";
 	ctx.invokeTool = async () => ({ content: [{ type: "text", text: eofText }], details: { raw: true } });
 	expect(await run({ path, offset: 99 })).toBe("No line 99: the file has 5 lines.");
@@ -166,6 +169,26 @@ test("read returns exactly the asked lines with their numbers, counts a negative
 	expect(await run({ path: "skill://test" })).toBe('{"path":"skill://test"}');
 	expect(await run({ path: "a.txt:1-2" })).toBe('{"path":"a.txt:1-2"}');
 }));
+
+test("edit runs without the files of another repository and its answer names them", async () => {
+	const place = file => file.startsWith("/other/") ? "other" : "ours";
+	const { handlers, ctx } = setup({ ...engine(), requireOnePlace: files => { if (new Set(files.map(place)).size > 1) throw new Error("Nothing was edited"); } });
+	const call = input => handlers.tool_call({ toolName: "edit", toolCallId: "e", input: { input } }, ctx);
+	const answer = () => handlers.tool_result({ toolName: "edit", toolCallId: "e", content: [{ type: "text", text: "Edited." }] });
+	const rows = file => `@@:open ${file}\n@@:find\na\n@@:rep\nb\n`, hunk = file => `*** Update File: ${file}\n@@\n-a\n+b\n`;
+	for (const [input, kept] of [
+		[rows("a.js") + rows("/other/b.js") + rows("c.js"), rows("a.js") + rows("c.js")],
+		[rows("/other/b.js") + rows("a.js"), rows("a.js")],
+		[`*** Begin Patch\n${hunk("a.js")}${hunk("/other/b.js")}*** End Patch`, `*** Begin Patch\n${hunk("a.js")}*** End Patch`],
+	]) {
+		expect(await call(input)).toEqual({ input: { input: kept } });
+		expect(answer()?.content.map(block => block.text)).toEqual(["Edited.", "[Not edited: /other/b.js. Files of another repository need their own edit call.]"]);
+	}
+	expect(await call(rows("/other/b.js") + rows("/other/c.js"))).toBeUndefined();
+	expect(answer()).toBeUndefined();
+	// The older OMP on the VDI has no such module: the call runs as it is.
+	expect(await setup().handlers.tool_call({ toolName: "edit", toolCallId: "e", input: { input: rows("a.js") + rows("/other/b.js") } }, ctx)).toBeUndefined();
+});
 
 test("read, grep and glob wait for the earlier edits of their batch and see the new files", () => tmp(async dir => {
 	const full = join(dir, "later.txt");

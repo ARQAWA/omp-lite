@@ -60,6 +60,7 @@ disabledProviders:
   - devin
   - firepass
   - fireworks
+  - fireworks-nexus
   - github-copilot
   - gitlab-duo
   - gitlab-duo-agent
@@ -85,6 +86,7 @@ disabledProviders:
   - moonshot
   - muse-code
   - nanogpt
+  - neuralwatt
   - novita
   - nvidia
   - ollama-cloud

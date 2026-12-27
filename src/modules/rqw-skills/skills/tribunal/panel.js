@@ -154,7 +154,8 @@ async function launch(state, name, model, ask = state.ask) {
 	// A call per member: one refused model cancels its whole call.
 	const task = { agent: READER, name, model, solutionSpace: "open expert check", task: ask };
 	const spawned = await tool.task({ context: "independent check", tasks: [task] });
-	if (!spawned.hasError) return { model, round, id: spawned.details.progress[0].id };
+	// The older OMP pinned on the VDI says hasError.
+	if (!spawned.isError && !spawned.hasError) return { model, round, id: spawned.details.progress[0].id };
 	print(`${name}: ${model} is absent. ${spawned.text}`);
 }
 

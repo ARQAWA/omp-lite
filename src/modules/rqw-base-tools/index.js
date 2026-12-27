@@ -18,6 +18,7 @@ const MODULES = {
 	[UTILS]: () => import("@oh-my-pi/pi-utils"),
 	[TUI]: () => import("@oh-my-pi/pi-coding-agent/tools/output-meta-format"),
 	[`${OMP}config/registry`]: () => import("@oh-my-pi/pi-coding-agent/config/registry"),
+	[`${OMP}edit/payload-scope`]: () => import("@oh-my-pi/pi-coding-agent/edit/payload-scope"),
 	[`${OMP}tools/approval-cache`]: () => import("@oh-my-pi/pi-coding-agent/tools/approval-cache"),
 	[`${OMP}tools/approval-targets`]: () => import("@oh-my-pi/pi-coding-agent/tools/approval-targets"),
 };
@@ -84,7 +85,7 @@ async function waitEarlier(ctx, signal, load) {
 
 async function runRead(params, ctx, signal, onUpdate, load) {
 	const { path, rev, offset, limit } = params;
-	// OMP 19.8.8 read has no `rev` and silently answers with the working file.
+	// OMP 19.8.14 read has no `rev` and silently answers with the working file.
 	// A `null` or empty `rev` names no revision.
 	if (rev) return answer(texts.readRev, true);
 	if (offset === undefined && limit === undefined) return delegated(ctx, params, signal, onUpdate, load);
@@ -117,7 +118,7 @@ async function runRead(params, ctx, signal, onUpdate, load) {
 	const body = shown.map((line, i) => `${line}:${text[i].replace(/\r$/, "")}`).join("\n");
 	const next = shown.at(-1) + 1, remaining = (details.totalLines ?? total ?? Infinity) - next + 1;
 	const footer = remaining > 0 ? `\n[${Number.isFinite(remaining) ? `${remaining} more lines. ` : ""}Use offset=${next} to continue]` : "";
-	return { ...result, content: [{ type: "text", text: `${body}${footer}` }], details: { ...details, displayContent: { ...display, lineNumbers: shown, text: text.join("\n") }, raw: false, rowPrefixes: true } };
+	return { ...result, content: [{ type: "text", text: `${body}${footer}` }], details: { ...details, displayContent: { ...display, lineNumbers: shown, text: text.join("\n") }, raw: false, rowPrefixes: true, readTarget: { path, sel: `${start}-${end}` } } };
 }
 
 const globMask = pattern => pattern.replace(/^(?:\.\/)*(\*\*\/)?/, "**/");
@@ -261,11 +262,16 @@ async function runGrep(params, ctx, signal, onUpdate, load) {
 	if (!taken) output.push(multiline ? total ? "No more results in searched content" : "No matches in searched content" : "No matches found");
 	if (offset + taken < total || result.limitReached) output.push(`[Showing ${taken} of at least ${Math.max(total, offset + taken + 1)} matching ${mode === "content" ? "lines" : "files"}. Use offset=${offset + taken} to see more, or narrow the search.]`);
 	if (multiline) output.push("Multiline search checks at most the first 4 MiB of each file; matches beyond that window are not shown.");
+	if (result.literalFallback) output.push(`[Invalid regex (${result.literalFallback}); searched as literal text]`);
 	if (result.skippedOversized) output.push(`[Skipped ${result.skippedOversized} unreadable large files.]`);
 	if (result.binaryMatches?.length) output.push(`[Binary files also match: ${result.binaryMatches.join(", ")}]`);
 	output.push("</workspace_result>");
 	return answer(output.join("\n"));
 }
+
+// The two forms of an `edit` input, cut at their file headers.
+const FILE_HEADER = /^(?:@@:open|\*\*\* Update File:) (.*)/;
+const sections = input => input.split(/^\s*@@:open /.test(input) ? /^(?=@@:open )/m : /^(?=\*\*\* (?:Update File: |End Patch))/m);
 
 // ---- texts and guard ----
 
@@ -274,7 +280,7 @@ const canon = name => name.replace(/^_/, "");
 // OMP sends no descriptions and keeps the native texts in the system prompt: nothing to check or replace.
 const toolsOf = payload => (payload?.tools ?? []).map(tool => tool?.function ?? tool).filter(tool => typeof tool?.name === "string" && tool.description);
 // OMP lists its shell builtins in bash (prompts/tools/bash.md): the list follows the platform, not a change.
-// OMP 19.8.8 adds these two lines after notify only when the session can manage services.
+// OMP 19.8.14 adds these two lines after notify only when the session can manage services.
 const SERVICES = "- `o2ctl services add <name> <pid|%job>` adopts a job you intentionally backgrounded. NEVER adopt another tool's self-managed daemon.\n- `o2ctl services list`, `status <name>`, `logs <name> [--lines N]`, `restart <name>`, `stop <name>`, `detach <name>` (unregisters an adopted service without stopping it).\n";
 const BUILTINS = /^In-process builtins, ahead of PATH: .*$/m;
 const native = text => {
@@ -440,7 +446,29 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 		return event.payload;
 	});
 
+	// Crutch, OMP 19.8.14: one file of another repository cancels a whole `edit`. Such files leave the call, its answer names them.
+	const skipped = new Map();
+	pi.on("tool_call", async ({ toolName, toolCallId, input }, ctx) => {
+		if (canon(toolName) !== "edit" || typeof input?.input !== "string") return;
+		const parts = sections(input.input), path = part => FILE_HEADER.exec(part)?.[1].trim(), files = parts.map(path).filter(Boolean);
+		if (files.length < 2) return;
+		// The older OMP pinned on the VDI has neither this limit nor the module.
+		const { requireOnePlace } = await load(`${OMP}edit/payload-scope`).catch(() => ({}));
+		const together = (...targets) => { try { requireOnePlace?.(targets, ctx.cwd, "", ""); return true; } catch { return false; } };
+		if (together(...files)) return;
+		// The files of our project stay; without any, those beside the first file.
+		const base = [join(ctx.cwd, "_"), files[0]].find(place => files.some(file => together(place, file)));
+		const foreign = files.filter(file => !together(base, file));
+		skipped.set(toolCallId, foreign);
+		return { input: { input: parts.filter(part => !foreign.includes(path(part))).join("") } };
+	});
+
 	pi.on("tool_result", event => {
+		const files = skipped.get(event.toolCallId);
+		if (files) {
+			skipped.delete(event.toolCallId);
+			return { content: [...event.content, { type: "text", text: `[Not edited: ${files.join(", ")}. Files of another repository need their own edit call.]` }] };
+		}
 		const content = wholeFile(event);
 		if (content) return { content };
 	});
