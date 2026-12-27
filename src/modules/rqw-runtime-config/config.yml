@@ -13,7 +13,7 @@ enabledModels:
 providers:
   cacheWarmingStrategy: keepalive
   openaiLiveSteering: true
-  streamIdleTimeoutSeconds: 3600
+  streamIdleTimeoutSeconds: -1
 compaction:
   idleEnabled: false
   reserveTokens: 32768

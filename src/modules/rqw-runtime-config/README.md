@@ -21,7 +21,7 @@ RQW Runtime Config: общие настройки и список моделей
 **Настройки `config.yml`, где важна причина:**
 - `providers.cacheWarmingStrategy: keepalive`: нет сжатия ради кэша при долгом вызове тула. Когда подогрев перестаёт окупаться, кэш может истечь. `providers.cacheWarming` не задан: штатный `idle` греет и в простое. Обычные пороги сжатия не меняются.
 - `providers.openaiLiveSteering: true`: сообщение во время ответа GPT-6 уходит в этот же ответ. Только `openai-codex` и только по WebSocket (`providers.openaiWebsockets`, по умолчанию `auto`).
-- `providers.streamIdleTimeoutSeconds: 3600`: долгое молчаливое размышление не рвётся раньше часа.
+- `providers.streamIdleTimeoutSeconds: -1`: срок молчания родной: 15 минут, у GPT через WebSocket 5. Стоит явно: без строки на Mac осталось бы прежнее число.
 - `compaction.idleEnabled: false`: холодная авточистка после паузы выключена.
 - `compaction.reserveTokens: 32768`: поднимает лимит `turn-prefix` в `soft` и Anthropic `remote` до 16 384, пороги `f400000` и 272k не сдвигает.
 - `compaction.summaryMaxTokens: 32768`: потолок сводки `soft`, нужен моделям с общим бюджетом thinking и output.
