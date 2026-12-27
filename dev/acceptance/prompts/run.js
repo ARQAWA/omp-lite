@@ -107,13 +107,13 @@ await withBroker(root, async env => {
 	for (model of spec.models) {
 		rows = await pool(spec.parallel, cases.flatMap(test => Array.from({ length: spec.repeats }, () => async () => {
 			const dir = mkdtempSync(`${root}/${test.id}-`);
-			return { ...judge(test, await launch(dir, test, spec.files, model, env)), dir };
+			return judge(test, await launch(dir, test, spec.files, model, env));
 		})));
 		if (rows.some(row => row.status !== "ERROR")) break;
 	}
 });
-// The sandbox HOME holds the unpacked natives of OMP, some 160 MB; sessions and events stay.
-rmSync(`${root}/home`, { recursive: true, force: true });
-writeFileSync(`${root}/results.json`, JSON.stringify(rows, null, 1));
-console.log(`${report(model, rows, cases)}\nВремя: ${Math.round((Date.now() - started) / 1000)} с. Логи: ${root}`);
+// Only the result stays: the sandboxes and the logs take some 500 MB.
+rmSync(root, { recursive: true, force: true });
+writeFileSync(`${root}.json`, JSON.stringify(rows, null, 1));
+console.log(`${report(model, rows, cases)}\nВремя: ${Math.round((Date.now() - started) / 1000)} с. Итог: ${root}.json`);
 process.exitCode = rows.every(row => row.status === "PASS") ? 0 : 1;
