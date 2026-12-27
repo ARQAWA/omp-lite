@@ -45,7 +45,7 @@ if (tests) row("bun test dev/tests", tests.code === 0, (tests.err || tests.out).
 
 if (flag("--runtime")) {
 	row(`стоит omp/${version}`, run(["omp", "--version"]).out.trim() === `omp/${version}`);
-	const differs = manifest.files.filter(({ from, to }) => !to.endsWith("stt.windows.json") && (!existsSync(`${home}/${to}`) || !readFileSync(`${repo}/${from}`).equals(readFileSync(`${home}/${to}`)))).map(file => file.to);
+	const differs = manifest.files.filter(({ from, to }) => !/stt\.windows\.json|keybindings\.yml/.test(to) && (!existsSync(`${home}/${to}`) || !readFileSync(`${repo}/${from}`).equals(readFileSync(`${home}/${to}`)))).map(file => file.to);
 	row("файлы рантайма равны репозиторию", !differs.length, differs.join(", "));
 	const left = manifest.remove.filter(path => existsSync(`${home}/${path}`));
 	row("удалённых путей в рантайме нет", !left.length, left.join(", "));

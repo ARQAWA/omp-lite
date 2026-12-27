@@ -2,6 +2,8 @@ import { expect, mock, test } from "bun:test";
 import data from "../../../../src/modules/rqw-harness-interface/compaction-context.json";
 
 mock.module("@oh-my-pi/pi-coding-agent/session/messages", () => ({ operatorTitleText: message => message.attribution === "user" ? message.details?.prompt ?? message.content : undefined }));
+const claude = {};
+mock.module("@oh-my-pi/pi-ai/registry", () => ({ getProviderDefinition: id => id === "anthropic" ? claude : undefined }));
 const { default: compactionContext } = await import("../../../../src/modules/rqw-harness-interface/compaction-context.js");
 
 const TYPE = "omp-lite.compaction-context";
@@ -18,7 +20,7 @@ function setup(branch, options = {}) {
 	const task = { execute: (_id, input) => { spawned.push(input); return execute(); } };
 	const session = { getToolByName: () => task };
 	compactionContext({
-		pi: { AgentRegistry: { global: () => ({ get: () => ({ session }) }) } },
+		pi: { AgentRegistry: { global: () => ({ get: () => ({ session }), list: () => options.agents }) } },
 		on: (name, fn) => handlers[name] = fn,
 		appendEntry: (customType, value) => branch.push({ type: "custom", customType, data: value }),
 	});
@@ -106,4 +108,14 @@ test("a finished turn that waits only for the reader ends quietly", async () => 
 	late.idle = true;
 	await Bun.sleep(0);
 	expect(slow.cancelled).toEqual(["job"]);
+});
+
+test("a Claude compaction request passes the request hooks of its own session, any other Claude request goes as it came", async () => {
+	const agentOf = id => ({ session: { sessionId: id, extensionRunner: { emitBeforeProviderRequest: async (...given) => [id, ...given] } } });
+	setup([], { agents: [{ session: null }, agentOf("s-1"), agentOf("s-2")] });
+	const chat = { sessionId: "s-2", apiKey: "key", signal: "stop" }, compaction = { ...chat, anthropicCompaction: { instructions: "sum up" } };
+	expect(claude.prepareRequest("sonnet", chat)).toEqual({ model: "sonnet", options: chat });
+	const { model, options: { onPayload, ...options } } = claude.prepareRequest("sonnet", compaction);
+	expect([model, options]).toEqual(["sonnet", compaction]);
+	expect(await onPayload?.({ tools: ["read"] }, "sent model")).toEqual(["s-2", { tools: ["read"] }, "sent model", "stop"]);
 });

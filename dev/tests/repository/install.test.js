@@ -12,9 +12,11 @@ test("an install puts the files of the manifest, removes the listed ones and set
 	try {
 		put(join(repo, "a.js"), "new\n");
 		put(join(repo, "c.yml"), "modelRoles:\n  default: harness/model\n  web: harness/web\n");
-		put(join(repo, "install.manifest.json"), JSON.stringify({ files: [{ from: "a.js", to: "extensions/a.js" }], remove: ["extensions/old.js"], config: [{ from: "c.yml" }] }));
+		put(join(repo, "keys.yml"), "app.stt.toggle: alt+w\n");
+		put(join(repo, "install.manifest.json"), JSON.stringify({ files: [{ from: "a.js", to: "extensions/a.js" }, { from: "keys.yml", to: "keybindings.yml" }], remove: ["extensions/old.js"], config: [{ from: "c.yml" }] }));
 		put(join(home, "extensions/old.js"), "old\n");
 		put(join(home, "config.yml"), own);
+		put(join(home, "keybindings.yml"), "app.model.select: ctrl+l\n");
 		installRuntime({ repo, home });
 		// The same install again changes nothing and keeps the old copy.
 		installRuntime({ repo, home });
@@ -22,6 +24,7 @@ test("an install puts the files of the manifest, removes the listed ones and set
 		expect(read(join(home, "extensions/old.js"))).toBe(null);
 		expect(Bun.YAML.parse(read(join(home, "config.yml")))).toEqual({ personalKey: "k", modelRoles: { default: "harness/model", mine: "own/mine", web: "harness/web" } });
 		expect(read(join(home, "config.bak"))).toBe(own);
+		expect(Bun.YAML.parse(read(join(home, "keybindings.yml")))).toEqual({ "app.model.select": "ctrl+l", "app.stt.toggle": "alt+w" });
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

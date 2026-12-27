@@ -1,3 +1,4 @@
+import { getProviderDefinition } from "@oh-my-pi/pi-ai/registry";
 import { operatorTitleText } from "@oh-my-pi/pi-coding-agent/session/messages";
 import data from "./compaction-context.json";
 
@@ -45,6 +46,16 @@ export default function compactionContext(pi) {
 	}
 
 	pi.on("session.compacting", () => ({ prompt: data.prompt, context: data.fidelity }));
+	// Crutch, OMP 19.8.8: Claude's own compaction (agent/src/compaction/anthropic.ts) drops `onPayload` and skips `before_provider_request`. Without the harness edits it is not the chat's prefix and misses its prompt cache.
+	// Not `pi.registerProvider`: its stream takes every Claude request of a subagent in a worker thread to the main thread.
+	getProviderDefinition("anthropic").prepareRequest = (model, options) => {
+		if (!options.anthropicCompaction) return { model, options };
+		const onPayload = (payload, sent) => {
+			const agent = pi.pi.AgentRegistry.global().list().find(({ session }) => session?.sessionId === options.sessionId);
+			return agent?.session.extensionRunner.emitBeforeProviderRequest(payload, sent, options.signal);
+		};
+		return { model, options: { ...options, onPayload } };
+	};
 	// OMP awaits this hook before every request: the record is there from the first step after a compaction and after any resume.
 	pi.on("context", ({ messages }, ctx) => {
 		const summary = messages.findLast(message => message.role === "compactionSummary");

@@ -15,8 +15,10 @@ export function installRuntime({ repo = process.cwd(), home = `${process.env.HOM
 	const config = fragments(root, manifest), merged = merge(existing, config);
 	const personalKeys = Object.keys(existing).filter(k => !(k in config));
 	const nextRaw = `${Bun.YAML.stringify(merged, null, 2).trimEnd()}\n`, backedUp = hadConfig && prevRaw !== nextRaw;
+	const keysPath = join(target, "keybindings.yml"), ownKeys = existsSync(keysPath) && Bun.YAML.parse(read(keysPath));
 
 	copyManifestFiles(root, target, manifest);
+	if (ownKeys) writeFileSync(keysPath, `${Bun.YAML.stringify(merge(ownKeys, Bun.YAML.parse(read(keysPath))), null, 2).trimEnd()}\n`);
 	const removed = [];
 	for (const rel of manifest.remove ?? []) {
 		const dst = join(target, rel);
