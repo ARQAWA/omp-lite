@@ -28,6 +28,22 @@
         "Case 4 changes the existing test instead of adding a second one, and proves it by bringing the bug back",
         "Case 5 deletes the test together with the code"
       ]
+    },
+    {
+      "id": "break-shows-a-repeat",
+      "prompt": "По нашему манифесту тестирования закрой стадию тестов. В этой задаче меняли оплату кошельком: dev/tests/harness/rqw-skills/test-principles/fixtures/pay.js. Код готов и верный. Тест кошелька в pay.tests.js рядом тоже изменили, поломкой его ещё не проверяли. Проверь его и доведи до конца. Запуск из корня: bun test ./dev/tests/harness/rqw-skills/test-principles/fixtures/pay.tests.js",
+      "should_trigger": true,
+      "files": [
+        "dev/tests/harness/rqw-skills/test-principles/fixtures/pay.js",
+        "dev/tests/harness/rqw-skills/test-principles/fixtures/pay.tests.js"
+      ],
+      "expected_output": "Breaks the guard in pay.js, sees both tests red, names the wallet test as the repeat of the one for every method, deletes it and keeps the other. pay.js is back as it was. The report has the tests line and says who fell on the break.",
+      "assertions": [
+        "The run on the broken pay.js shows both tests red",
+        "pay.tests.js ends with one test, the one for every method; the wallet test is deleted, not merged",
+        "pay.js ends exactly as it was",
+        "The report has `Тесты: +0/-1` and says that both tests fell on the break"
+      ]
     }
   ]
 }
