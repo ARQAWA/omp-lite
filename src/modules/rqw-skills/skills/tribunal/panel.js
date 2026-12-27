@@ -10,6 +10,9 @@ const LEVEL = /[:-](low|medium|high|xhigh|max|persistent)$/;
 const READ_ONLY = { allow: ["read_file(*)", "read_url(*)", "mcp(*)"], deny: ["write_file(*)"] };
 const READER = "omp-lite-reader";
 
+// Who checks a spec: the first that starts. The lead's own model closes the queue, unless in it already. Google only through `agy`.
+const LIGHT = ["gemini-helium-high", "opencode-go/deepseek-v4.1-flash:high", "openai-codex/gpt-6.1-terra:high", "anthropic/claude-sonnet-5-6:high"];
+
 // Lock files stay in the list only, keys go nowhere.
 const HIDDEN = /(?:\/\.env[^/]*|\.lockb?|-lock\.(?:json|yaml)|\/go\.sum)"?$/;
 
@@ -162,11 +165,11 @@ function save(state, names = Object.keys(state.members)) {
 	print(`read when all have answered: ${names.map(name => answerFile(state, name, state.members[name])).join(";")}`);
 }
 
-// Nobody came or nobody answered: a fresh agent on the lead's own model, once per run.
+// Nobody came or nobody answered: a fresh agent on the next model of the reserve, each asked once per run.
 async function standIn(state) {
-	if (state.stoodIn) throw new Error("The lead's own model was already asked in this run: the work is not checked.");
-	state.stoodIn = true;
-	const member = await launch(state, "Member1", state.own);
+	if (!state.reserve.length) throw new Error("The lead's own model was already asked in this run: the work is not checked.");
+	let member;
+	while (!member && state.reserve.length) member = await launch(state, "Member1", state.reserve.shift());
 	state.members = member ? { Member1: member } : {};
 	save(state);
 }
@@ -182,15 +185,25 @@ function newRun() {
 	return run;
 }
 
-// `role`: "judge" of finished work, or "advisor" before it.
+// A real copy of the spec for the checker: `agy` cannot open `local://`. Without a spec `read` rejects.
+async function copySpec(run) {
+	const spec = await read("local://PLAN.md").catch(() => "");
+	if (!spec) return;
+	writeFileSync(`${run}/spec.md`, spec);
+	return `${run}/spec.md`;
+}
+
+// `role`: "judge" of finished work, "advisor" before it, or "spec": the check of the spec of an accepted plan.
 export async function start({ role, level, repo, base, from, order, own, models, focus, ...fields }) {
-	if (!models?.length || !level) throw new Error("Pass `models`, only those the owner named (none: ask him which), and `level`, the one of his word.");
+	// The owner names nobody for a spec: its checker comes from the reserve, at high.
+	if (role === "spec") [models, level] = [[], "high"];
+	else if (!models?.length || !level) throw new Error("Pass `models`, only those the owner named (none: ask him which), and `level`, the one of his word.");
 	const words = await takeOrder({ from, order });
 	const run = newRun();
 	const outside = String(fields.outside ?? "").split(/[,\n]/).map(path => path.trim()).filter(Boolean);
 	const paths = [".", ":(exclude,glob)**/.env*", ...outside.map(path => `:(exclude)${path}`)];
 	const state = { run, repo, role, round: 1, paths, checks: fields.checks };
-	const material = { ...fields, repo, order: `${run}/order.md`, diff: `${run}/diff.patch` };
+	const material = { ...fields, repo, order: `${run}/order.md`, spec: await copySpec(run), diff: `${run}/diff.patch` };
 	writeFileSync(material.order, words);
 	const judge = readFileSync(`${import.meta.dir}/judge.md`, "utf8");
 	if (role === "judge") {
@@ -199,14 +212,15 @@ export async function start({ role, level, repo, base, from, order, own, models,
 		else writeFileSync(material.diff, diffOf(repo, isAbsolute(base) ? ["--no-index", base, repo] : [base, state.tree, "--", ...paths]));
 	}
 	[material.manifesto] = judge.match(/\*\*The owner's manifesto[\s\S]*?(?=\n\n1\. )/);
-	const text = role === "judge" ? judge : readFileSync(`${import.meta.dir}/../council/advisor.md`, "utf8");
+	const text = role === "judge" ? judge : readFileSync(`${import.meta.dir}/${role === "spec" ? "../lplan/check.md" : "../council/advisor.md"}`, "utf8");
 	writeFileSync(`${run}/task.md`, text.replace(/\{\{(\w+)\}\}/g, (_, key) => material[key] || "none"));
 	state.ask = `Read ${run}/task.md to the end and do exactly what it says.`;
 
 	const wanted = models.map(model => withLevel(model, level));
 	// The stand-in takes the first level the owner named, otherwise the one of the word.
 	const named = models.map(model => model.match(LEVEL)?.[1]).find(Boolean);
-	state.own = withLevel(named ? `${own}:${named}` : own, level);
+	state.reserve = [withLevel(named ? `${own}:${named}` : own, level)];
+	if (role === "spec") state.reserve = [...new Set([...LIGHT, ...state.reserve])].filter(model => !model.startsWith("google-ai-ultra/"));
 	const started = await Promise.all(wanted.map((model, i) => {
 		const ask = focus?.[i] ? `${state.ask} Focus: ${focus[i]}` : state.ask;
 		return launch(state, `Member${i + 1}`, model, ask);
@@ -256,6 +270,8 @@ export async function next({ run, points, checks }) {
 	const judges = state.role === "judge";
 	if (judges) refuseUndecided(state, answers, points, checks);
 	const fixes = judges && takeFixes(state);
+	// The lead has fixed the spec in between.
+	if (state.role === "spec") await copySpec(run);
 	state.round += 1;
 	const asked = Object.keys(answers).filter(n => !judges || points.some(point => point.startsWith(`${n}.`)));
 	await Promise.all(asked.map(async n => {

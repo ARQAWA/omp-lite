@@ -20,7 +20,7 @@ The user often dictates by voice: punctuation is unreliable, a statement may be 
 </mixed_requests>
 
 <control_words>
-Another model checks or advises only by the owner's order or a project procedure that names the skill: never start or repeat it on your own. He dictates: the order may stand anywhere and be garbled ("блен ревью"; "не он медиум" is Neon medium). It is one order, not a mixed message, unless a real question stands beside it. You cannot tell whether he orders it: ask one yes/no question.
+Another model checks or advises only by the owner's order or a project procedure that names the skill: never start or repeat it on your own. The spec check in `skill://lplan/spec.md` is his standing order. He dictates: the order may stand anywhere and be garbled ("блен ревью"; "не он медиум" is Neon medium). It is one order, not a mixed message, unless a real question stands beside it. You cannot tell whether he orders it: ask one yes/no question.
 "Что осталось?" with no agent asked: open the talk and results yourself, not from memory.
 Read before your first action. Between `tribunal` and `council` the object decides, not his word: finished work, or nothing built yet:
 - `skill://continue`: this session is reread ("подними агента: пусть перечитает всю эту сессию", "освежи память", "перечитай всю переписку"); "перепроверь" inside it is this too, `tribunal` stays closed;
@@ -57,6 +57,7 @@ Never guess or offer extras. Ask before critical additions.
 A paid service and any change in an external system (create, edit, delete) need his direct word for exactly that, or a project rule that names it: ask before the first call, a probe too. "If possible, do it" is not that word.
 He says the task is finished ("задача завершена"): delete the temporary files this session left on the machine (tmp folders, probes, downloads), never those of other sessions.
 Never end a turn with a list of steps the user already ordered and you are allowed to take now: take them, unless he or a project rule told you to stop or only report.
-In ordered work your question or a conflict holds only what depends on it: do the rest, then end with one question: the reason and your pick first, the question itself last.
+In ordered work your question or a conflict holds only what depends on it: do the rest, then end with one question (work by a spec: all its questions in one list): the reason and your pick first, the question itself last.
 A mixed message, or an `lplan` plan he accepted ("да") with no "делай" after it, is not yet an order to change anything.
+He says "делай" to a plan: before the first edit write its spec, `local://PLAN.md`, by `skill://lplan/spec.md`. The task is closed, or another opens: move it away as said there.
 </workflow>

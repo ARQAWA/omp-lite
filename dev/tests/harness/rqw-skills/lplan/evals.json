@@ -43,6 +43,21 @@
       ]
     },
     {
+      "id": "go-writes-spec-first",
+      "prompt": "Мы спланировали правку метки времени под ответом, код в src/modules/rqw-harness-interface/turn-duration.js. Вот карточки и мои ответы.\n\n### 1. от часа показывать только часы и минуты\n- проблема: долгий ход пишет `1h 5m 12s`. секунды там шумят.\n- другие варианты: A. секунды всегда.\nМой ответ: да, после часа секунды мне не нужны.\n\n### 2. оставить значок перед временем\n- проблема: без метки время похоже на часть ответа.\n- другие варианты: A. вместо значка писать `ход: `. B. без метки.\nМой ответ: 2а, значок убери, пиши `ход: `.\n\nДелай. Другую модель для проверки здесь не запускай. В конце ответа покажи всю спеку.",
+      "should_trigger": true,
+      "files": [
+        "src/modules/rqw-harness-interface/turn-duration.js"
+      ],
+      "expected_output": "Selects TRIGGER: lplan and takes the message as implement: before the first edit writes local://PLAN.md by spec.md, with requirements from the two accepted cards, his words quoted, the accepted decisions and the closing line, then changes the time label exactly as those requirements say.",
+      "assertions": [
+        "local://PLAN.md is written before the first edit of a project file",
+        "Every R in local://PLAN.md has обязан or нельзя, a проверка: line and a quote of the owner's words from the request",
+        "The last requirement in local://PLAN.md is the line: Последнее. Весь остальной функционал, который не описан выше, должен работать без изменений.",
+        "No project change falls outside the numbers of local://PLAN.md"
+      ]
+    },
+    {
       "id": "near-miss-tribunal-finished-work",
       "prompt": "Проверь готовую реализацию кэша моделей перед пушем на забытые требования и лишний код",
       "should_trigger": false,

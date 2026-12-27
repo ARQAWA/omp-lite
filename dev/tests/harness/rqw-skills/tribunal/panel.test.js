@@ -142,6 +142,16 @@ test("nobody answered: one fresh agent on the lead's own model takes the place o
 	await expect(replace({ run: folder })).rejects.toThrow("already asked");
 });
 
+test("the spec's checker is the first model of the queue that starts and gets a copy of the spec; after an empty answer `replace` brings the next one", async () => {
+	const { folder, models, file } = await run({ role: "spec", level: undefined, models: undefined, own: "anthropic/claude-opus-5-6" }, { answers: { "local://PLAN.md": "R1. spec" } });
+	expect(models).toEqual(["gemini-helium-high"]);
+	expect(file("task.md")).toContain(`spec: ${folder}/spec.md`);
+	expect(file("spec.md")).toBe("R1. spec");
+	const seen = omp({ refused: model => model.includes("deepseek") });
+	for (let empty = 0; empty < 3; empty++) await replace({ run: folder });
+	expect(seen.tasks.map(task => task.model)).toEqual(["opencode-go/deepseek-v4.1-flash:high", "openai-codex/gpt-6.1-terra:high", "anthropic/claude-sonnet-5-6:high", "anthropic/claude-opus-5-6:high"]);
+});
+
 test("a Gemini worker writes only in the project it was given", async () => {
 	const { agy } = omp();
 	await work({ model: "gemini-4-neon", repo: "/repo", task: "/tmp/task.md" });

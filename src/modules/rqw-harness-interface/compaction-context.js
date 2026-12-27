@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { getProviderDefinition } from "@oh-my-pi/pi-ai/registry";
+import { resolveLocalRoot } from "@oh-my-pi/pi-coding-agent/internal-urls/local-root";
 import { operatorTitleText } from "@oh-my-pi/pi-coding-agent/session/messages";
 import data from "./compaction-context.json";
 
@@ -69,7 +72,8 @@ export default function compactionContext(pi) {
 		if (!content) {
 			const past = branch.slice(0, at), talk = talkOf(past.slice(past.findLastIndex(entry => entry.type === "reset_boundary") + 1));
 			const { whole, text } = render(talk);
-			content = data.context.replace("{reader}", () => whole ? "" : data.reader).replace("{talk}", () => text);
+			const spec = existsSync(join(resolveLocalRoot(ctx.sessionManager), "PLAN.md"));
+			content = data.context.replace("{spec}", () => spec ? data.spec : "").replace("{reader}", () => whole ? "" : data.reader).replace("{talk}", () => text);
 			// An idle agent (input predictions, a manual /compact) gets the same text; the copy, the screen line and the reader wait for its first working request.
 			if (!ctx.isIdle()) {
 				pi.appendEntry(TYPE, { compaction, content });

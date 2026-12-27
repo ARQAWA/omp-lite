@@ -1,9 +1,15 @@
-import { expect, mock, test } from "bun:test";
+import { afterAll, expect, mock, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import data from "../../../../src/modules/rqw-harness-interface/compaction-context.json";
 
 mock.module("@oh-my-pi/pi-coding-agent/session/messages", () => ({ operatorTitleText: message => message.attribution === "user" ? message.details?.prompt ?? message.content : undefined }));
 const claude = {};
 mock.module("@oh-my-pi/pi-ai/registry", () => ({ getProviderDefinition: id => id === "anthropic" ? claude : undefined }));
+const local = mkdtempSync(join(tmpdir(), "compaction-test-"));
+afterAll(() => rmSync(local, { recursive: true, force: true }));
+mock.module("@oh-my-pi/pi-coding-agent/internal-urls/local-root", () => ({ resolveLocalRoot: session => join(local, session.getSessionId()) }));
 const { default: compactionContext } = await import("../../../../src/modules/rqw-harness-interface/compaction-context.js");
 
 const TYPE = "omp-lite.compaction-context";
@@ -118,4 +124,12 @@ test("a Claude compaction request passes the request hooks of its own session, a
 	const { model, options: { onPayload, ...options } } = claude.prepareRequest("sonnet", compaction);
 	expect([model, options]).toEqual(["sonnet", compaction]);
 	expect(await onPayload?.({ tools: ["read"] }, "sent model")).toEqual(["s-2", { tools: ["read"] }, "sent model", "stop"]);
+});
+
+test("after a compaction the record tells the agent to open the spec only when there is one", () => {
+	const record = () => setup([user(1, "a"), compaction(8, "c1")]).send([summary(8)])[1].content;
+	expect(record()).not.toContain("local://PLAN.md");
+	mkdirSync(join(local, "sid-1"));
+	writeFileSync(join(local, "sid-1/PLAN.md"), "R1");
+	expect(record()).toContain("read local://PLAN.md");
 });

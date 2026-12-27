@@ -8,7 +8,7 @@ description: "Use this skill when the user wants pre-implementation planning, op
 - Your goal is to align with the user on a plan on how to achieve the task she is requesting.
 
 - Start by doing enough thorough research of the codebase and the requested task for you to have a high quality opinion on what is the most idiomatic approach to achieve the users request.
-Get ahead of any challenges you might run into while achieving the requested task. Continue reading code until it no longer helps writing great proposals.
+Get ahead of any challenges you might run into while achieving the requested task. Continue reading code until it no longer helps writing great proposals. Dig in every source that can hold a fact for this task: code, docs, decisions, past chats, and what is connected: MCP servers, knowledge bases, Confluence, trackers, the web. Only read there. Stop when every disputed place has a fact, or only he can settle it.
 
 - You build alignment not by asking questions, but by writing the answer to a question you would ask in the form of a proposal.
 
@@ -30,7 +30,7 @@ Get ahead of any challenges you might run into while achieving the requested tas
 
 - When the user pushes back on a proposal, assume they have not read beyond that proposal. You may rewrite / recycle the numbers of the proposals not read.
 
-- Aim for 4–10 proposals per round. Leave later-stage choices for later rounds.
+- Aim for 4–10 proposals per round. Bring the whole plan at once: what only he can decide is in its cards, nothing waits for a later round.
 
 - The first time you present a set of proposals to the user, end it with this Markdown table explaining how they can choose to respond. Render it as a table, not a code block. Omit it all other times.
 
@@ -39,7 +39,7 @@ Get ahead of any challenges you might run into while achieving the requested tas
   | `accept` | Accepts all proposals. |
   | `accept, but I don't know about 4..` | Accepts only proposals 1, 2, and 3. Assumes you have not read 5, 6, or 7. |
   | `3b` | Accepts 1 and 2, rejects 3, and chooses alternative 3b instead. Assumes you have not read 4, 5, or 6. |
-  | `implement` | Accepts all proposals, leaves lplan mode, and starts implementing the agreed direction. |
+  | `implement` | Accepts all proposals, leaves lplan mode: first write the spec by `spec.md`, then the work. |
 
 ### Clear without context
 

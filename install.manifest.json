@@ -40,6 +40,8 @@
 		{ "from": "src/modules/rqw-skills/skills/continue/SKILL.md", "to": "skills/continue/SKILL.md" },
 		{ "from": "src/modules/rqw-skills/prompts/continue.md", "to": "prompts/continue.md" },
 		{ "from": "src/modules/rqw-skills/skills/lplan/SKILL.md", "to": "skills/lplan/SKILL.md" },
+		{ "from": "src/modules/rqw-skills/skills/lplan/spec.md", "to": "skills/lplan/spec.md" },
+		{ "from": "src/modules/rqw-skills/skills/lplan/check.md", "to": "skills/lplan/check.md" },
 		{ "from": "src/modules/rqw-skills/skills/lplan/fallback-render.html", "to": "skills/lplan/fallback-render.html" },
 		{ "from": "src/modules/rqw-skills/skills/lplan/scripts/render.js", "to": "skills/lplan/scripts/render.js" },
 		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md", "to": "skills/rqw-skill-design/SKILL.md" },
