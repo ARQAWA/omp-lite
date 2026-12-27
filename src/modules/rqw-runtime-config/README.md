@@ -33,9 +33,12 @@ RQW Runtime Config: общие настройки и список моделей
 - `todo.remindersMax: 0`: толчка про незаконченные пункты в конце хода нет. Подсказки посреди хода и тул `todo` остаются.
 - `claudeResets` и `codexResets` стоят `"no"`: сохранённые сбросы лимитов не тратятся.
 - `secrets.enabled: "off"`: скрытие вставленных секретов, `@s:` и блок `<redacted-content>` выключены.
+- `ttsr.builtinRules: false`: OMP не подсовывает агенту свои правила стиля Go, Rust и TypeScript. Правила из `rules/` действуют.
 - `claude`, `claude-md`, `claude-plugins` в `disabledProviders`: обвязка Claude Code выключена (`.claude/`, `~/.claude/`, `CLAUDE.md`, плагины). Модели Claude и вход в подписку Anthropic работают.
 
 **Хуки:** `session_start` собирает списки только из провайдеров со входом и подписывается на три источника: каталог (`subscribeMirror`), ограничения `perCall` (`onLayersChange`), `/login` и `/logout` (`onGeneration`: каталог тогда не меняется, зеркало молчит). `session_shutdown` снимает все три подписки.
+
+**Костыль:** список и пороги идут через внутренние импорты OMP (`config/model-settings`, `session/context-settings`, `task/settings`): штатные настройки не умеют ни исключений из списка, ни порога по окну. Сторож: `contract.json`.
 
 **Установка:** по [INSTALL.md](../../../INSTALL.md). Секретов нет.
 

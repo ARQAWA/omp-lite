@@ -34,11 +34,10 @@ function render(talk) {
 
 export default function compactionContext(pi) {
 	let reader;
-	// Crutch, OMP 19.8.8: the extension API can neither call `task` nor see an active /goal. Files: sdk.ts, registry/agent-registry.ts, session/agent-session.ts, task/index.ts.
-	const sessionOf = ctx => pi.pi.AgentRegistry.global().get(ctx.agent.id)?.session;
 	async function read(ctx, compaction) {
 		if (reader) ctx.cancelAsyncJob(reader);
-		const task = sessionOf(ctx)?.getToolByName("task");
+		// Crutch, OMP 19.8.8: the extension API cannot call `task`. Files: sdk.ts, registry/agent-registry.ts, session/agent-session.ts, task/index.ts.
+		const task = pi.pi.AgentRegistry.global().get(ctx.agent.id)?.session?.getToolByName("task");
 		const result = await task?.execute(`left-${compaction}`, { agent: "omp-lite-left", name: "WhatIsLeft", task: data.task.replace("{session}", ctx.sessionManager.getSessionId()) }).catch(error => ({ content: [{ text: String(error) }] }));
 		reader = result?.details?.async?.jobId;
 		if (reader && ctx.isIdle()) ctx.cancelAsyncJob(reader); // the turn ended while the task was starting
@@ -78,6 +77,6 @@ export default function compactionContext(pi) {
 		const jobs = ctx.getAsyncJobSnapshot();
 		if (!awaitingAsyncWork || !jobs || !ctx.isIdle()) return;
 		const left = [...jobs.running.map(job => job.id), ...jobs.delivery.pendingJobIds];
-		if (left.length === 1 && left[0] === reader && !sessionOf(ctx)?.getGoalModeState()?.enabled) ctx.abort();
+		if (left.length === 1 && left[0] === reader && ctx.sessionModes?.getState().goal.status !== "active") ctx.abort();
 	});
 }

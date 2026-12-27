@@ -16,13 +16,13 @@ function setup(branch, options = {}) {
 	const { kind = "main", execute = async () => ({ details: { async: { jobId: "job" } } }) } = options;
 	const handlers = {}, notes = [], spawned = [], cancelled = [], ended = [];
 	const task = { execute: (_id, input) => { spawned.push(input); return execute(); } };
-	const session = { getToolByName: () => task, getGoalModeState: () => options.goal };
+	const session = { getToolByName: () => task };
 	compactionContext({
 		pi: { AgentRegistry: { global: () => ({ get: () => ({ session }) }) } },
 		on: (name, fn) => handlers[name] = fn,
 		appendEntry: (customType, value) => branch.push({ type: "custom", customType, data: value }),
 	});
-	const ctx = { agent: { id: "Main", kind }, isIdle: () => Boolean(options.idle), abort: () => ended.push("turn"), getAsyncJobSnapshot: () => options.jobs, cancelAsyncJob: id => cancelled.push(id), ui: { notify: text => notes.push(text) }, sessionManager: { getSessionId: () => "sid-1", getBranch: () => [...branch] } };
+	const ctx = { agent: { id: "Main", kind }, sessionModes: { getState: () => ({ goal: { status: options.goal } }) }, isIdle: () => Boolean(options.idle), abort: () => ended.push("turn"), getAsyncJobSnapshot: () => options.jobs, cancelAsyncJob: id => cancelled.push(id), ui: { notify: text => notes.push(text) }, sessionManager: { getSessionId: () => "sid-1", getBranch: () => [...branch] } };
 	return { handlers, notes, spawned, cancelled, ended, send: messages => handlers.context({ messages }, ctx)?.messages, end: event => handlers.agent_end(event, ctx) };
 }
 
@@ -97,7 +97,7 @@ test("a finished turn that waits only for the reader ends quietly", async () => 
 		return ended.length > before;
 	};
 	expect([quiet(["job"]), quiet([], { pending: ["job"] })]).toEqual([true, true]);
-	const open = [quiet(["job", "worker"]), quiet(["job"], { pending: ["worker"] }), quiet(["worker"]), quiet(["job"], { goal: { enabled: true } }), quiet(["job"], { idle: false }), quiet(["job"], { awaitingAsyncWork: false }), quiet(["job"], { jobs: null })];
+	const open = [quiet(["job", "worker"]), quiet(["job"], { pending: ["worker"] }), quiet(["worker"]), quiet(["job"], { goal: "active" }), quiet(["job"], { idle: false }), quiet(["job"], { awaitingAsyncWork: false }), quiet(["job"], { jobs: null })];
 	expect(open).toEqual(open.map(() => false));
 	expect(cancelled).toEqual([]);
 	// The turn ended while the task was starting: nothing would hold its report back, so this reader goes.

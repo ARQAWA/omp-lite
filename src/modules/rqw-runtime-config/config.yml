@@ -195,6 +195,8 @@ startup:
   checkUpdate: false
 lsp:
   enabled: false
+ttsr:
+  builtinRules: false
 claudeResets:
   autoRedeem5h: "no"
   autoRedeemWeekly: "no"

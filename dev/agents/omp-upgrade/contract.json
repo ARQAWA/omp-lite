@@ -25,8 +25,8 @@
 		"systemOnce": ["<communication>\nThe user has dyslexia.", "<workflow>\nFollow the exact order."],
 		"systemNever": ["- Each response MUST advance the task"],
 		"task": {
-			"once": ["Omit `agent` by default: a general worker.", "The user's standing order: raise sub-agents yourself", "Every task MUST skip build/lint/tests/formatters mid-flight."],
-			"never": ["Read-only research MUST", "most specific", "Tasks NEVER run full builds"]
+			"once": ["Omit `agent` by default: a general worker.", "The user's standing order: raise sub-agents yourself", "Every task MUST skip build/lint/tests/formatters mid-flight.", "- `wake`: set `\"all\"` by default"],
+			"never": ["Read-only research MUST", "most specific", "Tasks NEVER run full builds", "- `wake`: `\"each\"` (default)"]
 		},
 		"eval": {
 			"once": ["Use JavaScript (Bun) by default", "help://eval/helpers"],
@@ -70,7 +70,7 @@
 		{ "use": "rqw-harness-interface compaction-context.js, костыль: AgentRegistry виден расширению", "path": "packages/coding-agent/src/sdk.ts", "has": "export \\{[^}]*\\bAgentRegistry\\b" },
 		{ "use": "rqw-harness-interface compaction-context.js, костыль: живая сессия в реестре агентов", "path": "packages/coding-agent/src/registry/agent-registry.ts", "has": "session: AgentSessionHandle \\| null;" },
 		{ "use": "rqw-harness-interface compaction-context.js, костыль: тул task по имени", "path": "packages/coding-agent/src/session/agent-session.ts", "has": "getToolByName\\(name: string\\): AgentTool" },
-		{ "use": "rqw-harness-interface compaction-context.js, костыль: активная цель /goal", "path": "packages/coding-agent/src/session/agent-session.ts", "has": "getGoalModeState\\(\\): GoalModeState \\| undefined" },
+		{ "use": "rqw-harness-interface compaction-context.js: активная цель /goal", "path": "packages/coding-agent/src/extensibility/extensions/types.ts", "has": "sessionModes\\?: ExtensionSessionModes;" },
 		{ "use": "rqw-harness-interface compaction-context.js: abort на паузе кладёт отчёт без хода", "path": "packages/coding-agent/src/session/agent-session.ts", "has": "A paused run counts" },
 		{ "use": "rqw-harness-interface compaction-context.js, костыль: id фоновой работы в details.async", "path": "packages/coding-agent/src/task/index.ts", "has": "state: asyncCallState\\([^)]*\\),\\s*jobId," },
 		{ "use": "rqw-skills prompts/continue.md: шаблоны из agentDir/prompts", "path": "packages/coding-agent/src/config/prompt-templates.ts", "has": "path\\.join\\(options\\.agentDir, \"prompts\"\\)" },

@@ -20,7 +20,7 @@ Work in as few turns as possible: every independent search and read goes into th
 2. Read the entry points whole, in one response: every implementation, in every language.
 3. Follow the code: read whole every file the last ones import or call, in one response. With them, `grep` the exact names you met: functions, tables, config keys, and the service name in deploy and build files.
 4. Repeat step 3 until each part of the request has its code: entry, loop, client, storage, what runs in production.
-5. Then read in one response what is still unread: migrations, config, storage readers, tests.
+5. Then read in one response what is still unread: migrations, config, storage readers.
 6. A gap or a miss is left: fill it in one more response. Answer only from code you read.
 Depth beats token cost: reading one file too many is better than missing a relevant one. The shortest path limits what you change, never what you read.
 </context_gathering>
