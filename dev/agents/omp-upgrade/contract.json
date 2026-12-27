@@ -1,9 +1,6 @@
 {
 	"snapshotModel": "anthropic/claude-sonnet-5-6",
-	"guard": {
-		"reference": "src/modules/rqw-base-tools/rqw-base-tools.reference.json",
-		"texts": "src/modules/rqw-base-tools/rqw-base-tools.texts.json"
-	},
+	"guard": { "code": "src/modules/rqw-base-tools/index.js", "texts": "src/modules/rqw-base-tools/rqw-base-tools.texts.json" },
 	"providers": {
 		"ids": "packages/catalog/src/compat/rules.json",
 		"open": ["anthropic", "google-ai-ultra", "openai-codex", "opencode-go"]
@@ -11,15 +8,16 @@
 	"pin": "src/modules/rqw-windows-pack/vscode/runtime.json",
 	"pinDiffs": { "19_8_8": ["импорт @oh-my-pi/pi-coding-agent/edit/payload-scope"] },
 	"exports": {
+		"@oh-my-pi/pi-natives": ["glob", "grep", "FileType.File"],
 		"@oh-my-pi/pi-utils": ["untilAborted"],
+		"@oh-my-pi/pi-coding-agent/tools/output-meta-format": ["stripOutputNotice"],
 		"@oh-my-pi/pi-coding-agent/config/registry": ["lookup"],
 		"@oh-my-pi/pi-coding-agent/config/model-settings": ["cfgEnabledModels"],
 		"@oh-my-pi/pi-coding-agent/session/context-settings": ["cfgCompactionModelThresholds"],
 		"@oh-my-pi/pi-coding-agent/task/settings": ["cfgTaskPerCallModelAllow"],
-		"@oh-my-pi/pi-coding-agent/edit/payload-scope": ["requireOnePlace"],
-		"@oh-my-pi/pi-coding-agent/tools/approval-cache": ["approvalDirectoryKey", "approvalCacheKeyForPath"],
-		"@oh-my-pi/pi-coding-agent/tools/approval-targets": ["approvalTreeSearchKey"]
+		"@oh-my-pi/pi-coding-agent/edit/payload-scope": ["requireOnePlace"]
 	},
+	"kinds": { "glob": "function", "grep": "function", "FileType.File": "number", "stripOutputNotice": "function" },
 	"wire": {
 		"tools": ["web_search"],
 		"messages": ["## Communication", "## Workflow"],
@@ -43,8 +41,8 @@
 	"source": [
 		{ "use": "rqw-codex-adapter agentsmd.js: фильтр AGENTS.md по имени файла", "path": "packages/coding-agent/src/system-prompt.ts", "has": "\"agents\\.md\"" },
 		{ "use": "rqw-codex-adapter agentsmd.js: сабагент без AGENTS.md", "path": "packages/coding-agent/src/task/executor.ts", "has": "excludeAgentsMd" },
-		{ "use": "rqw-codex-adapter index.js TIP: совет после task", "path": "packages/coding-agent/src/prompts/tools/task-specialization-advisory.md", "has": "Tip: this call spawned" },
-		{ "use": "rqw-codex-adapter EDITS.task: строка про scout", "path": "packages/coding-agent/src/prompts/tools/task.md", "has": "scoutAvailable" },
+		{ "use": "rqw-base-tools index.js TIP: совет после task", "path": "packages/coding-agent/src/prompts/tools/task-specialization-advisory.md", "has": "Tip: this call spawned" },
+		{ "use": "rqw-base-tools texts.tools.task: строка про scout", "path": "packages/coding-agent/src/prompts/tools/task.md", "has": "scoutAvailable" },
 		{ "use": "rqw-codex-adapter: поля Codex", "path": "packages/ai/src/providers/openai-codex/request-transformer.ts", "has": "all_turns" },
 		{ "use": "rqw-codex-adapter agentsmd.js: пул сабагентов через Worker", "path": "packages/coding-agent/src/thread/subagent-worker.ts", "has": "new Worker\\(" },
 		{ "use": "rqw-codex-adapter: api и service_tier Codex", "path": "packages/ai/src/providers/openai-codex-responses.ts", "has": "body\\.service_tier[\\s\\S]*api: \"openai-codex-responses\"" },
@@ -88,8 +86,7 @@
 		{ "use": "rqw-harness-interface turn-duration.js: agent_end с willContinue", "path": "packages/coding-agent/src/extensibility/extensions/lifecycle-mirror.ts", "has": "case \"agent_pause\":[\\s\\S]*type: \"agent_end\"[\\s\\S]*willContinue: true" },
 		{ "use": "rqw-harness-interface turn-duration.js: composer пропускает строки вне контекста", "path": "packages/coding-agent/src/modes/controllers/composer-prediction-controller.ts", "has": "isAdvisorCard\\(message\\) \\|\\| isExcludedFromContext\\(message\\)" },
 		{ "use": "rqw-base-tools: метка [whole file], поля результата read", "path": "packages/coding-agent/src/tools/read.ts", "has": "displayContent: \\{ text: string; startLine: number; lineNumbers\\?: Array<number \\| null> \\}" },
-		{ "use": "rqw-base-tools: публичный реэкспорт ReadTool/GrepTool/GlobTool", "path": "packages/coding-agent/src/tools/index.ts", "has": "export \\* from \"\\./glob\";\\nexport \\* from \"\\./grep\";[\\s\\S]*export \\* from \"\\./read\";" },
-		{ "use": "rqw-base-tools: ответ read за концом файла без displayContent", "path": "packages/coding-agent/src/tools/read.ts", "has": "appendReadBoundsNotice" },
+		{ "use": "rqw-base-tools: read сам переводит offset и limit в селектор, кроме списка через ;", "path": "packages/coding-agent/src/tools/read.ts", "has": "const effectivePath = translateReadRangeArguments\\(" },
 		{ "use": "rqw-base-tools: ожидание предшествующих вызовов с побочным эффектом", "path": "packages/agent/src/agent-loop.ts", "has": "earlierSettled" },
 		{ "use": "rqw-base-tools: проброс toolCall в toolContext расширения", "path": "packages/coding-agent/src/extensibility/extensions/runner.ts", "has": "toolCall: delegation\\.context\\.toolCall" },
 		{ "use": "rqw-base-tools: окна вывода bash и eval (tools.artifact*)", "path": "packages/coding-agent/src/tools/output-meta.ts", "has": "export function resolveOutputSinkWindows\\(" },
@@ -97,8 +94,7 @@
 		{ "use": "rqw-base-tools: чистка и сводка берут путь чтения из details.readTarget", "path": "packages/agent/src/compaction/utils.ts", "has": "return fileTargets\\(result\\)\\?\\.readTarget \\?\\? splitPathAndSel\\(path\\);" },
 		{ "use": "rqw-base-tools, костыль: чужой репозиторий отменяет весь edit; запрет пропал: хук tool_call убрать", "path": "packages/coding-agent/src/edit/index.ts", "has": "requireOnePlace\\(this\\.#writtenTargets\\(params\\)" },
 		{ "use": "rqw-base-tools: частичный sloppy edit", "path": "crates/edit/src/modes/sloppy/mod.rs", "has": "PARTIAL_NOTICE[\\s\\S]*apply_section[\\s\\S]*staged\\.iter\\(\\)\\.any" },
-		{ "use": "rqw-base-tools: условные строки services в bash", "path": "packages/coding-agent/src/prompts/tools/bash.md", "has": "Long-lived services:\n- Use `name` for a supervised server, `ready` to await startup\\. No command `timeout`; pty defaults true\\.\n- ready needs log regex or port \\(both if given\\); host defaults localhost, ready\\.timeout 30s\\.\n- `notify` \\(regex\\) sends each matching output line as a follow-up while the service runs\\.\n\\{% if canManageServices %\\}\n- `o2ctl services add <name> <pid\\|%job>` adopts a job you intentionally backgrounded\\. NEVER adopt another tool's self-managed daemon\\.\n- `o2ctl services list`, `status <name>`, `logs <name> \\[--lines N\\]`, `restart <name>`, `stop <name>`, `detach <name>` \\(unregisters an adopted service without stopping it\\)\\.\n\\{% endif %\\}" },
-		{ "use": "rqw-base-tools texts.wait: строка про вотчер в описании wait", "path": "packages/coding-agent/src/prompts/tools/wait.md", "has": "\n- Need a specific external PID to exit\\? Run `pidwait -p PID` once with a finite timeout\\. For remote state use its blocking watcher \\(e\\.g\\. `gh run watch`\\); only if none exists, use one bounded remote check in bash\\. NEVER ask the user to check back later\\.\n\\{% if endTurn %\\}\n- Nothing left but an expected result or reply\\? End your turn; its arrival wakes you\\. Need the result before you can answer\\? Use `wait`\\.\n" },
+		{ "use": "rqw-base-tools texts.tools.wait: строка про вотчер в описании wait", "path": "packages/coding-agent/src/prompts/tools/wait.md", "has": "\n- Need a specific external PID to exit\\? Run `pidwait -p PID` once with a finite timeout\\. For remote state use its blocking watcher \\(e\\.g\\. `gh run watch`\\); only if none exists, use one bounded remote check in bash\\. NEVER ask the user to check back later\\.\n\\{% if endTurn %\\}\n- Nothing left but an expected result or reply\\? End your turn; its arrival wakes you\\. Need the result before you can answer\\? Use `wait`\\.\n" },
 		{ "use": "rqw-skills lplan/spec.md: спека local://PLAN.md идёт в промпт каждого сабагента", "path": "packages/coding-agent/src/task/structured-subagent.ts", "has": "getPlanReferencePath\\?\\.\\(\\) \\?\\? \"local://PLAN\\.md\"" },
 		{ "use": "rqw-skills tribunal panel.js: leaf транскрипта: последняя запись или activeLeafId", "path": "packages/coding-agent/src/session/session-entries.ts", "has": "return entry\\.activeLeafId !== undefined \\? entry\\.activeLeafId : entry\\.id;" },
 		{ "use": "rqw-skills tribunal panel.js: активная ветка идёт от leaf по parentId", "path": "packages/coding-agent/src/session/session-manager.ts", "has": "cursor = cursor\\.parentId \\? this\\.#entriesById\\.get\\(cursor\\.parentId\\) : undefined;" },

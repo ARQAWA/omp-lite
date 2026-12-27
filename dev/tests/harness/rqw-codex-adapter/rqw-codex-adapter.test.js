@@ -40,29 +40,6 @@ function load(omp = { settings: {} }) {
 	return { hooks, tool };
 }
 
-test("task: our delegation order stands in the description once, the stock push to scout goes", () => {
-	const description = "Spawn `tasks[]` concurrently.\n\n# Inputs\n- `agent`: most specific, inside each `tasks[]` item, NEVER at the top level.\n  - Read-only research MUST use `scout` only when files unknown.\n- `context`: shared.\n  - Prefer one agent.";
-	// Only this form has the `wake` field.
-	const flat = { name: "_task", description, input_schema: { properties: { wake: {} } } };
-	const nested = { type: "function", function: { name: "task", description } };
-	const other = { name: "read", description };
-	for (let turn = 0; turn < 3; turn++) load().hooks.before_provider_request({ payload: { tools: [flat, nested, other] } }, {});
-	for (const text of [flat.description, nested.function.description]) {
-		expect(text.split("raise sub-agents yourself")).toHaveLength(2);
-		expect(text).not.toContain("MUST use `scout`");
-		expect(text).toEndWith("\n  - Prefer one agent.");
-	}
-	expect([flat, nested.function].map(tool => tool.description.split("- `wake`: set").length - 1)).toEqual([1, 0]);
-	expect(other.description).toBe(description);
-});
-
-test("eval: direct agent() and workpool() calls are blocked, other code runs", () => {
-	const guard = load().hooks.tool_call;
-	for (const code of ['await agent("read")', "workpool ()"]) expect(guard({ toolName: "_eval", input: { code } })).toMatchObject({ block: true });
-	expect(guard({ toolName: "eval", input: { code: "print(2 + 2)" } })).toBeUndefined();
-	expect(guard({ toolName: "read", input: { code: "agent()" } })).toBeUndefined();
-});
-
 test("a Codex request gets our transport fields, Luna goes with priority, another provider's request stays", () => {
 	const payload = { tools: [], reasoning: { effort: "high" } };
 	const send = (api, id) => load().hooks.before_provider_request({ payload }, { model: { api, id } });

@@ -10,7 +10,6 @@ export const read = path => readFileSync(path, "utf8");
 export const json = path => JSON.parse(read(path));
 export const contract = json(`${HERE}/../contract.json`);
 export const arg = (name, fallback) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : fallback);
-const TOOLS = { read: "ReadTool", grep: "GrepTool", glob: "GlobTool" };
 
 export function run(cmd, { cwd, env, timeout = 180_000 } = {}) {
 	const done = Bun.spawnSync({ cmd, cwd, env: { ...process.env, ...env }, ...(timeout ? { timeout } : {}), stdout: "pipe", stderr: "pipe" });
@@ -246,13 +245,10 @@ async function snapAsync(bin, agent, name, { native = false, extensions = [], en
 }
 
 const bare = name => String(name).replace(/^_/, "");
-/** Tools of a provider request in the flat or nested `function` shape: name -> description and fields. */
+/** Tools of a provider request in the flat or nested `function` shape: name -> description and schema. */
 export function toolsOf(payload) {
 	const list = (payload?.tools ?? []).map(tool => tool?.function ?? tool);
-	return Object.fromEntries(list.filter(tool => typeof tool?.name === "string").map(tool => {
-		const schema = tool.parameters ?? tool.input_schema ?? {};
-		return [bare(tool.name), { description: String(tool.description ?? ""), fields: Object.keys(schema.properties ?? {}).sort().join() }];
-	}));
+	return Object.fromEntries(list.filter(tool => typeof tool?.name === "string").map(tool => [bare(tool.name), { description: String(tool.description ?? ""), schema: JSON.stringify(tool.parameters ?? tool.input_schema, null, 1) }]));
 }
 const count = (text, part) => text.split(part).length - 1;
 export const systemText = payload => [
@@ -279,21 +275,13 @@ export function wire(payload, row) {
 	}
 }
 
-// As the guard of rqw-base-tools compares: platform builtins and mode-dependent services are not a change.
-const SERVICES = "- `o2ctl services add <name> <pid|%job>` adopts a job you intentionally backgrounded. NEVER adopt another tool's self-managed daemon.\n- `o2ctl services list`, `status <name>`, `logs <name> [--lines N]`, `restart <name>`, `stop <name>`, `detach <name>` (unregisters an adopted service without stopping it).\n";
-const SERVICE_SECTION = "Long-lived services:\n- Use `name` for a supervised server, `ready` to await startup. No command `timeout`; pty defaults true.\n- ready needs log regex or port (both if given); host defaults localhost, ready.timeout 30s.\n- `notify` (regex) sends each matching output line as a follow-up while the service runs.\n";
-export const native = text => {
-	text = String(text).replace(/^In-process builtins, ahead of PATH: .*$/m, "");
-	return (text.startsWith("Persistent bash") ? text.replace(SERVICE_SECTION + SERVICES, SERVICE_SECTION) : text).trim();
-};
-
 /** Imports of OMP packages in the shipped .js files: specifier -> names. */
-function imports(repo, manifest, reference) {
+function imports(repo, manifest) {
 	const found = {}, add = (spec, names) => (found[spec] = [...new Set([...(found[spec] ?? []), ...names])]);
 	for (const { from } of manifest.files.filter(file => file.from.endsWith(".js"))) {
 		const text = read(`${repo}/${from}`);
 		for (const [, names, spec] of text.matchAll(/import\s*\{([^}]+)\}\s*from\s*"(@oh-my-pi\/[^"]+)"/g)) add(spec, names.split(",").map(name => name.trim().split(/\s+as\s+/)[0]).filter(Boolean));
-		for (const [, spec] of text.matchAll(/import\("(@oh-my-pi\/[^"]+)"\)/g)) add(spec, spec.endsWith("pi-natives") ? Object.keys(reference.engine) : spec.endsWith("output-meta-format") ? Object.keys(reference.notice ?? {}) : contract.exports[spec] ?? []);
+		for (const [, spec] of text.matchAll(/import\("(@oh-my-pi\/[^"]+)"\)/g)) add(spec, contract.exports[spec] ?? []);
 	}
 	return found;
 }
@@ -346,35 +334,26 @@ export async function check(version, repo, { skipSource = false } = {}) {
 	row(`бинарь отвечает omp/${version}`, (await runAsync([bin, "--version"], { env })).out.trim() === `omp/${version}`);
 
 	// imports: one extension that loads every OMP module the harness loads
-	const reference = json(`${repo}/${contract.guard.reference}`), wanted = imports(repo, manifest, reference), kinds = { ...reference.engine, ...reference.notice };
+	const wanted = imports(repo, manifest);
 	const probe = `${TMP}/imp-${version}.js`, impOut = `${TMP}/imp-${version}.json`;
 	rmSync(impOut, { force: true });
-	// The tools come from the public export `pi.pi`: the probe checks they are there and builds each with the session the harness gives it.
+	// `pi.pi` is the public export: the version for the guard and the native `read` for its help topics, built as the harness builds it.
 	writeFileSync(probe, `import { writeFileSync } from "node:fs";\nconst out = {};\n${Object.entries(wanted).map(([spec, names]) =>
-		`try { const m = await import(${JSON.stringify(spec)}); out[${JSON.stringify(spec)}] = Object.fromEntries(${JSON.stringify(names)}.map(n => [n, typeof n.split(".").reduce((v, k) => v?.[k], m)])); } catch (error) { out[${JSON.stringify(spec)}] = String(error.message); }`).join("\n")}\nexport default function (pi) { pi.on("session_start", (_event, ctx) => {\nconst session = { cwd: ctx.cwd, settings: pi.pi.settings, hasEditTool: true, getSessionSpawns: () => "*" }, schemas = {}, errors = {};\nout["pi.pi"] = {};\nfor (const [name, Class] of Object.entries(${JSON.stringify(TOOLS)})) { out["pi.pi"][Class] = typeof pi.pi[Class]; try { schemas[name] = new pi.pi[Class](session).parameters.toJsonSchema(); } catch (error) { errors[name] = String(error.message); } }\nwriteFileSync(process.env.IMP_OUT, JSON.stringify({ imports: out, schemas, errors }));\n}); }\n`);
+		`try { const m = await import(${JSON.stringify(spec)}); out[${JSON.stringify(spec)}] = Object.fromEntries(${JSON.stringify(names)}.map(n => [n, typeof n.split(".").reduce((v, k) => v?.[k], m)])); } catch (error) { out[${JSON.stringify(spec)}] = String(error.message); }`).join("\n")}\nexport default function (pi) { pi.on("session_start", () => {\ntry { out["pi.pi"] = { VERSION: typeof pi.pi.VERSION, "ReadTool docTopics": typeof new pi.pi.ReadTool({ settings: pi.pi.settings }).docTopics().sources }; } catch (error) { out["pi.pi"] = String(error.message); }\nwriteFileSync(process.env.IMP_OUT, JSON.stringify(out));\n}); }\n`);
 	// The three runs share nothing but the staged agent directory: they go side by side.
 	const [plain, full, list] = await Promise.all([snapAsync(bin, agent, `${version}-native`, { native: true, extensions: [probe], env: { ...env, IMP_OUT: impOut } }), snapAsync(bin, agent, `${version}-full`, { env }), settingsOfAsync(bin, agent, env)]);
 	// An import the extension loader refuses (a removed module path) leaves no file: that is a row, not a crash.
-	const captured = existsSync(impOut) ? json(impOut) : { imports: { "проба импортов": "расширение не загрузилось" }, schemas: {}, errors: {} };
-	for (const [spec, names] of Object.entries(captured.imports)) {
+	const captured = existsSync(impOut) ? json(impOut) : { "проба импортов": "расширение не загрузилось" };
+	for (const [spec, names] of Object.entries(captured)) {
 		if (typeof names === "string") row(`импорт ${spec}`, false, names);
-		else for (const [name, kind] of Object.entries(names)) row(`импорт ${spec}: ${name}`, kind !== "undefined" && (!(name in kinds) || kind === kinds[name]), kind);
+		else for (const [name, kind] of Object.entries(names)) row(`импорт ${spec}: ${name}`, kind !== "undefined" && (!(name in contract.kinds) || kind === contract.kinds[name]), kind);
 	}
 	const types = show(version, "packages/coding-agent/src/extensibility/extensions/types.ts");
 	for (const name of events(repo, manifest)) row(`событие расширений ${name}`, types.includes(`"${name}"`));
 
-	// guard reference and markers of our texts against the native texts
+	// markers of our texts in the native texts
 	const nativeTools = toolsOf(plain.payload), texts = json(`${repo}/${contract.guard.texts}`);
-	for (const [name, want] of Object.entries(reference.tools)) {
-		const tool = nativeTools[name], forms = [want, ...(want.alt ?? [])];
-		row(`эталон сторожа: ${name} описание`, tool && forms.some(form => form.description && native(form.description) === native(tool.description)), tool ? "родной текст другой" : "тула нет");
-		row(`эталон сторожа: ${name} поля`, tool && forms.some(form => form.fields?.join() === tool.fields), tool?.fields);
-		if (want.schema) row(`эталон сторожа: ${name} схема`, captured.schemas[name] && JSON.stringify(want.schema) === JSON.stringify(captured.schemas[name]), captured.errors[name] ?? JSON.stringify(captured.schemas[name]));
-	}
-	for (const [name, parts] of Object.entries(texts.native)) {
-		const marker = [].concat(parts).at(-1)?.native;
-		if (marker) row(`маркер родного хвоста ${name}: «${marker}»`, nativeTools[name]?.description.includes(marker));
-	}
+	for (const [name, { from }] of Object.entries(texts.tools)) if (from) row(`маркер родного хвоста ${name}: «${from}»`, nativeTools[name]?.description.includes(from));
 	wire(full.payload, row);
 
 	// settings: our keys are known and take effect

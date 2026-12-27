@@ -23,8 +23,3 @@ test("timing includes tools and continuations, not queued input; sends after a t
 		h.input(); m.end(false, "stop", { ...m.ctx, agent: { kind: "sub" } }); expect(m.timers).toHaveLength(0); m.end(); expect(m.timers).toHaveLength(1);
 	} finally { performance.now = now; }
 });
-
-test("a mark from an old session file never reaches the model", () => {
-	const m = mount(), user = { role: "user" }, mark = { customType: "omp-lite.turn-duration", content: [{ type: "text", text: "⏱ 2m 4s" }] };
-	expect(m.handlers.context({ messages: [user, mark] })).toEqual({ messages: [user] });
-});

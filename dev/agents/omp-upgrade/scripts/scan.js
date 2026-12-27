@@ -39,8 +39,9 @@ for (const [kind, a, b] of [["native", before.plain.payload, after.plain.payload
 	for (const name of new Set([...Object.keys(was), ...Object.keys(now)])) {
 		if (!(name in was)) add("fresh", `${kind}: новый тул ${name}`);
 		else if (!(name in now)) add("changed", `${kind}: тул ${name} пропал`);
-		else if (was[name].description !== now[name].description) add("changed", `${kind}: описание ${name} другое`, diff(`${kind}-${name}`, was[name].description, now[name].description));
-		else if (was[name].fields !== now[name].fields) add("changed", `${kind}: поля ${name}: ${was[name].fields} -> ${now[name].fields}`);
+		else for (const [key, label] of [["description", "описание"], ["schema", "схема"]]) {
+			if (was[name][key] !== now[name][key]) add("changed", `${kind}: ${label} ${name} ${key === "schema" ? "другая" : "другое"}`, diff(`${kind}-${name}-${key}`, was[name][key], now[name][key]));
+		}
 	}
 	const text = payload => dated([].concat(payload.system ?? []).map(block => block.text ?? block).join("\n----\n"));
 	if (text(a) !== text(b)) add("changed", `${kind}: системный промпт другой`, diff(`${kind}-system`, text(a), text(b)));
@@ -82,10 +83,12 @@ for (const id of opened(after).filter(id => !known.has(id))) add("fresh", `мо�
 const anchors = anchorChanges(old, neu, contract.source);
 for (const { id, note } of anchors.rows) add("changed", id, note);
 near.push(...anchors.near);
+// The templates themselves: a snapshot shows one model in `omp -p`, not the other edit grammars or the lines of the interface.
+near.push("### промпты тулов", git("--", "packages/coding-agent/src/prompts/tools", "crates/edit/prompts").trimEnd() || "без изменений");
 const prompts = changed(old, neu, ["packages/coding-agent/src/prompts", "packages/coding-agent/src/extensibility/extensions/types.ts", "packages/coding-agent/src/extensibility/shared-events.ts"]);
 
 // The changelog of every package: first what breaks something or names our settings, tools and imports.
-const names = [...ours, ...Object.keys({ ...toolsOf(before.plain.payload), ...toolsOf(after.plain.payload) }).map(name => `\`${name}\``), ...Object.values(contract.exports).flat()];
+const names = [...ours, ...Object.keys({ ...toolsOf(before.plain.payload), ...toolsOf(after.plain.payload) }).map(name => `\`${name}\``), ...Object.values(contract.exports).flat().filter(name => !["glob", "grep"].includes(name))];
 const touches = [], rest = [];
 for (const path of git("--name-only", "--", "*CHANGELOG.md").split("\n").filter(Boolean)) {
 	const added = new Set();

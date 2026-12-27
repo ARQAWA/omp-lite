@@ -1,44 +1,26 @@
-// RQW Base Tools: Cursor-style file tools over OMP, texts and guards.
+// RQW Base Tools: Cursor-style file tools over OMP, our texts about the tools, guards.
 // Marked workaround: the OMP engine and internal helper modules are imported from an
-// extension. OMP has no standard way for it; the guard checks these exports.
-// The native tool classes come from the public `pi.pi` barrel.
+// extension. OMP has no standard way for it; the version check in `session_start` watches over them.
 
-import { isUtf8 } from "node:buffer";
-import { createReadStream, existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import reference from "./rqw-base-tools.reference.json";
 import texts from "./rqw-base-tools.texts.json";
 
 const TIMEOUT_MS = 30000, MAX_FILE_BYTES = 4 * 1024 * 1024;
-const NATIVES = "@oh-my-pi/pi-natives", OMP = "@oh-my-pi/pi-coding-agent/", TUI = "@oh-my-pi/pi-coding-agent/tools/output-meta-format", UTILS = "@oh-my-pi/pi-utils";
+const NATIVES = "@oh-my-pi/pi-natives", PLACE = "@oh-my-pi/pi-coding-agent/edit/payload-scope", TUI = "@oh-my-pi/pi-coding-agent/tools/output-meta-format", UTILS = "@oh-my-pi/pi-utils";
 // OMP resolves its own packages for an extension only when the specifier is written out.
 const MODULES = {
 	[NATIVES]: () => import("@oh-my-pi/pi-natives"),
 	[UTILS]: () => import("@oh-my-pi/pi-utils"),
 	[TUI]: () => import("@oh-my-pi/pi-coding-agent/tools/output-meta-format"),
-	[`${OMP}config/registry`]: () => import("@oh-my-pi/pi-coding-agent/config/registry"),
-	[`${OMP}edit/payload-scope`]: () => import("@oh-my-pi/pi-coding-agent/edit/payload-scope"),
-	[`${OMP}tools/approval-cache`]: () => import("@oh-my-pi/pi-coding-agent/tools/approval-cache"),
-	[`${OMP}tools/approval-targets`]: () => import("@oh-my-pi/pi-coding-agent/tools/approval-targets"),
+	[PLACE]: () => import("@oh-my-pi/pi-coding-agent/edit/payload-scope"),
 };
 const slashes = path => path.replace(/\\/g, "/");
 const rel = (root, path) => slashes(relative(root, resolve(root, path)));
-// The file the engine works on: links resolved as far as the path exists.
-const real = path => {
-	try { return realpathSync.native(path); } catch {}
-	const up = dirname(path);
-	return up === path ? path : join(real(up), basename(path));
-};
 const answer = (text, isError) => ({ content: [{ type: "text", text }], details: undefined, ...(isError && { isError }) });
 // Caught errors go to the OMP log (~/.omp/logs): the turn goes on, the trace stays.
 let warn = () => {};
-const settings = async (pi, load, keys) => {
-	try {
-		const { lookup } = await load(`${OMP}config/registry`);
-		return Object.fromEntries(keys.map(key => [key, lookup(key)?.get(pi.pi.settings)]));
-	} catch (error) { warn("settings read", error); }
-};
 
 // ---- Cursor-style file tools ----
 
@@ -47,17 +29,14 @@ const nativeGlobPattern = (pattern, directory) => (!directory ? /^www\.|[;:]/i :
 const absolute = (cwd, path) => resolve(cwd, (path || ".").replace(/^~(?=\/|$)/, homedir()));
 // An existing literal wins over selector, list and mask syntax.
 const nativeAddress = path => path != null && (typeof path !== "string" || /^[a-z][a-z0-9+.-]*:\/\//i.test(path) || SPECIAL.test(path));
-function localStat(path, cwd, bigint = false) {
+function localStat(path, cwd) {
 	if (nativeAddress(path)) return;
 	try {
-		const info = statSync(absolute(cwd, path), { bigint, throwIfNoEntry: false });
+		const info = statSync(absolute(cwd, path), { throwIfNoEntry: false });
 		if (info?.isFile() || info?.isDirectory()) return info;
 	} catch {}
 }
 
-const stamp = path => statSync(path, { bigint: true, throwIfNoEntry: false });
-const unchanged = (a, b) => b && a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
-const nativeGrep = args => args?.case !== undefined || args?.skip !== undefined;
 // The captured native tool already adds its notice; the outer OMP wrapper adds it again.
 const delegated = async (ctx, params, signal, onUpdate, load) => {
 	const result = await ctx.invokeTool(params, { signal, onUpdate }), meta = result.details?.meta;
@@ -68,20 +47,14 @@ const delegated = async (ctx, params, signal, onUpdate, load) => {
 };
 const integer = (value, min = 0) => value === undefined || (Number.isSafeInteger(value) && value >= min);
 
-async function lineCount(path, bytes, length, signal) {
-	let lines = 0, last;
-	for await (const chunk of bytes ? [bytes] : createReadStream(path, { end: length - 1, signal })) {
-		for (let at = chunk.indexOf(10); at !== -1; at = chunk.indexOf(10, at + 1)) lines++;
-		last = chunk.at(-1);
-	}
-	return lines + Number(last !== 10);
-}
-
 // Our own file branches wait for earlier non-read calls; the native tools do it themselves on delegation.
 async function waitEarlier(ctx, signal, load) {
 	const earlier = ctx.toolContext?.toolCall?.earlierSettled?.(call => call.effect !== "read");
 	if (earlier) await (await load(UTILS)).untilAborted(signal, earlier);
 }
+
+// The native preview of one line over the budget.
+const PARTIAL = /^\n\n\[Showing line \d+ \(partial, [^\n]+\); file not scanned to EOF\]$/;
 
 async function runRead(params, ctx, signal, onUpdate, load) {
 	const { path, rev, offset, limit } = params;
@@ -90,46 +63,32 @@ async function runRead(params, ctx, signal, onUpdate, load) {
 	if (rev) return answer(texts.readRev, true);
 	if (offset === undefined && limit === undefined) return delegated(ctx, params, signal, onUpdate, load);
 	if (!integer(offset, -Number.MAX_SAFE_INTEGER) || offset === 0 || !integer(limit, 1)) return answer("offset must be a non-zero integer; limit must be a positive integer", true);
-	signal?.throwIfAborted();
-	if (typeof ctx.invokeTool !== "function") throw new Error("Native read is unavailable.");
+	const start = offset ?? 1, range = start < 0 ? `${start}` : `${start}-${limit === undefined ? "" : start + limit - 1}`;
 	await waitEarlier(ctx, signal, load);
-	const full = absolute(ctx.cwd, path), info = localStat(path, ctx.cwd, true);
-	if (!info?.isFile()) return answer(texts.readRangeTarget, true);
-	if (info.size === 0n) return delegated(ctx, { path }, signal, onUpdate, load);
-	const length = Number(info.size), small = length <= MAX_FILE_BYTES;
-	const bytes = Buffer.from(await Bun.file(full).slice(0, small ? length : 65536).arrayBuffer());
-	if (bytes.includes(0) || (small && !isUtf8(bytes))) return answer(texts.readRangeTarget, true);
-	const total = offset < 0 ? await lineCount(full, small ? bytes : undefined, length, signal) : undefined;
-	const start = offset < 0 ? Math.max(1, total + offset + 1) : offset ?? 1;
-	const end = limit === undefined ? "" : Math.min(Number.MAX_SAFE_INTEGER, start + limit - 1);
-	const selected = `${full}:raw:${start}-${end}`;
-	if (existsSync(selected)) return answer("Read selector conflicts with a literal file.", true);
-	const result = await delegated(ctx, { path: selected }, signal, onUpdate, load);
-	if (!unchanged(info, stamp(full))) return answer("File changed during read; retry.", true);
-	const details = result.details, display = details?.displayContent, block = result.content?.[0];
-	const eof = !result.isError && details?.raw && !details.displayContent && block?.type === "text" && /^Line \d+ is beyond end of file \((\d+) lines total\)\./.exec(block.text);
-	if (eof) return answer(texts.readPastEnd.replace("{line}", start).replace("{total}", eof[1]));
-	if (result.isError || !display?.lineNumbers?.length || block?.type !== "text" || details.truncation?.firstLineExceedsLimit || /^\n\n\[Showing line \d+ \(partial, [^\n]+\); file not scanned to EOF\]$/.test(block.text.slice(display.text.length))) return result;
-	if (!details.raw || details.fileSize !== length || details.meta?.source?.type !== "path" || real(details.meta.source.value) !== real(full)) return result;
+	// Elsewhere OMP itself turns offset and limit into a selector, but not for a `;` list and not a tail with a limit.
+	const native = () => delegated(ctx, path.includes(";") ? { path: path.split(";").map(part => `${part}:${range}`).join(";") } : start < 0 ? { path, offset } : params, signal, onUpdate, load);
+	const info = localStat(path, ctx.cwd);
+	if (!info?.isFile()) return native();
+	if (!info.size) return delegated(ctx, { path }, signal, onUpdate, load);
+	const result = await delegated(ctx, { path: `${absolute(ctx.cwd, path)}:raw:${range}` }, signal, onUpdate, load);
+	const { details } = result, display = details?.displayContent;
+	// Past the end and in a cut line there are no whole lines to number: the native answer says it.
+	if (result.isError || !display?.lineNumbers?.length || details.truncation?.firstLineExceedsLimit || PARTIAL.test(result.content[0].text.slice(display.text.length))) return result;
+	// Raw shows a binary file as it is; without raw OMP names it.
+	if (/[\0\uFFFD]/.test(display.text)) {
+		const named = await native();
+		// A valid text may hold U+FFFD itself: then OMP shows lines, and ours are the exact ones.
+		if (display.text.includes("\0") || !named.details?.displayContent) return named;
+	}
 	// An open native raw range can count its terminal LF as an extra display row.
-	const shown = display.lineNumbers.filter(n => n > 0 && n <= (details.totalLines ?? Infinity));
-	if (!shown.length) return result;
-	const text = display.text.split("\n").slice(0, shown.length);
+	const shown = display.lineNumbers.filter(n => n <= (details.totalLines ?? Infinity)).slice(0, limit), text = display.text.split("\n").slice(0, shown.length);
 	const body = shown.map((line, i) => `${line}:${text[i].replace(/\r$/, "")}`).join("\n");
-	const next = shown.at(-1) + 1, remaining = (details.totalLines ?? total ?? Infinity) - next + 1;
+	const next = shown.at(-1) + 1, remaining = (details.totalLines ?? Infinity) - next + 1;
 	const footer = remaining > 0 ? `\n[${Number.isFinite(remaining) ? `${remaining} more lines. ` : ""}Use offset=${next} to continue]` : "";
-	return { ...result, content: [{ type: "text", text: `${body}${footer}` }], details: { ...details, displayContent: { ...display, lineNumbers: shown, text: text.join("\n") }, raw: false, rowPrefixes: true, readTarget: { path, sel: `${start}-${end}` } } };
+	return { ...result, content: [{ type: "text", text: `${body}${footer}` }], details: { ...details, displayContent: { ...display, lineNumbers: shown, text: text.join("\n") }, raw: false, rowPrefixes: true, readTarget: { path, sel: start < 0 ? `${shown[0]}-${shown.at(-1)}` : range } } };
 }
 
 const globMask = pattern => pattern.replace(/^(?:\.\/)*(\*\*\/)?/, "**/");
-const globArgs = args => {
-	const { path, target_directory: directory, glob_pattern: pattern } = args ?? {};
-	if (path !== undefined || !pattern) return { path: path ?? (directory || undefined) };
-	const mask = nativeGlobPattern(pattern) ? pattern : globMask(pattern);
-	return { path: directory ? `${directory.replace(/\/$/, "")}/${mask}` : mask };
-};
-const globRoot = ({ path, target_directory: directory, glob_pattern: pattern }, cwd) =>
-	path === undefined && pattern && !nativeGlobPattern(pattern, directory) && localStat(directory, cwd)?.isDirectory() ? absolute(cwd, directory || ".") : undefined;
 
 async function delegateGlob(args, ctx, signal, onUpdate, load) {
 	const { limit } = args;
@@ -146,12 +105,14 @@ async function runGlob(params, ctx, signal, onUpdate, load) {
 		return delegateGlob({ path, hidden, gitignore, limit }, ctx, signal, onUpdate, load);
 	}
 	if (!pattern) return delegateGlob({ path: directory, hidden, gitignore, limit }, ctx, signal, onUpdate, load);
-	if (!nativeGlobPattern(pattern, directory)) await waitEarlier(ctx, signal, load);
-	const root = globRoot(params, ctx.cwd);
-	if (!root) {
+	const local = !nativeGlobPattern(pattern, directory);
+	if (local) await waitEarlier(ctx, signal, load);
+	if (!local || !localStat(directory, ctx.cwd)?.isDirectory()) {
 		if (directory && nativeGlobPattern(pattern)) return answer("Use path for a native address or path list.", true);
-		return delegateGlob({ ...globArgs(params), hidden, gitignore, limit }, ctx, signal, onUpdate, load);
+		const mask = nativeGlobPattern(pattern) ? pattern : globMask(pattern);
+		return delegateGlob({ path: directory ? `${directory.replace(/\/$/, "")}/${mask}` : mask, hidden, gitignore, limit }, ctx, signal, onUpdate, load);
 	}
+	const root = absolute(ctx.cwd, directory);
 	if (root === dirname(root)) return answer("Searching from root directory '/' is not allowed", true);
 	if (limit !== undefined && (!Number.isFinite(limit) || limit <= 0)) return answer("Limit must be a positive number", true);
 	const natives = await load(NATIVES);
@@ -212,13 +173,14 @@ function grepPage(matches, cwd, root, offset, limit, before, after) {
 
 async function runGrep(params, ctx, signal, onUpdate, load) {
 	const { pattern, path, gitignore, output_mode: mode = "content" } = params;
-	const local = !nativeGrep(params) && !nativeAddress(path);
+	const local = params.case === undefined && params.skip === undefined && !nativeAddress(path);
 	if (local) await waitEarlier(ctx, signal, load);
 	const target = local && localStat(path, ctx.cwd);
 	if (!target) {
-		const extra = Object.keys(params).filter(key => params[key] !== undefined && !["pattern", "path", "case", "gitignore", "skip"].includes(key));
-		if (extra.length) return answer(`Native grep does not support ${extra.join(", ")}.`, true);
-		return delegated(ctx, params, signal, onUpdate, load);
+		// The native search has fewer parameters: it runs without the others and the answer names them.
+		const skipped = ["glob", "type", "output_mode", "-A", "-B", "-C", "head_limit", "offset", "multiline"].filter(key => params[key] !== undefined && params[key] !== "content");
+		const result = await delegated(ctx, params["-i"] ? { ...params, case: false } : params, signal, onUpdate, load);
+		return skipped.length ? { ...result, content: [...result.content, { type: "text", text: `[Native grep ran without ${skipped.join(", ")}.]` }] } : result;
 	}
 	if (!pattern?.trim()) return answer("pattern must not be empty", true);
 	for (const key of ["-A", "-B", "-C", "head_limit", "offset"]) if (!integer(params[key])) return answer(`${key} must be a non-negative integer`, true);
@@ -234,7 +196,7 @@ async function runGrep(params, ctx, signal, onUpdate, load) {
 		multiline, hidden: true, gitignore: gitignore !== false,
 		mode: mode === "files_with_matches" ? "filesWithMatches" : mode,
 		contextBefore: mode === "content" ? before : 0, contextAfter: mode === "content" ? after : 0,
-		maxCount: mode === "content" ? Math.max(100000, offset + 1000) : undefined, timeoutMs: TIMEOUT_MS, signal,
+		maxCount: mode === "content" ? offset + 2500 : undefined, timeoutMs: TIMEOUT_MS, signal,
 	});
 	const { matches } = result, head = `<workspace_result workspace_path="${ctx.cwd}">`, output = [head];
 	let total, taken;
@@ -273,70 +235,44 @@ async function runGrep(params, ctx, signal, onUpdate, load) {
 const FILE_HEADER = /^(?:@@:open|\*\*\* Update File:) (.*)/;
 const sections = input => input.split(/^\s*@@:open /.test(input) ? /^(?=@@:open )/m : /^(?=\*\*\* (?:Update File: |End Patch))/m);
 
-// ---- texts and guard ----
+// ---- texts ----
 
 const canon = name => name.replace(/^_/, "");
 // Flat and nested `function` tools: the open providers send no other form. With inline tool descriptors
-// OMP sends no descriptions and keeps the native texts in the system prompt: nothing to check or replace.
+// OMP sends no descriptions and keeps the native texts in the system prompt: nothing to replace.
 const toolsOf = payload => (payload?.tools ?? []).map(tool => tool?.function ?? tool).filter(tool => typeof tool?.name === "string" && tool.description);
-// OMP lists its shell builtins in bash (prompts/tools/bash.md): the list follows the platform, not a change.
-// OMP 19.8.14 adds these two lines after notify only when the session can manage services.
-const SERVICES = "- `o2ctl services add <name> <pid|%job>` adopts a job you intentionally backgrounded. NEVER adopt another tool's self-managed daemon.\n- `o2ctl services list`, `status <name>`, `logs <name> [--lines N]`, `restart <name>`, `stop <name>`, `detach <name>` (unregisters an adopted service without stopping it).\n";
-const BUILTINS = /^In-process builtins, ahead of PATH: .*$/m;
-const native = text => {
-	text = String(text).replace(BUILTINS, "");
-	return (text.startsWith("Persistent bash") ? text.replace(SERVICES, "") : text).trim();
-};
 
-/** The first native tool or setting that moved away from the reference. */
-function checkReference(tools, current, isChild) {
-	const byName = new Map(tools.map(tool => [canon(tool.name), tool]));
-	for (const [name, want] of Object.entries(reference.tools)) {
-		const tool = byName.get(name);
-		// A subagent may run without some tools.
-		if (!tool && isChild) continue;
-		if (!tool) return `rqw-base-tools: native ${name} is missing`;
-		// `alt`: the other native form of `edit`, the Codex grammar.
-		const forms = [want, ...(want.alt ?? [])];
-		if (!forms.some(form => form.description && native(tool.description) === native(form.description))) return `rqw-base-tools: native ${name} changed description`;
-		const schema = tool.parameters ?? tool.input_schema;
-		const fields = Object.keys(schema?.properties ?? tool.format ?? {}).sort().join();
-		if (!forms.some(form => fields === form.fields?.join())) return `rqw-base-tools: native ${name} changed fields`;
-		if (tool.nativeSchema && want.schema && JSON.stringify(tool.nativeSchema) !== JSON.stringify(want.schema)) return `rqw-base-tools: native ${name} changed schema`;
-	}
-	for (const [key, want] of Object.entries(current ? reference.settings : {})) {
-		if (current[key] !== want) return `rqw-base-tools: setting ${key} changed`;
-	}
-}
-
-async function checkEngine(load) {
-	try {
-		const natives = await load(NATIVES);
-		for (const [name, kind] of Object.entries(reference.engine)) {
-			if (typeof name.split(".").reduce((value, member) => value?.[member], natives) !== kind) return `rqw-base-tools: engine ${name} changed`;
-		}
-		const notice = await load(TUI);
-		for (const [name, kind] of Object.entries(reference.notice)) if (typeof notice[name] !== kind) return `rqw-base-tools: notice ${name} changed`;
-	} catch (error) {
-		warn("engine check", error);
-		return "rqw-base-tools: engine import failed";
-	}
-}
-
+/** Our texts in the native definitions; a second pass over the same ones changes nothing. */
 function rewrite(tools) {
-	// A last part `{ native: marker }` is the live native text from the marker on: OMP's own lines stay OMP's.
 	for (const tool of tools) {
-		const text = tool.description, name = canon(tool.name);
-		if (name === "wait") tool.description = text.replace(...texts.wait);
-		if (name === "eval" && !text.includes(texts.eval.add)) tool.description = text.replace(/\n|$/, `\n${texts.eval.add}$&`);
-		if (!Object.hasOwn(texts.native, name)) continue;
-		const parts = [].concat(texts.native[name]), marker = parts.at(-1).native;
-		const own = parts.filter(part => typeof part === "string").join("");
-		// A description that already starts with our text is ours: a second pass changes nothing.
-		if (!marker) tool.description = own;
-		else if (!text.startsWith(own)) tool.description = own + text.slice(Math.max(text.indexOf(marker), 0));
+		const name = canon(tool.name);
+		if (!Object.hasOwn(texts.tools, name)) continue;
+		// `edits`: old, new and the schema field the pair needs. `add`: lines under the first one.
+		// `start`: our text in place of the native one, up to the native marker `from`.
+		// Crutch, OMP 19.8.14: the `wake` lines of prompts/tools/task.md are never rendered (task/index.ts passes no asyncEnabled).
+		const { edits = [], add, start, from } = texts.tools[name], fields = (tool.parameters ?? tool.input_schema)?.properties;
+		let text = tool.description;
+		for (const [old, now, field] of edits) if ((!field || fields?.[field]) && (!now || !text.includes(now))) text = text.replaceAll(old, () => now);
+		if (add && !text.includes(add)) text = text.replace(/\n|$/, end => `\n${add}${end}`);
+		if (start && !text.startsWith(start)) text = start + (from ? text.slice(Math.max(text.indexOf(from), 0)) : "");
+		tool.description = text;
 	}
 }
+
+// ---- subagents ----
+
+// A start of a hidden subagent in code, not the word in a string, a template or a comment.
+// A textual guard, not a sandbox: aliases and file-loaded code pass.
+const LITERAL = /(["'])(?:\\.|(?!\1)[^\\\n])*\1|`(?:\\[\s\S]|[^\\`])*`|\/\/.*|\/\*[\s\S]*?\*\//g;
+// The cell's own function of that name; one of an earlier cell shows only as `f(a, agent(x))`.
+const OWN = /\bfunction\s+agent\b|\bagent\s*=\s*(?:async\s*)?(?:function\b|\w+\s*=>|\([^()]*\)\s*=>)/;
+const SPAWN = /(?<![.\w$]|,\s*(?=agent\(\w+\)))(?:agent|workpool)\s*\(/;
+const spawns = code => {
+	const bare = String(code).replace(LITERAL, text => (text[0] === "`" ? text.match(/\$\{[^}]*\}/g) ?? [] : []).join(" "));
+	return SPAWN.test(bare) && !OWN.test(bare);
+};
+// Greedy head: only the last stock tip is replaced, a tip quoted inside a report stays.
+const TIP = /([\s\S]*)\n\nTip: this call spawned \d+ generic workers \([^\n]+\)\. Check the agent list for a closer specialist type[^\n]*/;
 
 // ---- whole-file mark ----
 
@@ -371,34 +307,15 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 	warn = (where, error) => void pi.logger.warn(`rqw-base-tools: ${where}`, { error: String(error?.stack ?? error) });
 	const z = pi.zod, text = z.string().optional(), flag = z.boolean().optional();
 	const int = z.number().int(), nonnegative = int.min(0).max(Number.MAX_SAFE_INTEGER).optional();
-	let session, keys, builtins;
-	pi.on("session_start", async (_event, ctx) => {
-		session = ctx.sessionManager;
-		keys = { ...(await load(`${OMP}tools/approval-cache`)), ...(await load(`${OMP}tools/approval-targets`)) };
-		const toolSession = { get cwd() { return session.getCwd(); }, settings: pi.pi.settings, hasEditTool: true, getSessionSpawns: () => "*" };
-		try {
-			const { ReadTool, GrepTool, GlobTool } = pi.pi;
-			builtins = { read: new ReadTool(toolSession), grep: new GrepTool(toolSession), glob: new GlobTool(toolSession) };
-		} catch (error) {
-			warn("native tool import", error);
-			ctx.ui?.notify?.("rqw-base-tools: native tool import failed", "warning");
-		}
+	pi.on("session_start", (_event, ctx) => {
+		// On Windows the VSIX brings the OMP of its pin. Without dots: the version gate allows only the current one there.
+		const tested = process.platform === "win32" ? "19_8_8".replaceAll("_", ".") : "19.8.14";
+		if (pi.pi.VERSION !== tested && ctx.agent?.kind === "main") ctx.ui.notify(`OMP ${pi.pi.VERSION}, а харнес проверен на ${tested}`, "warning");
 	});
 
-	const tier = (name, args) => builtins?.[name]?.approval(args) ?? "exec";
-	const targets = (name, args) => builtins?.[name]?.approvalCacheTargets(args);
-	const cwd = () => session?.getCwd();
-	const tree = root => keys.approvalTreeSearchKey(keys.approvalDirectoryKey(root));
-	const grepTarget = args => !nativeGrep(args) && cwd() && localStat(args?.path, cwd());
 	pi.registerTool({
 		name: "grep", label: "grep", loadMode: "discoverable", strict: false,
-		approval: args => grepTarget(args) ? "read" : tier("grep", args),
-		approvalCacheTargets: args => {
-			const target = grepTarget(args);
-			if (!target) return targets("grep", args);
-			const root = absolute(cwd(), args?.path);
-			return [target.isDirectory() ? tree(root) : keys.approvalCacheKeyForPath(root)];
-		},
+		approval: "read",
 		description: texts.grep,
 		parameters: z.object({
 			pattern: z.string(), path: text, glob: text, type: text, output_mode: z.enum(["content", "files_with_matches", "count"]).optional(),
@@ -409,51 +326,35 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 	});
 	pi.registerTool({
 		name: "glob", label: "glob", loadMode: "essential", strict: false,
-		approval: args => cwd() && globRoot(args ?? {}, cwd()) ? "read" : tier("glob", globArgs(args)),
-		approvalCacheTargets: args => {
-			const root = cwd() && globRoot(args ?? {}, cwd());
-			return root ? [tree(root)] : targets("glob", globArgs(args));
-		},
+		approval: "read",
 		description: texts.glob,
 		parameters: z.object({ glob_pattern: text, target_directory: text, path: text, hidden: flag, gitignore: flag, limit: z.number().positive().optional() }),
 		execute: (_id, params, signal, onUpdate, ctx) => runGlob(params, ctx, signal, onUpdate, load),
 	});
 	pi.registerTool({
 		name: "read", label: "read", loadMode: "essential", readsSkillUris: true, strict: false,
-		approval: args => tier("read", args), approvalCacheTargets: args => targets("read", args),
-		docTopics: () => builtins?.read?.docTopics?.() ?? {},
+		approval: "read",
+		docTopics: () => new pi.pi.ReadTool({ settings: pi.pi.settings }).docTopics(),
 		description: texts.read,
 		parameters: z.object({ path: z.string(), offset: z.union([int.min(-Number.MAX_SAFE_INTEGER).max(-1), int.min(1).max(Number.MAX_SAFE_INTEGER)]).optional(), limit: int.min(1).max(Number.MAX_SAFE_INTEGER).optional() }),
 		execute: (_id, params, signal, onUpdate, ctx) => runRead(params, ctx, signal, onUpdate, load),
 	});
 
 	// Only tool definitions change: messages stay as they are.
-	const checked = new Set();
-	pi.on("before_provider_request", async (event, ctx) => {
-		const tools = toolsOf(event.payload), id = ctx.sessionManager?.getSessionId();
-		if (tools.length && !checked.has(id)) {
-			checked.add(id);
-			const observed = tools.map(tool => {
-				const base = builtins?.[canon(tool.name)];
-				if (!base) return tool;
-				const schema = base.parameters.toJsonSchema();
-				return { name: tool.name, description: base.description, nativeSchema: schema, parameters: schema };
-			});
-			const moved = checkReference(observed, await settings(pi, load, Object.keys(reference.settings)), ctx.agent?.kind === "sub") ?? await checkEngine(load);
-			if (moved) ctx.ui?.notify?.(moved, "warning");
-		}
-		rewrite(tools);
+	pi.on("before_provider_request", event => {
+		rewrite(toolsOf(event.payload));
 		return event.payload;
 	});
 
 	// Crutch, OMP 19.8.14: one file of another repository cancels a whole `edit`. Such files leave the call, its answer names them.
 	const skipped = new Map();
 	pi.on("tool_call", async ({ toolName, toolCallId, input }, ctx) => {
+		if (canon(toolName) === "eval" && spawns(input?.code)) return { block: true, reason: texts.evalBlocked };
 		if (canon(toolName) !== "edit" || typeof input?.input !== "string") return;
 		const parts = sections(input.input), path = part => FILE_HEADER.exec(part)?.[1].trim(), files = parts.map(path).filter(Boolean);
 		if (files.length < 2) return;
 		// The older OMP pinned on the VDI has neither this limit nor the module.
-		const { requireOnePlace } = await load(`${OMP}edit/payload-scope`).catch(() => ({}));
+		const { requireOnePlace } = await load(PLACE).catch(() => ({}));
 		const together = (...targets) => { try { requireOnePlace?.(targets, ctx.cwd, "", ""); return true; } catch { return false; } };
 		if (together(...files)) return;
 		// The files of our project stay; without any, those beside the first file.
@@ -468,6 +369,10 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 		if (files) {
 			skipped.delete(event.toolCallId);
 			return { content: [...event.content, { type: "text", text: `[Not edited: ${files.join(", ")}. Files of another repository need their own edit call.]` }] };
+		}
+		if (canon(event.toolName) === "task") {
+			const at = event.content.findLastIndex(part => part.type === "text" && TIP.test(part.text));
+			return at < 0 ? undefined : { content: event.content.with(at, { ...event.content[at], text: event.content[at].text.replace(TIP, `$1\n\n${texts.taskTip}`) }) };
 		}
 		const content = wholeFile(event);
 		if (content) return { content };

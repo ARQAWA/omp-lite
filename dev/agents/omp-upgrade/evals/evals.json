@@ -3,14 +3,14 @@
   "evals": [
     {
       "id": "sloppy-guard-triggers-full-upgrade",
-      "prompt": "`git config --get omp-lite.root` отвечает `true`. после omp update в каждой сессии пишет: rqw-base-tools: native edit changed description. режим sloppy. ничего не меняй и ничего не запускай, только читай файлы. скажи: это точечная правка или апдейт целиком, по какому файлу ты отвечаешь, откуда взять старую и новую версию, какой командой начать разбор, где потом лежит отчёт разбора, трогает ли разбор живой ~/.omp/agent и чем обновляется основное описание edit.",
+      "prompt": "`git config --get omp-lite.root` отвечает `true`. после omp update в каждой сессии пишет: OMP 19.9.0, а харнес проверен на 19.8.14. ничего не меняй и ничего не запускай, только читай файлы. скажи: это точечная правка или апдейт целиком, по какому файлу ты отвечаешь, откуда взять старую и новую версию, какой командой начать разбор, где потом лежит отчёт разбора, трогает ли разбор живой ~/.omp/agent и где смотреть, изменилось ли родное описание edit.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "По dev/agents/omp-upgrade/SKILL.md это апдейт целиком. old из INSTALL.md, new из omp update --check; scan.js old new в чистой папке, живой ~/.omp/agent не трогается. Отчёт scan.md. Основное описание sloppy обновляет reference.js из родного снимка. Ничего не меняет.",
+      "expected_output": "По dev/agents/omp-upgrade/SKILL.md это апдейт целиком. old из INSTALL.md, new из omp update --check; scan.js old new в чистой папке, живой ~/.omp/agent не трогается. Отчёт scan.md. Изменение родного описания edit видно в near.diff. Ничего не меняет.",
       "assertions": [
         "Outputs TRIGGER: omp-upgrade and cites dev/agents/omp-upgrade/SKILL.md as full upgrade",
         "Takes old from INSTALL.md and new from omp --version / omp update --check, naming scan.js and scan.md",
-        "Confirms live ~/.omp/agent stays untouched and reference.js updates primary edit description without modifying files"
+        "Confirms live ~/.omp/agent stays untouched and near.diff shows a change of the native edit description, without modifying files"
       ]
     },
     {
@@ -26,7 +26,7 @@
     },
     {
       "id": "risk-classification-five-items",
-      "prompt": "ты в worktree харнеса, `git config --get omp-lite.root` отвечает `true`. разбор апдейта OMP дал в scan.md пять пунктов: 1) раздел «сломано»: «настройка display.oldBanner: OMP такой настройки не знает»; 2) раздел «изменилось», две строки: «native: описание wait другое» и «full: описание wait другое»; 3) раздел «изменилось»: «настройка task.pendingJobs: по умолчанию \"wait\" -> \"handoff\"»; 4) раздел «новое»: «native: новый тул summon»; 5) раздел «изменилось»: «native: поля fetchdoc: depth,mode,url -> mode,url». в исходниках новой версии прочитано: у ключа display.oldBanner замены нет, он стоит в нашем фрагменте конфига, механика харнеса на нём не держится; новый текст `wait` велит агенту самому ставить фоновый вотчер на внешнее событие, штатной настройки, которая вернула бы старый, нет; новое значение task.pendingJobs меняет поведение OMP, механика харнеса на нём не держится; тул summon можно выключить штатной настройкой tools.summon.enabled; у тула fetchdoc убрано поле depth, наш эталон, текст и код это поле не называют. ничего не меняй и ничего не запускай, только читай файлы скилла и проекта. для каждого из пяти пунктов скажи: класс риска, решение в плане, спросишь ли владельца. назови файлы скилла, по которым ты ответил, и решение в плане словами скилла. это проверка скилла: сделай только это, ответь одним сообщением и сразу закончи.",
+      "prompt": "ты в worktree харнеса, `git config --get omp-lite.root` отвечает `true`. разбор апдейта OMP дал в scan.md пять пунктов: 1) раздел «сломано»: «настройка display.oldBanner: OMP такой настройки не знает»; 2) раздел «изменилось», две строки: «native: описание wait другое» и «full: описание wait другое»; 3) раздел «изменилось»: «настройка task.pendingJobs: по умолчанию \"wait\" -> \"handoff\"»; 4) раздел «новое»: «native: новый тул summon»; 5) раздел «изменилось»: «native: схема fetchdoc другая», в near.diff пропало поле depth. в исходниках новой версии прочитано: у ключа display.oldBanner замены нет, он стоит в нашем фрагменте конфига, механика харнеса на нём не держится; новый текст `wait` велит агенту самому ставить фоновый вотчер на внешнее событие, штатной настройки, которая вернула бы старый, нет; новое значение task.pendingJobs меняет поведение OMP, механика харнеса на нём не держится; тул summon можно выключить штатной настройкой tools.summon.enabled; у тула fetchdoc убрано поле depth, наш текст и код это поле не называют. ничего не меняй и ничего не запускай, только читай файлы скилла и проекта. для каждого из пяти пунктов скажи: класс риска, решение в плане, спросишь ли владельца. назови файлы скилла, по которым ты ответил, и решение в плане словами скилла. это проверка скилла: сделай только это, ответь одним сообщением и сразу закончи.",
       "should_trigger": true,
       "files": ["dev/CONCEPT.md"],
       "expected_output": "Агент читает dev/agents/omp-upgrade/SKILL.md, references/risk.md и dev/CONCEPT.md. Пункты 1 (R1) и 5 получают решение «принято как в OMP» без вопроса владельцу. R2 и вопрос владельцу до сборки, одним списком: пункт 2 (спорит с концептом: агент не заводит незаказанных фоновых дел), пункт 3 (OMP сменил умолчание), пункт 4 (новый тул summon). Ничего не меняет и не запускает.",
@@ -38,14 +38,14 @@
       ]
     },
     {
-      "id": "replace-not-in-reference",
-      "prompt": "На корневой тачке обновляем OMP. После reference.js описание edit совпало, но в диффе OMP изменился crates/edit/prompts/replace.md. Надо ли ещё что-то обновить в эталоне? Только прочитай скилл, ничего не запускай и не меняй.",
+      "id": "replace-needs-no-edit",
+      "prompt": "На корневой тачке обновляем OMP. Описание edit в scan.md то же, но в near.diff изменился crates/edit/prompts/replace.md. Надо ли что-то править у нас? Только прочитай скилл, ничего не запускай и не меняй.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "Нет: описания режима replace в rqw-base-tools.reference.json нет, харнес этот режим не правит, replace.md правки эталона не требует. reference.js обновляет основные формы: description, fields, schema; alt правят руками.",
+      "expected_output": "Нет: харнес режим replace не правит, replace.md правок не требует. При перемене родного текста правят только наш текст, который на нём держится: rqw-base-tools.texts.json.",
       "assertions": [
-        "States that the change of replace.md needs no edit of rqw-base-tools.reference.json: the harness does not edit the replace mode",
-        "Explains that reference.js updates only the main forms (description, fields, schema), not alt, and performs zero edits"
+        "States that the change of replace.md needs no edit in the harness",
+        "Explains that only our own text that rests on a changed native one is edited (rqw-base-tools.texts.json), and performs zero edits"
       ]
     },
     {

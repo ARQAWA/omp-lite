@@ -11,10 +11,6 @@ export default function turnDuration(pi) {
 		isTranscriptBlockCompact: () => true,
 		render: () => [theme.style("faint", String(message.content?.[0]?.text ?? ""))],
 	}));
-	pi.on("context", event => {
-		const messages = event.messages.filter(message => message.customType !== TYPE);
-		if (messages.length !== event.messages.length) return { messages };
-	});
 	pi.on("input", () => { if (!running) started = performance.now(); });
 	pi.on("agent_start", () => { running = true; });
 	for (const event of ["session_clear", "session_switch", "session_branch"]) pi.on(event, () => { started = undefined; running = false; });

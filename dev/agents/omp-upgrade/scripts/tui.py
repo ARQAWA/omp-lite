@@ -95,6 +95,6 @@ if not gone:
     os.kill(pid, 9)
     os.waitpid(pid, 0)
 pump(0.3)
-out["сторож молчит"] = out["время хода"] and "\u2713 read a.txt" in plain(seen[mark:]) and "rqw-base-tools:" not in plain(seen)
+out["сторож молчит"] = out["время хода"] and "\u2713 read a.txt" in plain(seen[mark:]) and "харнес проверен на" not in plain(seen)
 open(os.path.join(folder, "tty.raw"), "w").write(seen)
 print(json.dumps(out, ensure_ascii=False))
