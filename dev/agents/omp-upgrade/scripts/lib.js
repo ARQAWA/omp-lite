@@ -132,7 +132,7 @@ export function stage(repo, dir) {
 	return { dir, config, manifest };
 }
 
-/** A real candidate and the staged harness: the prediction must survive the visible, saved timer row. */
+/** A real candidate and the staged harness: the prediction must survive the visible, saved timer row, the reminder must reach the request. */
 export async function composer(bin, repo) {
 	const id = "composer: метка сохранена, подсказка видна", requests = [];
 	const input = "Explain the tiny composer fixture.", followup = "Check the saved timer.", answer = "The fixture worked.", followupAnswer = "The second turn worked.", prediction = "Please show the next step.";
@@ -211,6 +211,8 @@ export async function composer(bin, repo) {
 		await until(() => screen().includes(followup), 4_000, "повторный ввод не появился в TUI");
 		child.terminal.write("\r");
 		await until(() => requests.some(request => !request.side && request.wire.includes(followup) && request.wire.includes(answer)), 8_000, "нет следующего обычного запроса");
+		// Only this turn proves it: the title request of the first one quotes the reminder by itself.
+		assert(contract.wire.messages.every(part => requests.find(request => !request.side && request.wire.includes(followup)).wire.includes(part)), "памятка не дошла из TUI");
 		await until(() => requests.some(request => request.side && request.wire.includes(followup) && request.wire.includes(followupAnswer)), 8_000, "нет следующего побочного запроса с ответом");
 	} catch (error) {
 		failure = String(error.message ?? error);

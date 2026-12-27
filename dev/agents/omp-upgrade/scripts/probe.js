@@ -38,6 +38,8 @@ Then reply done.`;
 const probes = [
 	{ id: "запрос", prompt: () => "Reply with one word: ok" },
 	{ id: "grep", prompt: () => `Call the grep tool once with pattern "Probe token" and path ".". Then reply done.`, has: "[AGENTS.md]" },
+	// The whole answer is this name only on the native route: our own list starts with a heading.
+	{ id: "glob", prompt: () => `Call the glob tool once with only path "b*". Then reply done.`, has: '"b.txt"' },
 	{ id: "read", prompt: () => "Read a.txt with the read tool. Then reply done.", has: "[whole file: 3 lines]" },
 	{ id: "частичный патч", prompt: () => PATCH_PROMPT, partial: true, after: dir => {
 		try { return read(`${dir}/a.txt`) === "alpha\nBETA\nGAMMA\n" && read(`${dir}/b.txt`) === "ONE\ntwo\nTHREE\n"; } catch { return false; }

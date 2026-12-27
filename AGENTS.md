@@ -57,4 +57,6 @@ v=v$(omp --version | cut -d/ -f2); d=$HOME/ai-project/omp-src
 
 Новый продуктовый файл попадает в поставку только новой записью манифеста. Установка без записи запрещена.
 
+@dev/CONCEPT.md
+
 @dev/ENGINEERING.md

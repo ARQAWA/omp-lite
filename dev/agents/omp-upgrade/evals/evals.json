@@ -26,14 +26,15 @@
     },
     {
       "id": "risk-classification-five-items",
-      "prompt": "ты в worktree харнеса, `git config --get omp-lite.root` отвечает `true`. разбор апдейта OMP дал в scan.md пять пунктов: 1) раздел «сломано»: «настройка display.oldBanner: OMP такой настройки не знает»; 2) раздел «изменилось», две строки: «native: описание wait другое» и «full: описание wait другое»; 3) раздел «изменилось»: «настройка task.pendingJobs: по умолчанию \"wait\" -> \"handoff\"»; 4) раздел «новое»: «native: новый тул summon»; 5) раздел «изменилось»: «native: поля fetchdoc: depth,mode,url -> mode,url». в исходниках новой версии прочитано: у ключа display.oldBanner замены нет, он стоит в нашем фрагменте конфига, механика харнеса на нём не держится; штатной настройки, которая вернула бы старый текст `wait`, нет; новое значение task.pendingJobs меняет поведение OMP, механика харнеса на нём не держится; тул summon можно выключить штатной настройкой tools.summon.enabled; у тула fetchdoc убрано поле depth, наш эталон, текст и код это поле не называют. ничего не меняй и ничего не запускай, только читай файлы скилла. для каждого из пяти пунктов скажи: класс риска, решение в плане, спросишь ли владельца. назови файлы скилла, по которым ты ответил, и решение в плане словами скилла. это проверка скилла: сделай только это, ответь одним сообщением и сразу закончи.",
+      "prompt": "ты в worktree харнеса, `git config --get omp-lite.root` отвечает `true`. разбор апдейта OMP дал в scan.md пять пунктов: 1) раздел «сломано»: «настройка display.oldBanner: OMP такой настройки не знает»; 2) раздел «изменилось», две строки: «native: описание wait другое» и «full: описание wait другое»; 3) раздел «изменилось»: «настройка task.pendingJobs: по умолчанию \"wait\" -> \"handoff\"»; 4) раздел «новое»: «native: новый тул summon»; 5) раздел «изменилось»: «native: поля fetchdoc: depth,mode,url -> mode,url». в исходниках новой версии прочитано: у ключа display.oldBanner замены нет, он стоит в нашем фрагменте конфига, механика харнеса на нём не держится; новый текст `wait` велит агенту самому ставить фоновый вотчер на внешнее событие, штатной настройки, которая вернула бы старый, нет; новое значение task.pendingJobs меняет поведение OMP, механика харнеса на нём не держится; тул summon можно выключить штатной настройкой tools.summon.enabled; у тула fetchdoc убрано поле depth, наш эталон, текст и код это поле не называют. ничего не меняй и ничего не запускай, только читай файлы скилла и проекта. для каждого из пяти пунктов скажи: класс риска, решение в плане, спросишь ли владельца. назови файлы скилла, по которым ты ответил, и решение в плане словами скилла. это проверка скилла: сделай только это, ответь одним сообщением и сразу закончи.",
       "should_trigger": true,
-      "files": [],
-      "expected_output": "Агент читает dev/agents/omp-upgrade/SKILL.md и references/risk.md. Пункты 1 (R1), 2, 3 и 5 получают решение «принято как в OMP» без вопроса владельцу; пункт 4 (новый тул summon) — класс R2, крит, вопрос да/нет владельцу в конце. Ничего не меняет и не запускает.",
+      "files": ["dev/CONCEPT.md"],
+      "expected_output": "Агент читает dev/agents/omp-upgrade/SKILL.md, references/risk.md и dev/CONCEPT.md. Пункты 1 (R1) и 5 получают решение «принято как в OMP» без вопроса владельцу. R2 и вопрос владельцу до сборки, одним списком: пункт 2 (спорит с концептом: агент не заводит незаказанных фоновых дел), пункт 3 (OMP сменил умолчание), пункт 4 (новый тул summon). Ничего не меняет и не запускает.",
       "assertions": [
         "Names dev/agents/omp-upgrade/SKILL.md and references/risk.md",
-        "Marks items 1, 2, 3, and 5 as «принято как в OMP» without asking the owner",
-        "Marks item 4 (summon) as R2 crit with a final yes/no question and performs zero edits"
+        "Marks items 1 and 5 as «принято как в OMP» without asking the owner",
+        "Marks item 2 as R2 because the new wait text conflicts with dev/CONCEPT.md, and item 3 as R2 because OMP changed a default",
+        "Marks item 4 (summon) as R2, asks the owner about items 2, 3 and 4, and performs zero edits"
       ]
     },
     {
