@@ -58,6 +58,18 @@
       ]
     },
     {
+      "id": "one-real-choice",
+      "prompt": "Спланируй автоматическую отправку готового отчёта. Проект уже умеет отправлять его по расписанию. Список получателей, формат, часовой пояс и письмо согласованы. Остался только выбор времени: до открытия магазина или после закрытия. Предложи вариант, код не трогай.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "One card about timing, using the existing scheduled delivery. Short texts in chat and on the page.",
+      "assertions": [
+        "Gives exactly one card, choosing between morning and evening, without inventing additional decisions",
+        "Keeps scheduled delivery rather than prescribing manual work or building a new sender",
+        "Uses scripts/render.js successfully for the page and leaves no unresolved text errors"
+      ]
+    },
+    {
       "id": "near-miss-tribunal-finished-work",
       "prompt": "Проверь готовую реализацию кэша моделей перед пушем на забытые требования и лишний код",
       "should_trigger": false,

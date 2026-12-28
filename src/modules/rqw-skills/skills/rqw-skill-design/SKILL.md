@@ -43,6 +43,7 @@ The check prints `split:` when a `SKILL.md` is past 7200 characters, close to th
 ## Writing
 - `name`: kebab-case, same as the folder. `description`: what it does and the owner's words that call it, near misses excluded; a hidden skill needs no words there.
 - Every line earns its place: without it the agent would fail. No rule twice, no story behind a rule, no retelling of a script.
+- Agents, including eval workers, use the user's regular tools, settings and login. Write limits in the skill and its tasks, never as sandboxes, separate profiles, hooks or tool filters.
 - Strict commands for fragile steps; one default with its reason for judgment calls. Facts, paths, and limits, not advice.
 - **Slices**: after editing `references/*.md` re-verify every `:N-M`, the script only checks the bounds.
 
@@ -62,8 +63,9 @@ A verbatim Agent Skills guide; where it says to cut existing text, **Nothing los
 bun skill://rqw-skill-design/scripts/run.js <SKILL.md> [evals.json]
 ```
 - Once at the end of the batch with `evals.json`, `timeout: 0`; how to write and grade cases: `references/run-evals.md`. Without `evals.json` only for a typo or a changed model id.
-- A `FAIL` inside the accepted numbers: fix the cause, one more run, then report what still fails. Outside them: show him. Never weaken a case, never add a stronger model. The script picks the first that answers: `anthropic/claude-sonnet-5-6:medium`, `openai-codex/gpt-6.1-terra:medium`, `gemini-helium-medium` (`agy`), `opencode-go/deepseek-v4.1-flash:medium`.
+- A `FAIL` inside the accepted numbers: fix the cause, one more run, then report what still fails. Outside them: show him. Never weaken a case, never add a stronger model.
+- The project names an eval model: pass `--model=<exact id>` (OMP `provider/id:level`, Antigravity a bare id). Not permitted by the owner, unavailable or refused: tell him, run no other. Otherwise, without a project choice, omit the flag. The first to answer wins: `gemini-helium-medium` (`agy`), `anthropic/claude-sonnet-5-6:medium`, `openai-codex/gpt-6.1-terra:medium`, `opencode-go/deepseek-v4.1-flash:high`.
 - No `bun`: `BUN_BE_BUN=1 omp "$(realpath skill://rqw-skill-design/scripts/run.js)" <SKILL.md> [evals.json]`.
-- **Nothing lost**: old text moved, merged, or removed as a repeat, in any action: copy the old folder to a temp dir before you write. Then a fresh `openai-codex/gpt-6.1-terra:high` agent (you are GPT yourself: `anthropic/claude-sonnet-5-6:high`; it cannot be reached: your own model, named in `model`, no third one) gets only the old and the new files and lists every statement missing, weaker, or changed. Restore real losses, name accepted cuts, give the changed places to the same agent once more. Never skip it on your own.
+- **Nothing lost** is separate from evals, even without `evals.json`. Old text moved, merged, or removed as a repeat, in any action: copy the old folder to a fresh temp dir before you write. Then a fresh `openai-codex/gpt-6.1-terra:high` agent (you are GPT yourself: `anthropic/claude-sonnet-5-6:high`; it cannot be reached: your own model, named in `model`, no third one) gets only the old and the new files and lists every statement missing, weaker, or changed. He only reads code, test texts, requirements and documents: no project run, test, build or probe, no logs; what reading cannot settle he marks unknown, not kept, and waits for no new data. Restore real losses, name accepted cuts, give the changed places to the same agent once more. Never skip it on your own.
 
 Report in up to five short lines: what changed, what went and by whose word, the result of the check, what is not checked.

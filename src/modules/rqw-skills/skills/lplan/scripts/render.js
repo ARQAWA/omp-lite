@@ -22,7 +22,7 @@ const data = JSON.parse(fs.readFileSync(0, "utf8"));
 if (!Number.isInteger(data.round) || data.round < 1) throw new Error("Invalid round");
 if (typeof data.task !== "string" || !data.task.trim()) throw new Error("Invalid task");
 if (typeof data.context !== "string" || !data.context.trim()) throw new Error("Invalid context");
-if (!Array.isArray(data.proposals) || !data.proposals.length) throw new Error("Invalid proposals");
+if (!Array.isArray(data.proposals)) throw new Error("Invalid proposals");
 
 const tpl = fs.readFileSync(path.join(__dirname, "..", "fallback-render.html"), "utf8").replace(/<!--[\s\S]*?-->\s*/g, "");
 const section = tpl.match(/<section class="proposal"[\s\S]*?<\/section>/)?.[0];
@@ -41,6 +41,20 @@ const proposals = data.proposals.map((p, idx) => {
 		PROBLEM: fmt(p.problem), PROPOSAL: fmt(p.proposal), SOLUTION: fmt(p.solution), RATIONALE: paras(p.rationale), BACKGROUND_TITLE: fmt(p.title), ALTERNATIVES: alternatives.join("\n      "),
 	});
 });
+
+// A code span counts as one word. Check the same fields that go into the chat.
+const wrongTexts = [data.task, data.context, ...data.proposals.flatMap(p => [
+	p.proposal, p.problem, p.solution, p.title, p.rationale, ...p.alternatives.flatMap(a => [a.option, a.good, a.passed]),
+])].flatMap(text => text.split(/\r?\n\s*\r?\n/)).flatMap(text => {
+	const plain = text.replace(/`[^`\n]+`/g, "code").replace(/\*\*/g, "");
+	const sentences = plain.split(/(?<=[.!?])\s+|\n/).filter(sentence => sentence.trim());
+	return [
+		...sentences.filter(s => (s.match(/[\p{L}\p{N}]\S*/gu) ?? []).length > 8).map(s => "past 8 words: " + s),
+		...(sentences.length > 4 ? ["past 4 sentences: " + text] : []),
+		...(/[«»—→]/.test(text) ? ["quotes, long dash or arrow: " + text] : []),
+	];
+});
+if (wrongTexts.length) { console.error(wrongTexts.join("\n")); process.exit(1); }
 
 const html = fill(tpl.replace(section, "{{PROPOSALS}}"), {
 	TITLE: esc(data.task.replace(/\*\*|`/g, "")), TASK: fmt(data.task), ONE_SENTENCE_CONTEXT: fmt(data.context), ROUND: data.round, PROPOSALS: proposals.join("\n\n  "),

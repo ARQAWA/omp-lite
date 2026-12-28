@@ -30,7 +30,7 @@ function omp({ session = "", refused = () => false, answers = {}, agy = "yes" } 
 			if (command.includes("PI_SESSION_FILE")) return { text: `${session}\n\n\n[took 1.2s]` };
 			if (command.startsWith("agy login")) return { text: `${agy}\n` };
 			seen.agy.push(command);
-			return { text: "" };
+			return { text: "", details: { backgroundJobs: [{ id: "proc://1" }] } };
 		},
 		task: async ({ tasks: [task] }) => {
 			seen.tasks.push(task);
@@ -124,14 +124,26 @@ test("a new run deletes the runs nobody touched for three days and no younger on
 
 test("a model this computer lacks leaves its place empty; nobody came: the lead's own model, once", async () => {
 	const partly = await run({}, { refused: model => model.includes("sol"), agy: "no" });
-	expect(partly.printed).toContain("Member2: gemini-4-neon-medium is absent, agy is not installed or not logged in");
-	expect(partly.printed).toContain("Member3: openai-codex/gpt-6.1-sol:medium is absent. unknown model");
+	expect(partly.printed).toContain("Member2: gemini-4-neon-medium did not start: agy is not installed or not logged in");
+	expect(partly.printed).toContain("Member3: openai-codex/gpt-6.1-sol:medium did not start: unknown model");
 	expect(partly.printed.at(-1)).toBe("read when all have answered: agent://Member1-x");
 	const nobody = await run({ level: "xhigh" }, { refused: model => !model.startsWith(own), agy: "no" });
 	expect(nobody.models.at(-1)).toBe(`${own}:xhigh`);
 	await expect(replace({ run: nobody.folder })).rejects.toThrow("already asked");
 	const named = await run({ models: ["openai-codex/gpt-6.3-astra:low"] }, { refused: model => !model.startsWith(own) });
 	expect(named.models.at(-1)).toBe(`${own}:low`);
+});
+
+test("only confirmed launches leave an answer to wait for", async () => {
+	const { printed } = omp();
+	const bash = tool.bash;
+	tool.bash = args => args.command.endsWith("&") ? { text: "" } : bash(args);
+	tool.task = () => ({ text: "" });
+	await start({ role: "advisor", level: "medium", models: ["gemini-4-neon", "anthropic/claude-opus-5-6"], repo: root, order: "мнение", own });
+	const folder = printed.find(line => line.startsWith("run: ")).slice(5);
+	folders.push(folder);
+	expect(JSON.parse(readFileSync(join(folder, "state.json"))).members).toEqual({});
+	expect(printed.join("\n")).not.toContain("read when all have answered");
 });
 
 test("the spec's checker is the first model of the queue that starts and gets a copy of the spec; after an empty answer `replace` brings the next one", async () => {
@@ -144,12 +156,16 @@ test("the spec's checker is the first model of the queue that starts and gets a 
 	expect(seen.tasks.map(task => task.model)).toEqual(["opencode-go/deepseek-v4.1-flash:high", "openai-codex/gpt-6.1-terra:high", "anthropic/claude-sonnet-5-6:high", "anthropic/claude-opus-5-6:high"]);
 });
 
-test("a Gemini worker writes only in the project it was given", async () => {
-	const { agy } = omp();
+test("reviewers and workers use their normal environment in the assigned directory", async () => {
+	const { tasks, agy } = await run();
+	expect(tasks[0].agent).toBeUndefined();
+	const worker = omp();
 	await work({ model: "gemini-4-neon", repo: "/repo", task: "/tmp/task.md" });
-	folders.push(agy[0].match(/--gemini_dir '(.*?)\/gemini'/)[1]);
-	expect(JSON.parse(agy[0].match(/--settings '(.*?)'/)[1])).toEqual({ agentMode: "", toolPermission: "proceed-in-sandbox", permissions: { allow: ["read_file(*)", "write_file(/repo)"] } });
-	expect(agy[0]).toContain(" --sandbox ");
+	folders.push(dirname(worker.printed[0].split("answer in ")[1]));
+	for (const [command, dir] of [[agy[0], root], [worker.agy[0], "/repo"]]) {
+		expect(command).toContain(`cd '${dir}'`);
+		expect(command).not.toMatch(/--(sandbox|settings|agent|gemini_dir|dangerously-skip-permissions)\b/);
+	}
 });
 
 test("the judges see the work with new files, without foreign paths and lock contents, and then only the fixes of their findings", async () => {

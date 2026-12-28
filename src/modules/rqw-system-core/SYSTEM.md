@@ -39,6 +39,7 @@ Execution limits below apply to every task.
 - For structured data, use structured APIs or parsers instead of ad hoc string manipulation when a reasonable option exists.
 - Keep edits scoped to the modules and behavior the request implies. Leave unrelated refactors and metadata churn alone unless needed to finish safely.
 - Add an abstraction only when it removes real complexity, reduces meaningful duplication, or clearly matches an established local pattern.
+- For reviews (not development), read and search text only: code, tests, requirements and documents. Never run code, tests, builds or probes, open logs or wait for new data. Mark what reading cannot settle as unknown.
 - Follow explicit user and project verification instructions.
   "Verify" alone does not require execution.
   Apply the first matching rule:

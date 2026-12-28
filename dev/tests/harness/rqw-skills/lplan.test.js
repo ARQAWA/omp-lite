@@ -6,6 +6,21 @@ import { pathToFileURL } from "node:url";
 
 const script = `${import.meta.dir}/../../../../src/modules/rqw-skills/skills/lplan/scripts/render.js`;
 
+test("an unreadable card stops the page before it is written", () => {
+	const tmp = mkdtempSync(join(tmpdir(), "lplan-test-"));
+	try {
+		for (const passed of ["1 2 3 4 5 6 7 8 9", "раз. два. три. четыре. пять.", "«два»", "два — три", "два → три"]) {
+			const card = { problem: "а", proposal: "б", solution: "в", title: "г", rationale: "д", alternatives: [{ option: "е", good: "ж", passed }] };
+			const data = { round: 1, task: "шаг", context: "сейчас", proposals: [card] };
+			const run = Bun.spawnSync(["bun", script, "test"], { stdin: Buffer.from(JSON.stringify(data)), env: { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp } });
+			expect(run.exitCode).toBe(1);
+			expect([...new Bun.Glob("*.html").scanSync(tmp)]).toEqual([]);
+		}
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
+});
+
 test("a round becomes a page with every card, its link is printed, and a second page leaves the first alone", () => {
 	const tmp = mkdtempSync(join(tmpdir(), "lplan-test-"));
 	try {

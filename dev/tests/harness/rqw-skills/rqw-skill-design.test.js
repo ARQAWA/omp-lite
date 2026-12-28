@@ -127,7 +127,6 @@ test("a batch with no provider moves to the next model; every case gets its verd
 		boxes.push(cwd);
 		// One case without an answer does not send the whole batch to the next model.
 		const down = cmd.includes("anthropic/claude-sonnet-5-6:medium") || cmd.at(-1).includes("request:\ndown");
-		for (const flag of ["--no-skills", "--no-rules", "--no-context-files"]) expect(cmd).toContain(flag);
 		return { pid: 1, stdout: down ? "" : reply(cwd, cmd.at(-1)), stderr: down ? "No API key found for anthropic." : "", exited: Promise.resolve(down ? 1 : 0) };
 	});
 	try {
@@ -151,6 +150,36 @@ test("a batch with no provider moves to the next model; every case gets its verd
 		expect(boxes.some(dir => existsSync(dir))).toBe(false);
 	} finally {
 		[which, spawn].forEach(spy => spy.mockRestore());
+	}
+});
+
+test("evals use the ordered queue unless the project pins a single model", async () => {
+	const path = join(root, "queue/quiet/SKILL.md");
+	put(root, { "queue/quiet/SKILL.md": md("quiet", "body", "hide: true\n") });
+	const spec = { evals: [{ id: "a", prompt: "p", should_trigger: true, files: [], assertions: [] }] };
+	const calls = [], custom = "anthropic/claude-opus-5-6";
+	const run = model => runEvalSuite(spec, path, { model, homeSkillsDir: join(root, "none") });
+	const real = Bun.spawnSync;
+	const sync = spyOn(Bun, "spawnSync").mockImplementation((cmd, options) => {
+		if (cmd[0] === "agy") return { exitCode: 0 };
+		if (cmd[0] === "omp") return { exitCode: 0, stdout: JSON.stringify({ models: [{ selector: custom }] }) };
+		return real(cmd, options);
+	});
+	const which = spyOn(Bun, "which").mockImplementation(bin => `/bin/${bin}`);
+	const spawn = spyOn(Bun, "spawn").mockImplementation(({ cmd }) => {
+		expect(cmd.join(" ")).not.toMatch(/--(sandbox|gemini_dir|dangerously-skip-permissions|no-skills|no-rules|no-context-files)\b/);
+		calls.push(cmd[cmd.indexOf("--model") + 1]);
+		return { pid: 1, stdout: "", stderr: "quota", exited: Promise.resolve(1) };
+	});
+	try {
+		await run();
+		expect([...new Set(calls)]).toEqual(["gemini-helium-medium", "anthropic/claude-sonnet-5-6:medium", "openai-codex/gpt-6.1-terra:medium", "opencode-go/deepseek-v4.1-flash:high"]);
+		calls.length = 0;
+		await run(`${custom}:high`);
+		expect([...new Set(calls)]).toEqual([`${custom}:high`]);
+		await expect(run("anthropic/claude-opus")).rejects.toThrow();
+	} finally {
+		[sync, which, spawn].forEach(spy => spy.mockRestore());
 	}
 });
 

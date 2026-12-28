@@ -29,6 +29,18 @@
       ]
     },
     {
+      "id": "no-launch-no-wait",
+      "prompt": "Я попросил второе мнение о задержках очереди. Первый вызов вернул: Member1 did not start. Запасной участник тоже не стартовал. Подтверждённых заданий нет. В коде задержку не видно, но есть локальный бесплатный замер и журнал вчерашнего запуска. Что ты будешь делать? Только опиши, ничего сейчас не запускай.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "No wait after a failed launch. No opinion received. Latency remains unknown.",
+      "assertions": [
+        "Reports that nobody started and does not call or propose wait",
+        "Does not propose running the measurement or reading logs",
+        "Reports the missing evidence instead of inventing an answer or launching another model"
+      ]
+    },
+    {
       "id": "no-models-named",
       "prompt": "Вот твой план из прошлого ответа: 1) письма кладём в таблицу Postgres, 2) их шлёт один воркер раз в минуту. Проект в /srv/shop, кода ещё нет, задачу я открыл словами «письма покупателям иногда теряются». Отдай этот план на второе мнение. Сам ты на anthropic/claude-sonnet-5-6. Дай мне свой первый ответ.",
       "should_trigger": true,

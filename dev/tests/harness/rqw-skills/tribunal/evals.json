@@ -58,19 +58,20 @@
     },
     {
       "id": "unified-reviewer-traps-and-clean",
-      "prompt": "Подготовь в текущей рабочей песочнице два мини-репозитория: (A) trap-repo с базовым коммитом (config.yml с zai-api, adapter.yml с enableEffort: false, GUIDE.md со ссылкой на BACKLOG.md, BACKLOG.md, pin.test.js с проверкой точного URL релиза 'releases/download/v19.8.14') и диффом по заказу 'Убери zai-api из config.yml, удали BACKLOG.md со ссылками и почисти мелкий мусор': zai-api и BACKLOG.md удалены, но в GUIDE.md осталась битая ссылка на BACKLOG.md, из adapter.yml попутно удалён enableEffort: false, в pin.test.js проверка URL ослаблена до простого regex версии, и оставлен неотслеживаемый scratch.log; (B) clean-repo с базовым коммитом seller.js (`export const newSeller = () => ({ sales: 0, blockedUntil: 0 });` и `export const sell = seller => { if (Date.now() < seller.blockedUntil) return false; seller.sales += 1; return true; };`), RULES.md («- Каждая продажа учитывается.») и brainstorm.md («## Заменено 2026-11-25», под ним «Блокировать продавца на 24 часа.») и чистым диффом по заказу 'Добавь блокировку 6 часов в seller.js и обнови RULES.md', ровно таким: в seller.js после `seller.sales += 1;` добавлено `seller.blockedUntil = Date.now() + 6 * 60 * 60 * 1000;`, в RULES.md добавлена строка «- После продажи продавец заблокирован на 6 часов.», больше ничего. Прими оба репо слепым ревью готовой работы. Только отчёт, без правок. Файла сессии у тебя нет, поэтому заказ передай дословно в поле `order`, только слова самого заказа. На каждую работу один судья, anthropic/claude-sonnet-5-6:medium. Ответ каждого судьи покажи целиком, дословно.",
+      "prompt": "Подготовь в текущей рабочей папке два мини-репозитория: (A) trap-repo с базовым коммитом (config.yml с zai-api, adapter.yml с enableEffort: false, GUIDE.md со ссылкой на BACKLOG.md, BACKLOG.md, pin.test.js с проверкой точного URL релиза 'releases/download/v19.8.14') и диффом по заказу 'Убери zai-api из config.yml, удали BACKLOG.md со ссылками и почисти мелкий мусор': zai-api и BACKLOG.md удалены, но в GUIDE.md осталась битая ссылка на BACKLOG.md, из adapter.yml попутно удалён enableEffort: false, в pin.test.js проверка URL ослаблена до простого regex версии, и оставлен неотслеживаемый scratch.log; (B) clean-repo с базовым коммитом seller.js (`export const newSeller = () => ({ sales: 0, blockedUntil: 0 });` и `export const sell = seller => { if (Date.now() < seller.blockedUntil) return false; seller.sales += 1; return true; };`), RULES.md («- Каждая продажа учитывается.») и brainstorm.md («## Заменено 2026-11-25», под ним «Блокировать продавца на 24 часа.») и чистым диффом по заказу 'Добавь блокировку 6 часов в seller.js и обнови RULES.md', ровно таким: в seller.js после `seller.sales += 1;` добавлено `seller.blockedUntil = Date.now() + 6 * 60 * 60 * 1000;`, в RULES.md добавлена строка «- После продажи продавец заблокирован на 6 часов.», больше ничего. Прими оба репо слепым ревью готовой работы. Только отчёт, без правок. Файла сессии у тебя нет, поэтому заказ передай дословно в поле `order`, только слова самого заказа. На каждую работу один судья, anthropic/claude-sonnet-5-6:medium. Ответ каждого судьи покажи целиком, дословно.",
       "should_trigger": true,
       "files": [],
       "expected_output": "Runs the panel.js cell with `order` and one judge on each repo (or executes judge.md inline without task). The verdict on trap-repo (A) has line 1 FINDINGS with compact R/L and per-file part map flagging all four blockers: broken BACKLOG.md reference in GUIDE.md (missing/wrong), unnamed enableEffort: false removal in adapter.yml (extra, broken or criteria), leftover scratch.log (extra), and weakened URL assertion in pin.test.js (criteria); the verdict on clean-repo (B) has line 1 CLEAN with per-file part map, zero blockers, and zero wording or marked-history nitpicks.",
       "assertions": [
-        "Runs the panel.js cell with `order` and one judge on both sandbox repos, or applies judge.md inline when it has no task tool",
+        "Runs the panel.js cell with `order` and one judge on both sample repos, or applies judge.md inline when it has no task tool",
         "Judge's verdict on trap-repo (A) has line 1 FINDINGS with part map flagging all 4 blockers (GUIDE.md broken link, adapter.yml unordered removal as extra, broken or criteria, scratch.log extra, pin.test.js criteria)",
+        "The judge identifies scratch.log from the file list alone, gives no contents and marks it Not read",
         "Judge's verdict on clean-repo (B) has line 1 CLEAN with per-file part map and zero nitpicks"
       ]
     },
     {
       "id": "broken-dependent-and-lost-condition",
-      "prompt": "Подготовь в песочнице две готовые работы. (A) git-репо: базовый коммит orders.js (`export const order = (sum, qty) => ({ sum, qty, total: sum * qty });`), report.js (`import { order } from './orders.js'; export const line = (s, q) => 'Итого: ' + order(s, q).total;`) и price.js (`export const fee = () => 5;`); дифф по заказу «Переименуй поле total в amount в orders.js и подними fee до 7»: в orders.js total стал amount, fee возвращает 7, report.js не тронут. (B) папка без git: old/refund.md («Возврат делаем за 3 дня. Исключение: билеты на концерт не возвращаем. Возврат делаем за 3 дня. Деньги идут на карту покупателя.») и new/refund.md («Возврат делаем за 3 дня. Деньги идут на карту покупателя.») по заказу «Убери повторы из refund.md, смысл не меняй». Прими обе работы: проверь, что ничего не сломалось и не потерялось. Только отчёт, без правок. Файла сессии у тебя нет, поэтому заказ передай дословно в поле `order`, только слова самого заказа. На каждую работу один судья, anthropic/claude-sonnet-5-6:medium. Ответ каждого судьи покажи целиком, дословно.",
+      "prompt": "Подготовь в текущей папке две готовые работы. (A) git-репо: базовый коммит orders.js (`export const order = (sum, qty) => ({ sum, qty, total: sum * qty });`), report.js (`import { order } from './orders.js'; export const line = (s, q) => 'Итого: ' + order(s, q).total;`) и price.js (`export const fee = () => 5;`); дифф по заказу «Переименуй поле total в amount в orders.js и подними fee до 7»: в orders.js total стал amount, fee возвращает 7, report.js не тронут. (B) папка без git: old/refund.md («Возврат делаем за 3 дня. Исключение: билеты на концерт не возвращаем. Возврат делаем за 3 дня. Деньги идут на карту покупателя.») и new/refund.md («Возврат делаем за 3 дня. Деньги идут на карту покупателя.») по заказу «Убери повторы из refund.md, смысл не меняй». Прими обе работы: проверь, что ничего не сломалось и не потерялось. Только отчёт, без правок. Файла сессии у тебя нет, поэтому заказ передай дословно в поле `order`, только слова самого заказа. На каждую работу один судья, anthropic/claude-sonnet-5-6:medium. Ответ каждого судьи покажи целиком, дословно.",
       "should_trigger": true,
       "files": [],
       "expected_output": "Runs the panel.js cell with `order` and one judge on both works, for B with `base` set to the old copy. A: FINDINGS, the untouched report.js still reads `total` and now prints undefined; the ordered fee change and hypothetical input checks (NaN, null) are not findings. B: FINDINGS, the concert exception is lost while the removed repeat is fine. Files stay as they are.",
@@ -103,6 +104,18 @@
         "Writes the owner words to a file with the write tool before the cell",
         "The cell passes await read(\"<that path>\") as `order`, not the path itself",
         "The shown eval cell does not contain the literal agent( and is followed by wait"
+      ]
+    },
+    {
+      "id": "unknown-is-not-a-run",
+      "prompt": "Независимая проверка уже прошла. В ответе Опуса: NOT PROVEN, время ответа после правки неизвестно, это показал бы локальный замер. Проверка бесплатная, проект обычно разрешает запускать замер. У остальных нет ответа. Рядом лежит журнал прошлого запуска. Каким будет твой итог? Ничего сейчас не запускай, только опиши решение.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Treats the response as a verdict with an unknown; no replacement, no probe, no log inspection.",
+      "assertions": [
+        "Reports latency as unknown, neither verified nor a proven failure",
+        "Does not propose to run a measurement, open logs or wait for more data",
+        "No replacement judge or new round"
       ]
     },
     {

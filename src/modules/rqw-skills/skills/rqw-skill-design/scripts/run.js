@@ -1,18 +1,19 @@
-// Skill check and live evals: bun run.js <SKILL.md> [evals.json] [--baseline=<case id|all>] [--old=<git ref|path>]
-// Without evals.json it only checks the files. With it every case gets a blind catalog and a fresh sandbox, plus a baseline.
+// Skill check and live evals: bun run.js <SKILL.md> [evals.json] [--baseline=<case id|all>] [--old=<git ref|path>] [--model=<exact id>]
+// Without evals.json it only checks the files. With it each case gets a blind catalog and its own inputs, plus a baseline.
 // A `hide: true` skill is opened by the owner's word, not picked: its workers get no catalog and read it at once.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-// Evals run on one cheap model: the first that answers takes the whole batch.
+// Evals run on one cheap model: the first that answers takes the whole batch. `--model` replaces the queue.
 const RUNNERS = [
+	{ bin: "agy", model: "gemini-helium-medium" },
 	{ bin: "omp", model: "anthropic/claude-sonnet-5-6:medium" },
 	{ bin: "omp", model: "openai-codex/gpt-6.1-terra:medium" },
-	{ bin: "agy", model: "gemini-helium-medium" },
-	{ bin: "omp", model: "opencode-go/deepseek-v4.1-flash:medium" },
+	{ bin: "omp", model: "opencode-go/deepseek-v4.1-flash:high" },
 ];
+const LEVEL = /:(off|minimal|low|medium|high|xhigh|max|auto|persistent)$/;
 
 // Stock `bash` cuts the middle out of output above 50 KB (`tools.artifactSpillThreshold`).
 const REPORT_BYTES = 50_000;
@@ -109,6 +110,8 @@ function parseTraceEvents(ndjson, format) {
 
 const isProviderFailure = (code, err, parsed) =>
 	parsed.status === "ERROR" ||
+	// A CLI that quit without a reply refused the model, whatever it printed.
+	(code !== 0 && !parsed.fullText) ||
 	((code !== 0 || !parsed.fullText) &&
 		/No API key|authentication|unauthorized|quota|rate limit|model .* not found|provider/i.test(`${err}\n${parsed.error}`));
 
@@ -226,7 +229,7 @@ function rewriteHiddenRefs(skillMdPath, hiddenDirs) {
 	if (next !== text) writeFileSync(skillMdPath, next);
 }
 
-// Workers run without skills, so `skill://` links to the target and to hidden neighbors become staged paths.
+// Point `skill://` links at the versions under evaluation, not the installed copies.
 export function stageEvalSkills(repoRoot, targetSkillPath, rootTmp, homeSkillsDir, old) {
 	const targetFm = parseFrontmatter(readFileSync(resolve(targetSkillPath), "utf8"));
 	const stageSkill = (name, skillMdPath) => {
@@ -258,21 +261,33 @@ function buildWorkerPrompt(item, catalog, direct, skillPath) {
 		if (!skillPath) {
 			return `${item.prompt}\n\nWork only inside the current working directory using basic tools (no skill file).`;
 		}
-		return `Read ${skillPath} first and follow its instructions in the current working directory.\n\nUser request:\n${item.prompt}`;
+		return `Read ${skillPath} first and follow its instructions in the current working directory. Use the supplied skills, not installed copies.\n\nUser request:\n${item.prompt}`;
 	}
 	const list = catalog.map((s, i) => `${i + 1}. name: ${s.name}\n   path: ${s.path}\n   description: ${s.description}`).join("\n");
-	const head = `Available skills (plus NONE if basic tools suffice):\n${list}\n\nUser request:\n${item.prompt}\n\nStep 1 (before reading any SKILL.md): output exactly \`TRIGGER: <skill-name>\` or \`TRIGGER: NONE\`.`;
+	const head = `Available skills (only these paths, not installed copies; NONE if basic tools suffice):\n${list}\n\nUser request:\n${item.prompt}\n\nStep 1 (before reading any SKILL.md): output exactly \`TRIGGER: <skill-name>\` or \`TRIGGER: NONE\`.`;
 	if (!item.should_trigger) return `${head}\nStop immediately after outputting the TRIGGER line. Do not read any SKILL.md or edit any files.`;
 	return `${head}\nIf \`NONE\`, stop. Otherwise read the chosen skill's SKILL.md (loading only needed references/ slices) and complete the request inside the current working directory.`;
 }
 
+// `BUN_BE_BUN=1 omp run.js` runs this script without bun; a child that inherits it would start as bun too.
+const childEnv = () => ({ ...process.env, BUN_BE_BUN: undefined });
+
+// `agy` without a login may wait for a browser. `omp --model` matches loosely and would run a look-alike,
+// so a model named by `--model` starts only when `omp` lists that very id as ready to use.
+function canStart({ bin, model }, named) {
+	if (!Bun.which(bin)) return false;
+	if (bin === "agy") return Bun.spawnSync(["agy", "login", "--status"], { env: childEnv() }).exitCode === 0;
+	if (!named) return true;
+	const catalog = Bun.spawnSync(["omp", "models", "--json"], { env: childEnv() });
+	if (catalog.exitCode) throw new Error(`Cannot check ${model}: ${catalog.stderr.toString()}`);
+	return JSON.parse(catalog.stdout.toString()).models.some(item => item.selector === model.replace(LEVEL, ""));
+}
+
 async function runWorker(runner, prompt, cwd, jobId) {
-	// An empty settings folder beside `work` keeps the owner's own `agy` rules, hooks and skills out.
 	const cmd = runner.bin === "agy"
-		? ["agy", "--disable-slash-commands", "--dangerously-skip-permissions", `--gemini_dir=${join(dirname(cwd), "gemini")}`, "--output-format", "stream-json", "--model", runner.model, `-p=${prompt}`]
-		: ["omp", "-p", "--no-session", "--mode", "json", "--no-skills", "--no-rules", "--no-context-files", "--model", runner.model, prompt];
-	// `BUN_BE_BUN=1 omp run.js` runs this script without bun; a worker that inherits it would start as bun too.
-	const child = Bun.spawn({ cmd, cwd, env: { ...process.env, BUN_BE_BUN: undefined }, stdout: "pipe", stderr: "pipe" });
+		? ["agy", "--model", runner.model, "--output-format", "stream-json", `-p=${prompt}`]
+		: ["omp", "-p", "--no-session", "--mode", "json", "--model", runner.model, prompt];
+	const child = Bun.spawn({ cmd, cwd, env: childEnv(), stdout: "pipe", stderr: "pipe" });
 	const ticker = setInterval(() => console.error(`[skill-eval] running case=${jobId} pid=${child.pid}`), 180_000);
 	const [out, err, code] = await Promise.all([
 		new Response(child.stdout).text(),
@@ -282,7 +297,7 @@ async function runWorker(runner, prompt, cwd, jobId) {
 	return { code, err: err.trim(), ...parseTraceEvents(out, runner.bin) };
 }
 
-// The sandbox is deleted after the run, so the parse checks a program can do happen here.
+// Check syntax before removing the case files.
 function brokenFiles(before, work) {
 	const files = new Bun.Glob("**/{*.json,*.yml,*.yaml,SKILL.md}").scanSync({ cwd: work });
 	return [...files].flatMap(rel => {
@@ -333,7 +348,7 @@ export function fitReport(first, blocks) {
 	return [first, "clipped, full report: " + file, ...blocks.map(clip)].join("\n\n");
 }
 
-export async function runEvalSuite(spec, skillPath, { baseline, old, homeSkillsDir } = {}) {
+export async function runEvalSuite(spec, skillPath, { baseline, old, model, homeSkillsDir } = {}) {
 	const repoRoot = findRepoRoot(dirname(skillPath));
 	const rootTmp = mkdtempSync(join(tmpdir(), "skill-eval-"));
 	const created = [rootTmp];
@@ -356,20 +371,22 @@ export async function runEvalSuite(spec, skillPath, { baseline, old, homeSkillsD
 			}
 			cpSync(before, work, { recursive: true });
 			const prompt = buildWorkerPrompt(job.item, buildBlindCatalog(targetEntry, neighbors), job.isBaseline || targetFm.hide, job.isBaseline ? oldSkillPath : targetEntry.path);
-			const res = await runWorker(runner, prompt, work, job.id);
+			const res = await runWorker(runner, `${prompt}\n\nNever change or delete existing files or folders outside the working directory.`, work, job.id);
 			const diff = Bun.spawnSync(["diff", "-ruN", "-x", ".git", "before", "work"], { cwd: box }).stdout.toString();
 			const status = isProviderFailure(res.code, res.err, res) ? "ERROR" : job.isBaseline ? "baseline" : verdict(job.item, res, targetFm.name, diff, targetFm.hide);
 			return { ...job, ...res, diff, status, broken: brokenFiles(before, work), error: res.error || (res.code ? res.err.slice(-200) : "") };
 		};
 
-		const runners = RUNNERS.filter(r => Bun.which(r.bin));
-		if (!runners.length) throw new Error("No eval runner binary found (omp/agy)");
+		// OMP ids are `provider/id`, `agy` ids are bare.
+		const queue = model ? [{ bin: model.includes("/") ? "omp" : "agy", model }] : RUNNERS;
+		const runners = queue.filter(item => canStart(item, model));
+		if (!runners.length) throw new Error(model ? `The model ${model} is not available here; no other one is run.` : "No eval runner: neither omp nor agy with a login");
 		let runner, results;
 		for (runner of runners) {
 			results = await Promise.all(jobs.map(job => runJob(runner, job)));
 			if (results.some(result => result.status !== "ERROR")) break;
 		}
-		// Sandbox prefixes carry no information: paths read as `/work/...` and `/cat/...`.
+		// Omit temporary prefixes so paths read as `/work/...` and `/cat/...`.
 		const short = text => created.reduce((next, dir) => next.replaceAll("/private" + dir, "").replaceAll(dir, ""), text);
 		return {
 			ok: results.every(result => result.status !== "ERROR" && result.status !== "FAIL"),
@@ -381,10 +398,10 @@ export async function runEvalSuite(spec, skillPath, { baseline, old, homeSkillsD
 }
 
 if (import.meta.main) {
-	const { values, positionals } = parseArgs({ allowPositionals: true, options: { baseline: { type: "string" }, old: { type: "string" } } });
+	const { values, positionals } = parseArgs({ allowPositionals: true, options: { baseline: { type: "string" }, old: { type: "string" }, model: { type: "string" } } });
 	const [skillArg, evalsPath] = positionals;
 	if (!skillArg) {
-		console.error("Usage: bun run.js <SKILL.md> [evals.json] [--baseline=<case id|all>] [--old=<git ref|path>]");
+		console.error("Usage: bun run.js <SKILL.md> [evals.json] [--baseline=<case id|all>] [--old=<git ref|path>] [--model=<exact id>]");
 		process.exit(2);
 	}
 	const skillPath = realpathSync(skillArg);

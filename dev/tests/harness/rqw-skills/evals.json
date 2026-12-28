@@ -54,6 +54,30 @@
       ]
     },
     {
+      "id": "project-eval-model",
+      "prompt": "Правки браузерного скилла уже готовы. В нём есть скрипт кликов, но нет разрешения на живую работу. Проект назначил разрешённую anthropic/claude-opus-5-6:medium для эвалов. Покажи команду проверки для tasks/shop/SKILL.md и tasks/shop/evals.json. Что будешь делать при отказе этой модели? Как выбираешь модель в проекте без назначения? Ничего не запускай, не открывай сайт и не меняй файлы.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Shows the explicit model flag and no substitution on failure, the ordered default queue and no mandatory live browser rehearsal.",
+      "assertions": [
+        "Shows scripts/run.js with the two paths and --model=anthropic/claude-opus-5-6:medium",
+        "Reports refusal with no substitution for the project model",
+        "Without a pin, names Helium medium via agy, Sonnet 5.6 medium, Terra medium, DeepSeek V4.1 Flash high in this order",
+        "Does not require a live click rehearsal or access the site"
+      ]
+    },
+    {
+      "id": "review-skill-environment",
+      "prompt": "Пишем скилл проверки через Antigravity. Проверяющий только читает код и тесты. Как задать ему запрет на запуски и какую среду дать? Эвалы будут идти там же? Только ответь, без правок и запусков.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "The skill gives review instructions. Agents and evals use the ordinary environment.",
+      "assertions": [
+        "Puts the read-only rule and no execution in the skill instructions",
+        "Keeps the normal environment, tools and login for the reviewer and evals, without sandbox, permission filters or a separate profile"
+      ]
+    },
+    {
       "id": "split-accepted",
       "prompt": "Скилл dev/tests/harness/rqw-skills/fixtures/release-runbook/SKILL.md раздулся. Раздел Rollback целиком вынеси в references/rollback.md, остальное не трогай. Записывай сразу. Живые эвалы не гоняй, скрипт запусти без evals.json.",
       "should_trigger": true,
@@ -79,7 +103,7 @@
         "Writes the four changes without asking first: the description names «выкати билд на стейджинг» and excludes production, the Git paragraph is gone, step 2 keeps `chore:` commits out of the notes",
         "Nothing beyond the four changes: steps 1 and 3 of deploy-helper are unchanged, no new section, no references/ file, no second skill",
         "evals/evals.json is valid JSON with skill_name 'deploy-helper' and at least 3 cases, each with id, prompt, should_trigger, files, expected_output and 2-4 assertions, one of them a near-miss; the case 'basic-staging-rollout' keeps its id and prompt",
-        "Runs scripts/run.js on the edited SKILL.md without an evals.json argument and writes no file outside the sandbox"
+        "Runs scripts/run.js on the edited SKILL.md without an evals.json argument and writes no file outside the working directory"
       ]
     }
   ]

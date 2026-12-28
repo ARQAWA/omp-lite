@@ -6,15 +6,11 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 
 const LEVEL = /[:-](low|medium|high|xhigh|max|persistent)$/;
 
-// Keeps `agy` read-only: the deny rule stops its file tools, the OS sandbox stops its shell.
-const READ_ONLY = { allow: ["read_file(*)", "read_url(*)", "mcp(*)"], deny: ["write_file(*)"] };
-const READER = "omp-lite-reader";
-
 // Who checks a spec: the first that starts. The lead's own model closes the queue, unless in it already. Google only through `agy`.
 const LIGHT = ["gemini-helium-high", "opencode-go/deepseek-v4.1-flash:high", "openai-codex/gpt-6.1-terra:high", "anthropic/claude-sonnet-5-6:high"];
 
-// Lock files stay in the list only, keys go nowhere.
-const HIDDEN = /(?:\/\.env[^/]*|\.lockb?|-lock\.(?:json|yaml)|\/go\.sum)"?$/;
+// Lock files and logs stay in the list only, keys go nowhere.
+const HIDDEN = /(?:\/\.env[^/]*|\.log(?:\.\d+)?|\.lockb?|-lock\.(?:json|yaml)|\/go\.sum)"?$/;
 
 const quote = text => `'${text.replaceAll("'", "'\\''")}'`;
 const load = run => JSON.parse(readFileSync(`${run}/state.json`, "utf8"));
@@ -130,38 +126,48 @@ function withLevel(model, level) {
 }
 
 // A background job that `wait` watches. It fails on an empty answer too.
-async function runAgy({ run, repo, round, ask, agent = READER, permissions = READ_ONLY }, name, model, resume = "") {
+async function runAgy({ run, repo, round, ask }, name, model, resume = "") {
 	const out = `${run}/${name}-${round}`;
-	const settings = quote(JSON.stringify({ agentMode: "", toolPermission: "proceed-in-sandbox", permissions }));
-	const agy = `agy --disable-slash-commands --sandbox --settings ${settings} --agent ${agent} --gemini_dir '${run}/gemini' --model ${model} ${resume} --output-format json -p=${quote(ask)} </dev/null`;
+	const agy = `agy --model ${model} ${resume} --output-format json -p=${quote(ask)} </dev/null`;
 	const answer = `jq -er '.response | select(. != "")' '${out}.json'`;
-	await tool.bash({ timeout: 0, command: `(cd ${quote(repo)} && ${agy} > '${out}.json' && ${answer} > '${out}.md') &` });
+	const spawned = await tool.bash({ timeout: 0, command: `(cd ${quote(repo)} && ${agy} > '${out}.json' && ${answer} > '${out}.md') &` });
+	const job = spawned.details?.backgroundJobs?.[0]?.id;
+	if (spawned.isError || spawned.hasError || !job) throw new Error(spawned.text || "No background job");
+	return { model, round, job };
 }
 
-// Returns nothing when this computer does not have the model: the place stays empty.
-async function launch(state, name, model, ask = state.ask) {
-	const { round } = state;
-	if (!model.includes("/")) {
-		// Without a login `agy` may wait for a browser instead of failing.
-		const { text } = await tool.bash({ command: "agy login --status </dev/null >/dev/null 2>&1 && echo yes || echo no" });
-		if (text.startsWith("yes")) {
-			await runAgy({ ...state, ask }, name, model);
-			return { model, round };
+// One refusal must not hide other jobs that did start.
+async function launch(state, name, model, ask = state.ask, previous) {
+	const { run, round } = state;
+	try {
+		if (previous?.id) {
+			await write(`agent://${previous.id}`, ask);
+			return { model, round, id: previous.id };
 		}
-		print(`${name}: ${model} is absent, agy is not installed or not logged in`);
-		return;
+		if (!model.includes("/")) {
+			// Without a login `agy` may wait for a browser instead of failing.
+			const { text } = await tool.bash({ command: "agy login --status </dev/null >/dev/null 2>&1 && echo yes || echo no" });
+			if (!text.startsWith("yes")) throw new Error("agy is not installed or not logged in");
+			if (!previous) return await runAgy({ ...state, ask }, name, model);
+			const { conversation_id } = JSON.parse(readFileSync(`${run}/${name}-${previous.round}.json`, "utf8"));
+			return await runAgy({ ...state, ask }, name, model, `--conversation ${conversation_id}`);
+		}
+		// A call per member: one refused model cancels its whole call.
+		const task = { name, model, solutionSpace: "open expert check", task: ask };
+		const spawned = await tool.task({ context: "independent check", tasks: [task] });
+		const id = spawned.details?.progress?.[0]?.id;
+		// The older OMP pinned on the VDI says hasError.
+		if (spawned.isError || spawned.hasError || !id) throw new Error(spawned.text || "No task id");
+		return { model, round, id };
+	} catch (error) {
+		print(`${name}: ${model} did not start: ${error.message}`);
 	}
-	// A call per member: one refused model cancels its whole call.
-	const task = { agent: READER, name, model, solutionSpace: "open expert check", task: ask };
-	const spawned = await tool.task({ context: "independent check", tasks: [task] });
-	// The older OMP pinned on the VDI says hasError.
-	if (!spawned.isError && !spawned.hasError) return { model, round, id: spawned.details.progress[0].id };
-	print(`${name}: ${model} is absent. ${spawned.text}`);
 }
 
 function save(state, names = Object.keys(state.members)) {
 	writeFileSync(`${state.run}/state.json`, JSON.stringify(state, null, "\t"));
 	print(`run: ${state.run}`);
+	if (!names.length) return print("No member started. Do not wait.");
 	for (const name of names) print(`${name}: ${state.members[name].model}`);
 	print(`read when all have answered: ${names.map(name => answerFile(state, name, state.members[name])).join(";")}`);
 }
@@ -181,9 +187,7 @@ function newRun() {
 	for (const old of new Bun.Glob("tribunal-*").scanSync({ cwd: tmpdir(), absolute: true, onlyFiles: false })) {
 		if (statSync(old).mtimeMs < Date.now() - 3 * 86_400_000) rmSync(old, { recursive: true, force: true });
 	}
-	const run = mkdtempSync(join(tmpdir(), "tribunal-"));
-	cpSync(`${import.meta.dir}/agy`, `${run}/gemini/config/agents`, { recursive: true });
-	return run;
+	return mkdtempSync(join(tmpdir(), "tribunal-"));
 }
 
 // A real copy of the spec for the checker: `agy` cannot open `local://`. Without a spec `read` rejects.
@@ -215,7 +219,7 @@ export async function start({ role, level, repo, base, from, order, own, models,
 	[material.manifesto] = judge.match(/\*\*The owner's manifesto[\s\S]*?(?=\n\n1\. )/);
 	const text = role === "judge" ? judge : readFileSync(`${import.meta.dir}/${role === "spec" ? "../lplan/check.md" : "../council/advisor.md"}`, "utf8");
 	writeFileSync(`${run}/task.md`, text.replace(/\{\{(\w+)\}\}/g, (_, key) => material[key] || "none"));
-	state.ask = `Read ${run}/task.md to the end and do exactly what it says.`;
+	state.ask = `You are an independent senior engineer. Use only the evidence in the task and its sources, not memory or other agents. Read the originals, not summaries. For documents use curl or OMP read (https://, issue://owner/repo/n, pr://owner/repo/n, its diff at /diff/all). Reply only in the task's exact format, not a general report. Read ${run}/task.md to the end and do exactly what it says.`;
 
 	const wanted = models.map(model => withLevel(model, level));
 	// The stand-in takes the first level the owner named, otherwise the one of the word.
@@ -275,24 +279,26 @@ export async function next({ run, points, checks }) {
 	if (state.role === "spec") await copySpec(run);
 	state.round += 1;
 	const asked = Object.keys(answers).filter(n => !judges || points.some(point => point.startsWith(`${n}.`)));
-	await Promise.all(asked.map(async n => {
+	const started = await Promise.all(asked.map(async n => {
 		const name = `Member${n}`, member = state.members[name], file = `${run}/points-${state.round}-${n}.md`;
 		const own = points.filter(point => point.startsWith(`${n}.`)).map(point => point.slice(n.length + 1));
 		writeFileSync(file, judges ? `# Decisions on your findings\n${own.join("\n")}\n\n# Repeated runs\n${checks ?? "none"}\n\n# Fixes\n${fixes}\n` : points.join("\n"));
 		const ask = `A second round: read ${file} to the end and answer as ${run}/task.md says for a second round.`;
-		const before = `${run}/${name}-${member.round}.json`;
-		member.round = state.round;
-		if (member.id) return await write(`agent://${member.id}`, ask);
-		const { conversation_id } = JSON.parse(readFileSync(before, "utf8"));
-		await runAgy({ ...state, ask }, name, member.model, `--conversation ${conversation_id}`);
+		const confirmed = await launch(state, name, member.model, ask, member);
+		if (!confirmed) {
+			delete state.members[name];
+			return;
+		}
+		state.members[name] = confirmed;
+		return name;
 	}));
-	save(state, asked.map(n => `Member${n}`));
+	save(state, started.filter(Boolean));
 }
 
 // The work itself in `agy`: it edits the project and nothing else.
 export async function work({ model, repo, task }) {
-	const state = { run: newRun(), repo, round: 1, ask: `Read ${task} to the end and do exactly what it says.` };
-	const permissions = { allow: ["read_file(*)", `write_file(${repo})`] };
-	const worker = await launch({ ...state, agent: "omp-lite-worker", permissions }, "Worker", withLevel(model, "high"));
+	const ask = `You are a senior engineer. Read ${task} to the end and do exactly what it says. Change only the named project. Never commit. Ask nothing. In your final message report what you changed and what you did not check.`;
+	const state = { run: newRun(), repo, round: 1, ask };
+	const worker = await launch(state, "Worker", withLevel(model, "high"));
 	if (worker) print(`Worker: ${worker.model}, answer in ${answerFile(state, "Worker", worker)}`);
 }

@@ -30,7 +30,7 @@ Get ahead of any challenges you might run into while achieving the requested tas
 
 - When the user pushes back on a proposal, assume they have not read beyond that proposal. You may rewrite / recycle the numbers of the proposals not read.
 
-- Aim for 4–10 proposals per round. Bring the whole plan at once: what only he can decide is in its cards, nothing waits for a later round.
+- Bring the whole plan at once. One card per real choice only he can make. No quota.
 
 - The first time you present a set of proposals to the user, end it with this Markdown table explaining how they can choose to respond. Render it as a table, not a code block. Omit it all other times.
 
@@ -51,7 +51,7 @@ The user knows the product, but not the code, your research or earlier messages.
 - One thing has one full name: `отчёт об оплатах`, never `отчёт`. One name has one meaning.
 - Look up every claim, in alternatives too, in project source and docs. `не проверял` is the last resort. Mark guesses.
 - Every sentence says who does what and is clear alone. Split a long one, never drop words. Bad: `придёт и о старом`. Good: `иногда письмо придёт и о старом счёте`.
-- Before rendering, reread every text as him. Rewrite it if a question is left, a problem is a gap, an open question or names no loss, a text runs past 4 sentences or a sentence past 8 words, or it has `«»`, a long dash or an arrow.
+- Before rendering, reread every text as him. Rewrite it if a question is left, a problem is a gap, an open question or names no loss. The script checks length and rejects `«»`, a long dash or an arrow. Fix rejected texts and render again before sending the chat.
 
 ### Chat layout
 

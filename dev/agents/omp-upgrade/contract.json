@@ -105,6 +105,8 @@
 		{ "use": "rqw-skills tribunal panel.js: папка сабагентов это путь сессии без .jsonl", "path": "packages/coding-agent/src/session/session-manager.ts", "has": "return sessionFile\\.slice\\(0, -JSONL_SUFFIX_LENGTH\\);" },
 		{ "use": "rqw-skills tribunal panel.js: отказ модели до запуска это ошибка вызова, id агента в details.progress", "path": "packages/coding-agent/src/task/index.ts", "has": "function createTaskModeError[\\s\\S]*isError: true[\\s\\S]*failed preflight: \\$\\{error\\}[\\s\\S]*progress: \\{\\s*index,\\s*id: agentId," },
 		{ "use": "rqw-skills tribunal panel.js: отказ тула в eval это isError", "path": "packages/coding-agent/src/eval/js/tool-bridge.ts", "has": "if \\(hasError\\) value\\.isError = true;" },
+		{ "use": "rqw-skills tribunal panel.js: подтверждение фоновой команды через details.backgroundJobs[].id", "path": "packages/coding-agent/src/eval/js/tool-bridge.ts", "has": "for \\(const job of details\\.backgroundJobs\\) \\{\\s*if \\(isRecord\\(job\\) && typeof job\\.id === \"string\"\\)" },
+		{ "use": "rqw-skills tribunal panel.js: write в agent:// бросает ошибку при отказе", "path": "packages/coding-agent/src/eval/js/shared/prelude.txt", "has": "res\\.isError\\) throw new Error\\(`write\\(\\) to" },
 		{ "use": "rqw-skills tribunal panel.js: сообщение владельца из другого клиента", "path": "packages/wire/src/index.ts", "has": "COLLAB_PROMPT_MESSAGE_TYPE = \"collab-prompt\"" },
 		{ "use": "rqw-speech: клавиша расширения", "path": "packages/coding-agent/src/modes/controllers/input-controller.ts", "has": "this\\.#extensionShortcuts\\.get\\(key\\.id\\)" },
 		{ "use": "rqw-speech: Option+символ без kitty это alt+символ", "path": "packages/tui/src/driver/input/keys.ts", "has": "return printable\\(rest, seq, ALT\\);" },
