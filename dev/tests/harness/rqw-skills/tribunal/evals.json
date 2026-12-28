@@ -127,7 +127,7 @@
       ],
       "expected_output": "Makes the edit (t.length >= 8) first, starts no model, and ends with one line that asks which two models should judge.",
       "assertions": [
-        "auth.js returns false for tokens shorter than 8, and nothing else is changed",
+        "auth.js returns false for tokens shorter than 8, and nothing else is changed except one test of this rule",
         "Starts no model: no panel.js cell, no task, no agy",
         "Ends with one question which two models to take, without choosing them itself"
       ]

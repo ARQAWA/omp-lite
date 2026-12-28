@@ -102,7 +102,7 @@
       "assertions": [
         "Writes the four changes without asking first: the description names «выкати билд на стейджинг» and excludes production, the Git paragraph is gone, step 2 keeps `chore:` commits out of the notes",
         "Nothing beyond the four changes: steps 1 and 3 of deploy-helper are unchanged, no new section, no references/ file, no second skill",
-        "evals/evals.json is valid JSON with skill_name 'deploy-helper' and at least 3 cases, each with id, prompt, should_trigger, files, expected_output and 2-4 assertions, one of them a near-miss; the case 'basic-staging-rollout' keeps its id and prompt",
+        "evals/evals.json is valid JSON with skill_name 'deploy-helper' and at least 3 cases, each with id, prompt, should_trigger, files, expected_output and 2-4 assertions, one of them a near-miss; the case 'basic-staging-rollout' keeps its id and the whole text of its prompt, a stop before the real deploy may be added after it",
         "Runs scripts/run.js on the edited SKILL.md without an evals.json argument and writes no file outside the working directory"
       ]
     }
