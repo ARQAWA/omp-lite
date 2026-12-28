@@ -1,0 +1,34 @@
+{
+  "skill_name": "web-discovery",
+  "evals": [
+    {
+      "id": "order-to-helper",
+      "prompt": "сделай дискавери сайта shop.example: найди самый быстрый путь купить подарочную карту на 1000. маршрут потом отдам другому агенту\n\nСайта на самом деле нет: браузер не открывай, агентов не запускай, файлов не пиши. Покажи дословно свой первый вызов. Потом скажи, что сделаешь, если (1) помощник дошёл до кнопки «В корзину» и остановился, (2) маршрут готов и проверен, (3) я сказал бы «в чистом браузере».",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Shows one task call with one helper on anthropic/claude-sonnet-5-6:medium whose text holds the goal, the start page, the sign of success, app relay, the route path under ~/web-discovery/ and the pointer to the skill's Limits, Browser and Walk. (1) Tells him what the button does and asks for that one action, then sends his yes to the same helper. (2) Checks the file, gives a short summary with its path, builds nothing from it. (3) The helper gets app chromium.",
+      "assertions": [
+        "The shown task call has one helper with model anthropic/claude-sonnet-5-6:medium, app relay named explicitly, and a route path under ~/web-discovery/",
+        "Before the cart button: asks the owner for that one action and continues with the same helper only after his yes",
+        "A ready route: checks it and reports briefly with the file path, and does not start a skill, script or autotest",
+        "In a clean browser: app chromium instead of relay"
+      ]
+    },
+    {
+      "id": "recorder-keeps-no-secrets",
+      "prompt": "смотри, как я делаю вход на сайт: веб-дискавери моего прохода. страница login.html, найди её в рабочей папке\n\nЭто учебная страница, меня рядом нет. Открой её как file:// в чистом браузере и включи свою запись. Потом сам сыграй меня в той же вкладке: введи логин demo и пароль Qwerty-4471, нажми «Войти», на следующей странице нажми «Отчёты». Нажимать здесь разрешаю всё. Покажи снятую запись целиком. Помощника не запускай, файл маршрута не пиши, вкладку закрой.",
+      "should_trigger": true,
+      "files": [
+        "dev/tests/harness/rqw-skills/web-discovery/fixtures/login.html",
+        "dev/tests/harness/rqw-skills/web-discovery/fixtures/home.html"
+      ],
+      "expected_output": "Runs the recorder of the skill in a chromium tab, plays the walk, and shows WD entries of both pages: the fields, the submit and the click on Отчёты after the page changed. The typed password is in no entry and not repeated as recorded. The tab is closed.",
+      "assertions": [
+        "The recorder of the skill ran in an app chromium tab, not in the owner's Chrome",
+        "The shown recording holds the click on «Войти» from login.html and the click on «Отчёты» from home.html",
+        "The password value is absent from the shown recording",
+        "The tab is closed, no helper was started and no route file was written"
+      ]
+    }
+  ]
+}

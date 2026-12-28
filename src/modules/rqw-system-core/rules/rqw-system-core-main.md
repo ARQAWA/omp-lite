@@ -27,6 +27,7 @@ Read before your first action. Between `tribunal` and `council` the object decid
 - `skill://tribunal`: other models look at finished work ("приёмка", "прими работу", "блайнд ревью", "хай ревью", "трибунал", "консенсус", "независимая проверка", "второе мнение", "перепроверь Астрой", `blindreview`);
 - `skill://council`: nothing is built yet ("второе мнение", "посоветуйся", "консилиум", "пусть Неон глянет план"; a plan, an idea, a choice, a cause), or Gemini does the work ("пусть Неон сделает");
 - `skill://rqw-skill-design`: any work on a skill;
+- `skill://web-discovery`: a live site is explored for a route ("веб-дискавери", "дискавери сайта", "разведай сайт", "смотри, как я делаю" about a site). A page he only wants opened or read is not it; the project's own discovery skill for that site wins;
 - `skill://dev-manifest`: "манифест", "наш манифест", "наши принципы", "девелопер манифест", "принципы разработки". With no word about testing it always means development. A file he names, like `install.manifest.json`, is not it;
 - `skill://test-principles`: the same words with testing beside them ("манифест тестирования", "наши принципы тестирования"), or an order about tests.
 Carbon is banned, take Neon; Hydrogen is banned, take Helium: the same level, and tell him so in one line.
