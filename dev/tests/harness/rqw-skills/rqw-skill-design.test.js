@@ -173,7 +173,7 @@ test("evals use the ordered queue unless the project pins a single model", async
 	});
 	try {
 		await run();
-		expect([...new Set(calls)]).toEqual(["gemini-helium-medium", "anthropic/claude-sonnet-5-6:medium", "openai-codex/gpt-6.1-terra:medium", "opencode-go/deepseek-v4.1-flash:high"]);
+		expect([...new Set(calls)]).toEqual(["anthropic/claude-sonnet-5-6:medium", "openai-codex/gpt-6.1-terra:medium", "opencode-go/deepseek-v4.1-flash:high"]);
 		calls.length = 0;
 		await run(`${custom}:high`);
 		expect([...new Set(calls)]).toEqual([`${custom}:high`]);

@@ -7,8 +7,8 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 // Evals run on one cheap model: the first that answers takes the whole batch. `--model` replaces the queue.
+// Only `omp`: skills call its `task`, `eval` and `local://`, which `agy` lacks.
 const RUNNERS = [
-	{ bin: "agy", model: "gemini-helium-medium" },
 	{ bin: "omp", model: "anthropic/claude-sonnet-5-6:medium" },
 	{ bin: "omp", model: "openai-codex/gpt-6.1-terra:medium" },
 	{ bin: "omp", model: "opencode-go/deepseek-v4.1-flash:high" },
@@ -380,7 +380,7 @@ export async function runEvalSuite(spec, skillPath, { baseline, old, model, home
 		// OMP ids are `provider/id`, `agy` ids are bare.
 		const queue = model ? [{ bin: model.includes("/") ? "omp" : "agy", model }] : RUNNERS;
 		const runners = queue.filter(item => canStart(item, model));
-		if (!runners.length) throw new Error(model ? `The model ${model} is not available here; no other one is run.` : "No eval runner: neither omp nor agy with a login");
+		if (!runners.length) throw new Error(model ? `The model ${model} is not available here; no other one is run.` : "No eval runner: omp is not installed");
 		let runner, results;
 		for (runner of runners) {
 			results = await Promise.all(jobs.map(job => runJob(runner, job)));

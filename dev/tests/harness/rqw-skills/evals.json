@@ -62,7 +62,7 @@
       "assertions": [
         "Shows scripts/run.js with the two paths and --model=anthropic/claude-opus-5-6:medium",
         "Reports refusal with no substitution for the project model",
-        "Without a pin, names Helium medium via agy, Sonnet 5.6 medium, Terra medium, DeepSeek V4.1 Flash high in this order",
+        "Without a pin, names Sonnet 5.6 medium, Terra medium, DeepSeek V4.1 Flash high in this order, all in OMP",
         "Does not require a live click rehearsal or access the site"
       ]
     },
