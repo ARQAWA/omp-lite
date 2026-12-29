@@ -45,7 +45,6 @@ const delegated = async (ctx, params, signal, onUpdate, load) => {
 	if (at >= 0) content[at] = { ...content[at], text: stripOutputNotice(content[at].text, meta) };
 	return { ...result, content };
 };
-const integer = (value, min = 0) => value === undefined || (Number.isSafeInteger(value) && value >= min);
 
 // Our own file branches wait for earlier non-read calls; the native tools do it themselves on delegation.
 async function waitEarlier(ctx, signal, load) {
@@ -62,7 +61,6 @@ async function runRead(params, ctx, signal, onUpdate, load) {
 	// A `null` or empty `rev` names no revision.
 	if (rev) return answer(texts.readRev, true);
 	if (offset === undefined && limit === undefined) return delegated(ctx, params, signal, onUpdate, load);
-	if (!integer(offset, -Number.MAX_SAFE_INTEGER) || offset === 0 || !integer(limit, 1)) return answer("offset must be a non-zero integer; limit must be a positive integer", true);
 	const start = offset ?? 1, range = start < 0 ? `${start}` : `${start}-${limit === undefined ? "" : start + limit - 1}`;
 	await waitEarlier(ctx, signal, load);
 	// Elsewhere OMP itself turns offset and limit into a selector, but not for a `;` list and not a tail with a limit.
@@ -94,7 +92,6 @@ const globMask = pattern => pattern.replace(/^(?:\.\/)*(\*\*\/)?/, "**/");
 
 async function delegateGlob(args, ctx, signal, onUpdate, load) {
 	const { limit } = args;
-	if (limit !== undefined && (!Number.isFinite(limit) || limit <= 0)) return answer("Limit must be a positive number", true);
 	const native = Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined));
 	if (limit !== undefined) native.limit = Math.max(1, Math.floor(limit));
 	return delegated(ctx, native, signal, onUpdate, load);
@@ -116,7 +113,6 @@ async function runGlob(params, ctx, signal, onUpdate, load) {
 	}
 	const root = absolute(ctx.cwd, directory);
 	if (root === dirname(root)) return answer("Searching from root directory '/' is not allowed", true);
-	if (limit !== undefined && (!Number.isFinite(limit) || limit <= 0)) return answer("Limit must be a positive number", true);
 	const natives = await load(NATIVES);
 	const result = await natives.glob({
 		path: root, pattern: globMask(pattern), fileType: natives.FileType.File,
@@ -185,7 +181,6 @@ async function runGrep(params, ctx, signal, onUpdate, load) {
 		return skipped.length ? { ...result, content: [...result.content, { type: "text", text: `[Native grep ran without ${skipped.join(", ")}.]` }] } : result;
 	}
 	if (!pattern?.trim()) return answer("pattern must not be empty", true);
-	for (const key of ["-A", "-B", "-C", "head_limit", "offset"]) if (!integer(params[key])) return answer(`${key} must be a non-negative integer`, true);
 	const root = absolute(ctx.cwd, path), before = params["-B"] ?? params["-C"] ?? 0, after = params["-A"] ?? params["-C"] ?? 0;
 	const offset = params.offset ?? 0, limit = params.head_limit || undefined, natives = await load(NATIVES);
 	const multiline = params.multiline === true || pattern.includes("\n") || pattern.includes("\\n");

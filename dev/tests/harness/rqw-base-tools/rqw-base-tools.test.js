@@ -171,7 +171,6 @@ test("read returns exactly the asked lines with their numbers and the native not
 		return { content: [{ type: "text", text: body }], details: { raw: true, notes, fileSize: content.length, totalLines: 5, displayContent: { text: body, lineNumbers: numbers }, meta: { source: { type: "path", value: full } }, readTarget: { path: full, sel: "raw" } } };
 	};
 	const run = async args => (await reader.execute("x", args, undefined, undefined, ctx)).content[0].text;
-	expect((await reader.execute("x", { path, offset: 0 }, undefined, undefined, ctx)).isError).toBe(true);
 	expect(await run({ path, offset: 2, limit: 3 })).toBe(`2:two\n3:\n4:${notice}\n[1 more lines. Use offset=5 to continue]\n\n⚠ 1 unresolved conflict detected`);
 	expect(await run({ path, offset: -2 })).toBe(`4:${notice}\n5:five`);
 	expect((await reader.execute("x", { path, offset: 2, limit: 3 }, undefined, undefined, ctx)).details.readTarget).toEqual({ path, sel: "2-4" });

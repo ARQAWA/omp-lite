@@ -6,7 +6,7 @@ const readUsage = ctx => ctx.modelRegistry?.authStorage?.usage?.reports?.({
 });
 const groups = [["anthropic", "10-cc", "CC", ["7d"]], ["openai-codex", "20-cx", "CX", ["7d"]], ["opencode-go", "30-go", "Go", ["7d", "monthly"]]];
 
-export default function subscriptions(pi, read = readUsage) {
+export default function subscriptions(pi) {
 	pi.on("session_start", (_event, ctx) => {
 		if (ctx.mode !== "tui" || !ctx.hasUI || ctx.agent?.kind !== "main") return;
 		let busy = false;
@@ -14,7 +14,7 @@ export default function subscriptions(pi, read = readUsage) {
 			if (busy) return;
 			busy = true;
 			try {
-				const reports = (await read(ctx)) ?? [];
+				const reports = (await readUsage(ctx)) ?? [];
 				const selected = new Map(reports.map(report => [report.provider, report]));
 				for (const provider of selected.keys()) {
 					const active = sessionActiveAccount(ctx.modelRegistry?.authStorage, provider, ctx.sessionManager?.getSessionId());

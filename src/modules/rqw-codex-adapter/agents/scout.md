@@ -6,8 +6,6 @@ tools:
   - grep
   - glob
   - web_search
-model:
-  - "@smol"
 thinkingLevel: medium
 readSummarize: false
 ---

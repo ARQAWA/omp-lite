@@ -15,7 +15,7 @@ function fixture(manifest = {}) {
 	const sourceDir = payload(join(root, "payload"), {
 		files: [{ from: "src/a.js", to: "extensions/a.js" }, { from: "src/b.js", to: "extensions/b/index.js" }],
 		remove: ["extensions/gone/index.js", "extensions/never.js"],
-		config: [{ from: "src/layer.yml", to: "config.yml", mode: "merge" }],
+		config: [{ from: "src/layer.yml" }],
 		...manifest,
 	}, { "src/a.js": "new", "src/b.js": "b", "src/layer.yml": "x: 1\n" });
 	return { root, agentDir, sourceDir };

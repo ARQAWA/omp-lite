@@ -4,7 +4,7 @@ mock.module("@oh-my-pi/pi-coding-agent/config/model-settings", () => ({ cfgEnabl
 mock.module("@oh-my-pi/pi-coding-agent/config/settings", () => ({ settings: {} }));
 mock.module("@oh-my-pi/pi-tui", () => ({
 	jsx: (type, props) => ({ type, props }),
-	signal: initial => { let value = initial; const read = () => value; read.set = next => { value = next; }; read.update = fn => { value = fn(value); }; read.peek = () => value; return read; },
+	signal: initial => { let value = initial; const read = () => value; read.set = next => { value = next; }; return read; },
 }));
 const { default: modelPicker } = await import("../../../../src/modules/rqw-harness-interface/model-picker.js");
 import data from "../../../../src/modules/rqw-harness-interface/model-picker.json";

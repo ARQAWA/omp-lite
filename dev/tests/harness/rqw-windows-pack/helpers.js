@@ -10,7 +10,7 @@ export function temp() {
 	onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
 	return dir;
 }
-export const sha = data => createHash("sha256").update(data).digest("hex");
+const sha = data => createHash("sha256").update(data).digest("hex");
 
 export function write(file, data) {
 	mkdirSync(dirname(file), { recursive: true });
@@ -75,8 +75,7 @@ export function world({ settings = {}, env = {}, ext: extName = "ext", request, 
 	};
 	const pty = {
 		spawn(file, args, options) {
-			const exits = [];
-			const proc = { file, args, options, input: [], onData() {}, onExit: handler => exits.push(handler), write: data => proc.input.push(data), resize: (...size) => (proc.size = size), kill: () => (proc.killed = true), exit: exitCode => exits.forEach(handler => handler({ exitCode })) };
+			const proc = { file, args, options, input: [], onData() {}, onExit() {}, write: data => proc.input.push(data), resize: (...size) => (proc.size = size), kill: () => (proc.killed = true) };
 			state.spawned.push(proc);
 			return proc;
 		},

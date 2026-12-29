@@ -5,8 +5,8 @@ const report = (provider, windows, metadata) => ({ provider, metadata, limits: w
 const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
 function mount(read, override = {}) {
 	const handlers = {}, painted = []; let tick, interval;
-	subscriptions({ on: (name, fn) => handlers[name] = fn, logger: { warn: () => {} } }, read);
-	const ctx = { mode: "tui", hasUI: true, agent: { kind: "main" }, ui: { setStatus: (key, value) => painted.push([key, value]) }, setInterval: (fn, ms) => { tick = fn; interval = ms; }, ...override };
+	subscriptions({ on: (name, fn) => handlers[name] = fn, logger: { warn: () => {} } });
+	const ctx = { mode: "tui", hasUI: true, agent: { kind: "main" }, modelRegistry: { authStorage: { usage: { reports: read } } }, ui: { setStatus: (key, value) => painted.push([key, value]) }, setInterval: (fn, ms) => { tick = fn; interval = ms; }, ...override };
 	handlers.session_start({}, ctx);
 	return { painted, tick: () => tick(), interval };
 }

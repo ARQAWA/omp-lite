@@ -24,10 +24,9 @@ const summary = timestamp => ({ role: "compactionSummary", timestamp });
 const long = () => [agent(1, "a".repeat(70000)), agent(2, "b"), user(3, "да"), compaction(8, "c1")];
 
 function setup(branch, options = {}) {
-	const handlers = {}, notes = [], spawned = [];
-	const session = { getToolByName: () => ({ execute: (_, task) => spawned.push(task) }) };
+	const handlers = {}, notes = [];
 	compactionContext({
-		pi: { AgentRegistry: { global: () => ({ get: () => ({ session }), list: () => options.agents }) } },
+		pi: { AgentRegistry: { global: () => ({ list: () => options.agents }) } },
 		on: (name, fn) => handlers[name] = fn,
 		appendEntry: (customType, value) => branch.push({ type: "custom", customType, data: value }),
 	});
@@ -36,7 +35,7 @@ function setup(branch, options = {}) {
 		ui: { notify: text => notes.push(text) },
 		sessionManager: { getSessionId: () => "sid-1", getBranch: () => [...branch] },
 	};
-	return { notes, spawned, send: messages => handlers.context({ messages }, ctx)?.messages };
+	return { notes, send: messages => handlers.context({ messages }, ctx)?.messages };
 }
 
 test("the record holds both sides since the last /clear, oldest first: typed skill lines, form answers, long messages cut", () => {
@@ -81,13 +80,13 @@ test("every request carries the same record at the same place, and the session f
 });
 
 test("an incomplete record leaves delegation to the lead, with one notification on the first working request", () => {
-	const branch = long(), options = { idle: true }, { send, spawned, notes } = setup(branch, options);
+	const branch = long(), options = { idle: true }, { send, notes } = setup(branch, options);
 	const { content } = send([summary(8)])[1];
 	expect(content).toContain(data.reader);
 	expect([branch.length, notes]).toEqual([4, []]);
 	options.idle = false;
 	for (let step = 0; step < 2; step++) expect(send([summary(8)])[1].content).toBe(content);
-	expect([branch.length, notes, spawned]).toEqual([5, [data.long], []]);
+	expect([branch.length, notes]).toEqual([5, [data.long]]);
 	const fits = setup([user(1, "a"), compaction(8, "c1")]);
 	expect(fits.send([summary(8)])[1].content).not.toContain(data.reader);
 });

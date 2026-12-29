@@ -1340,3 +1340,23 @@ Id `arqawa.ompcli` не меняется. Уборка `globalStorage` и гра
 **Источник OMP 19.8.16:** `packages/coding-agent/src/`: `session/messages.ts`, `session/transcript/transcript-entry.ts`, `config/all-settings.ts`, `config/registry.ts`, `prompts/tools/wait.md`, `tools/read.ts`; `crates/xfs/src/grep/run.rs`.
 
 **Основание:** владелец: «Да, давай отключим все три, остальные два оставляем.» «Вся вышеописанная спланированная работа должна быть выполнена в точности и проверена вторым мнением Неон Хай.»
+
+## D-319 — чистка по сплошному аудиту `src/` и `dev/tests/`
+
+**Решение:**
+1. Числа в `read`, `glob`, `grep` проверяет только схема: OMP сверяет с ней каждый вызов до `execute`. Свои проверки и их тест убраны.
+2. У `scout` и `sonic` нет `model` в профиле: `task.agentModelOverrides` главнее.
+3. У `subscriptions.js` нет параметра только для тестов. Из подмен тестов убрано то, что никто не читает.
+
+**Не взяли:**
+- `vscode/`: лишний экспорт `transport` и параметр `alive`. Причина в D-307: нужен VSIX.
+- Откат в `installHarness`: он восстанавливает прерванную установку при прямом вызове, на нём стоит тест.
+- Параметры `load`, `modules`, `homeSkillsDir`: `mock.module` общий на весь прогон, замена сложнее.
+- Общий отбор слов владельца: у ячейки `eval`, расширения и `jq` нет общего модуля. Таймаут формы OMP называет в тексте ответа, `tribunal` его видит.
+- Внутренние функции в тесте `rqw-skill-design`: скилл заморожен (D-289).
+- Плотные строки: работают, отдельной правки не стоят. Neon был за разбивку `subscriptions.js`, Astra и Fable против.
+- Вторая запись версии Windows: `vscode/runtime.json` в OMP не ставится, `bump.js` меняет обе, расхождение ловит тест.
+
+**Источник OMP 19.8.16:** `packages/agent/src/agent-loop.ts`, `packages/agent/src/tool-arguments.ts`, `packages/coding-agent/src/eval/js/tool-bridge.ts`, `packages/coding-agent/src/config/model-resolver.ts`, `packages/coding-agent/src/prompts/tools/ask-result.md`. В 19.8.14 (VDI) проверка аргументов и выбор модели те же.
+
+**Основание:** владелец: «по каждому отдельному кейсу примите коллегиальное решение и на базе них сделайте все минимальные работы». Совет: Astra, Fable, Neon medium, три круга.
