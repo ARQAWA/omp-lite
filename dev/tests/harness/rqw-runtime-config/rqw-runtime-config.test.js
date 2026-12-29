@@ -11,7 +11,7 @@ async function session(models, operator = [], live = [], configOverlay = {}, log
 		overrides: 0,
 		roles: { web: "openai-codex/gpt-6-luna" },
 		mirrorState: () => ({ global: { ...layer(operator), enabledModels: ["opencode-go/deepseek-v4.1-flash"] }, project: layer(live), configOverlay, overrides: layer(runtime) }),
-		onLayersChange: listener => { settingsChanged = listener; },
+		onLayersChange: listener => { settingsChanged = listener; return () => { if (settingsChanged === listener) settingsChanged = undefined; }; },
 		overrideModelRoles: roles => Object.assign(scope.roles, roles),
 	};
 	// OMP tells its listeners about every override, ours too. Past 50 the fake stops: an endless loop must fail, not hang.
@@ -26,13 +26,16 @@ async function session(models, operator = [], live = [], configOverlay = {}, log
 	const providers = new Set(loggedIn), accounts = new Set();
 	const registry = {
 		getAvailableForProviders: allowed => models.filter(m => providers.has(m.provider) && allowed.has(m.provider)),
-		subscribeMirror: fn => { listener = fn; },
-		authStorage: { credentials: { onGeneration: fn => { accounts.add(fn); } } },
+		subscribeMirror: fn => { listener = fn; return { unsubscribe: () => { if (listener === fn) listener = undefined; } }; },
+		authStorage: { credentials: { onGeneration: fn => { accounts.add(fn); return () => accounts.delete(fn); } } },
 	};
 	const credentialsChanged = () => { for (const fn of accounts) fn(1); };
-	await runtimeConfig({ on: (name, fn) => { hooks[name] = fn; }, pi: { settings: scope } }, modules);
-	hooks.session_start({}, { agent: { kind: "main" }, modelRegistry: registry });
-	return { scope, discover: () => listener(),
+	const start = async () => {
+		await runtimeConfig({ on: (name, fn) => { hooks[name] = fn; }, pi: { settings: scope } }, modules);
+		hooks.session_start({}, { agent: { kind: "main" }, modelRegistry: registry });
+	};
+	await start();
+	return { scope, start, shutdown: () => hooks.session_shutdown(), discover: () => listener(),
 		login: provider => { providers.add(provider); credentialsChanged(); },
 		logout: provider => { providers.delete(provider); credentialsChanged(); },
 		restrict: async ids => {
@@ -118,4 +121,20 @@ test("operator, project and session per-call allowlists all narrow the catalog",
 	expect(scope.allow).toEqual(["anthropic/claude-sonnet-5-6", "openai-codex/gpt-6.1-terra"]);
 	await overrideAllow(["openai-codex/gpt-6.1-terra", "openai-codex/gpt-6.2-sol"]);
 	expect(scope.allow).toEqual(["openai-codex/gpt-6.1-terra"]);
+});
+
+test("after extension reload a new model reaches subagents while the session allowlist stays", async () => {
+	const sonnet = "anthropic/claude-sonnet-5-6", sol = "openai-codex/gpt-6.2-sol", astra = "openai-codex/gpt-6.3-astra";
+	for (const limit of [undefined, [sonnet]]) {
+		const models = [model("anthropic", "claude-sonnet-5-6"), model("openai-codex", "gpt-6.2-sol")];
+		const { scope, overrideAllow, shutdown, start } = await session(models);
+		if (limit) {
+			await overrideAllow(limit);
+			await Promise.resolve();
+		}
+		shutdown();
+		models.push(model("openai-codex", "gpt-6.3-astra"));
+		await start();
+		expect(scope.allow).toEqual(limit ? [sonnet] : [sonnet, sol, astra]);
+	}
 });

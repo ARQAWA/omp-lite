@@ -50,7 +50,13 @@ export default async function runtimeConfig(pi, modules) {
 		const stopSettings = scope.onLayersChange(() => queueMicrotask(update));
 		// /login and /logout change credentials, not the catalog, so the mirror stays silent.
 		const stopAuth = registry.authStorage.credentials.onGeneration(update);
-		unsubscribe = () => { catalog.unsubscribe(); stopSettings(); stopAuth(); };
+		unsubscribe = () => {
+			catalog.unsubscribe();
+			stopSettings();
+			stopAuth();
+			// OMP keeps the overrides over /reload; the next instance must not take our list for the session's own limit.
+			cfgTaskPerCallModelAllow.override(scope, runtimeAllow);
+		};
 		update();
 	});
 	pi.on("session_shutdown", () => unsubscribe?.());
