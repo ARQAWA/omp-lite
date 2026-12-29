@@ -13,7 +13,7 @@ const engine = (paths = [], calls = []) => ({
 	grep: async () => ({ matches: [] }),
 });
 // One fake of OMP: the engine, its version and the module that decides whose file it is.
-function setup(natives = engine(), cwd = "/repo", VERSION = "19.8.14") {
+function setup(natives = engine(), cwd = "/repo", VERSION = "19.8.16") {
 	const handlers = {}, tools = [], seen = [];
 	const field = () => ({ optional: field, nullable: field, int: field, min: field, max: field, positive: field });
 	plugin(
@@ -43,9 +43,11 @@ test("our tool texts reach the model in every request form, and the rest of the 
 	const evalText = `One cell per call.\n${texts.tools.eval.add}\nCells share one kernel.`;
 	const flat = list().map(entry => ({ ...entry, name: `_${entry.name}`, input_schema: schema }));
 	const nested = list().map(entry => ({ ...entry, parameters: schema }));
+	const changed = list().map(entry => ({ ...entry, name: `_${entry.name}`, input_schema: schema }));
 	for (const [tools, body, want] of [
 		[flat, { messages, tools: flat }, [...own, evalText]],
 		[nested, { messages, tools: nested.map(entry => ({ type: "function", function: entry })) }, [...own, evalText]],
+		[changed, { messages: [...messages, { role: "system", content: [...changed.map(definition => ({ type: "tool_addition", tool: { type: "tool_definition", definition } })), { type: "tool_addition", tool: { type: "tool_reference", name: "wait" } }] }] }, [...own, evalText]],
 	]) {
 		const { handlers } = setup(), rest = () => JSON.stringify(body, (key, value) => key === "description" ? undefined : value), before = rest();
 		expect(handlers.before_provider_request({ payload: body })).toBe(body);
@@ -64,7 +66,7 @@ test("eval: a direct start of a hidden subagent is blocked, the word in a text a
 test("a main session on another OMP starts with one warning; on the tested one, which on Windows is the one of the VSIX, and in a subagent there is none", () => {
 	const platform = Object.getOwnPropertyDescriptor(process, "platform");
 	try {
-		for (const [version, os, kind, warnings] of [["1.0.0", "darwin", "main", 1], ["19.8.14", "darwin", "main", 0], ["1.0.0", "win32", "main", 1], [pin.version, "win32", "main", 0], ["1.0.0", "darwin", "sub", 0]]) {
+		for (const [version, os, kind, warnings] of [["1.0.0", "darwin", "main", 1], ["19.8.16", "darwin", "main", 0], ["1.0.0", "win32", "main", 1], [pin.version, "win32", "main", 0], ["1.0.0", "darwin", "sub", 0]]) {
 			Object.defineProperty(process, "platform", { ...platform, value: os });
 			const { handlers, ctx, seen } = setup(undefined, undefined, version);
 			handlers.session_start({}, { ...ctx, agent: { kind } });

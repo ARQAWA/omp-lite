@@ -40,7 +40,7 @@ export default function compactionContext(pi) {
 	let reader;
 	async function read(ctx, compaction) {
 		if (reader) ctx.cancelAsyncJob(reader);
-		// Crutch, OMP 19.8.14: the extension API cannot call `task`. Files: sdk.ts, registry/agent-registry.ts, session/agent-session.ts, task/index.ts.
+		// Crutch, OMP 19.8.16: the extension API cannot call `task`. Files: sdk.ts, registry/agent-registry.ts, session/agent-session.ts, task/index.ts.
 		const task = pi.pi.AgentRegistry.global().get(ctx.agent.id)?.session?.getToolByName("task");
 		const result = await task?.execute(`left-${compaction}`, { agent: "omp-lite-left", name: "WhatIsLeft", task: data.task.replace("{session}", ctx.sessionManager.getSessionId()) }).catch(error => ({ content: [{ text: String(error) }] }));
 		reader = result?.details?.async?.jobId;
@@ -49,7 +49,7 @@ export default function compactionContext(pi) {
 	}
 
 	pi.on("session.compacting", () => ({ prompt: data.prompt, context: data.fidelity }));
-	// Crutch, OMP 19.8.14: Claude's own compaction (agent/src/compaction/anthropic.ts) drops `onPayload` and skips `before_provider_request`. Without the harness edits it is not the chat's prefix and misses its prompt cache.
+	// Crutch, OMP 19.8.16: Claude's own compaction (agent/src/compaction/anthropic.ts) drops `onPayload` and skips `before_provider_request`. Without the harness edits it is not the chat's prefix and misses its prompt cache.
 	// Not `pi.registerProvider`: its stream takes every Claude request of a subagent in a worker thread to the main thread.
 	getProviderDefinition("anthropic").prepareRequest = (model, options) => {
 		if (!options.anthropicCompaction) return { model, options };

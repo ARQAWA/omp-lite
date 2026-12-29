@@ -106,6 +106,9 @@ disabledProviders:
   - singularityapi-tech
   - snowflake
   - stepfun
+  - stepfun-cn
+  - stepfun-plan
+  - stepfun-plan-cn
   - synthetic
   - together
   - typesafe
