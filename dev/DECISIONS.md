@@ -1303,7 +1303,7 @@ Id `arqawa.ompcli` не меняется. Уборка `globalStorage` и гра
 3. Claude получает тул, изменённый посреди чата, определением внутри сообщения (`packages/ai/src/providers/anthropic.ts`, `anthropicToolChangeBlocks`). `rqw-base-tools` ставит наши тексты и туда, иначе родное описание `task` вытесняло бы наше.
 4. `btw.ternActions: true` принято умолчанием OMP: действует только в Tern и по просьбе владельца.
 
-**Проверка:** ворота 251 из 251. Тест «our tool texts reach the model in every request form…» на старом `toolsOf` падает, один из 11.
+**Проверка:** ворота 251 из 251, на Mac 254 из 254, живые пробы 16 из 16. Тест «our tool texts reach the model in every request form…» на старом `toolsOf` падает, один из 11.
 
 **Граница:** живой VDI и живой запрос Claude с определением внутри сообщения не проверены. После `/reload` новая модель не попадает в `task` до перезапуска OMP.
 
