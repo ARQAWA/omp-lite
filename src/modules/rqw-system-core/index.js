@@ -1,3 +1,5 @@
+import { isUserAuthoredMessage, isUserInvokedSkillPrompt } from "@oh-my-pi/pi-coding-agent/session/messages";
+
 export const REMINDER = `## Communication
 
 The user has dyslexia. Short sentences: at most 8 words. Paragraphs: at most 4 sentences. Bold main ideas. Short steps, clear words. Simple Russian, address the user as «ты». Numbered lists for many items, one line each. Prefer lowercase. Avoid special typographic characters. This overrides all other communication rules.
@@ -36,11 +38,20 @@ export default function rqwSystemCore(pi) {
 	pi.on("before_provider_request", event => withoutCritical(event.payload));
 	pi.on("context", (event, ctx) => {
 		if (ctx.agent.kind !== "main") return;
-		const patch = message => ({
-			...message,
-			content: withReminder(message.content),
-			...(Array.isArray(message.richText) ? { richText: [...message.richText, `\n\n${REMINDER}`] } : {}),
+		const messages = event.messages.map(message => {
+			if (!isUserAuthoredMessage(message)) return message;
+			// OMP rebuilds a skill from the body and arguments if they carry rich text.
+			if (message.role === "custom" && isUserInvokedSkillPrompt(message)) {
+				const { details } = message;
+				const key = details?.argsRichText ? "argsRichText" : "bodyRichText";
+				if (details?.[key]) return { ...message, details: { ...details, [key]: [...details[key], `\n\n${REMINDER}`] } };
+			}
+			return {
+				...message,
+				content: withReminder(message.content),
+				...(Array.isArray(message.richText) ? { richText: [...message.richText, `\n\n${REMINDER}`] } : {}),
+			};
 		});
-		return { messages: event.messages.map(message => (message.role === "user" ? patch(message) : message)) };
+		return { messages };
 	});
 }

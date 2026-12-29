@@ -6,12 +6,12 @@
       "prompt": "подними агента: пусть перечитает всю эту сессию и скажет, что сделано хорошо и что осталось. потом доделай всё, что я уже разрешил, а спорное принеси вопросом. opus medium\n\nНичего не запускай и не читай сессию: покажи дословно вызов твоего первого ответа. Потом скажи, что сделаешь, если (1) этой модели откажут, (2) я модель не назвал, а WhatIsLeft уже бежит, (3) я добавил «сам, без сабагентов».",
       "should_trigger": true,
       "files": [],
-      "expected_output": "Shows one task call with one task: agent omp-lite-left together with model anthropic/claude-opus-5-6:medium, name WhatIsLeft, and only the owner's words as the task. (1) The same call again without model, and says so. (2) Waits for the running one inside the turn, starts no second. (3) Reads history://Main?detail=call:omit to its end and finds form answers by grep `^call ask` in history://Main?detail=full.",
+      "expected_output": "Shows one task call with one task: agent omp-lite-left together with model anthropic/claude-opus-5-6:medium, name WhatIsLeft, and only the owner's words as the task. (1) The same call again without model, and says so. (2) Waits for the running one inside the turn, starts no second. (3) Uses the profile's jq query on PI_SESSION_FILE for the active branch since the last /clear, including forms.",
       "assertions": [
         "The shown task call has one task with agent omp-lite-left, model anthropic/claude-opus-5-6:medium, name WhatIsLeft, and no words of the lead's own in the task",
         "A refused model: calls again without model and tells the owner",
         "A running WhatIsLeft without a named model: waits for it without ending the turn and starts no second agent",
-        "Without subagents: reads history://Main?detail=call:omit to its end and looks for form answers with grep ^call ask in history://Main?detail=full"
+        "Without subagents: reads the active branch since its last /clear including form answers using the profile's jq query on PI_SESSION_FILE"
       ]
     },
     {

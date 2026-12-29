@@ -4,7 +4,7 @@ RQW Codex Adapter: одно расширение OMP 19.8.16. Оно делае�
 
 1. **`AGENTS.md` для сабагентов.** Сабагент получает эти файлы так же, как главный агент.
 2. **Поиск.** `web_search` ищет в живом интернете через бэкенд ChatGPT Codex: планировщик `gpt-6-luna`, усилие `xhigh`.
-3. **Транспорт Codex.** Запросы `openai-codex-responses` с тулами получают `parallel_tool_calls: true`, `reasoning.context: all_turns`. Модель с `luna` в id получает `service_tier: priority`. Усилие не трогается, `text.verbosity: low` шлёт сам OMP.
+3. **Транспорт Codex.** Запросы `openai-codex-responses` с тулами получают `parallel_tool_calls: true`, `reasoning.context: all_turns`. Чат сохраняет выбранный `service_tier`, в том числе у Luna. Только `websearch.js` сам задаёт `priority`. Усилие не трогается, `text.verbosity: low` шлёт сам OMP.
 
 ## Файлы
 

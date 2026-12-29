@@ -40,13 +40,15 @@ function load(omp = { settings: {} }) {
 	return { hooks, tool };
 }
 
-test("a Codex request gets our transport fields, Luna goes with priority, another provider's request stays", () => {
+test("a Codex request gets our transport fields without overriding the chat tier, other providers stay unchanged", () => {
 	const payload = { tools: [], reasoning: { effort: "high" } };
 	const send = (api, id) => load().hooks.before_provider_request({ payload }, { model: { api, id } });
 	const codex = { tools: [], reasoning: { effort: "high", context: "all_turns" }, parallel_tool_calls: true };
 	expect(send("openai-codex-responses", "gpt-6.2-sol")).toEqual(codex);
-	expect(send("openai-codex-responses", "gpt-6-luna")).toEqual({ ...codex, service_tier: "priority" });
+	expect(send("openai-codex-responses", "gpt-6-luna")).toEqual(codex);
 	expect(send("anthropic-messages", "claude-sonnet-5-6")).toEqual({ tools: [], reasoning: { effort: "high" } });
+	payload.service_tier = "default";
+	expect(send("openai-codex-responses", "gpt-6-luna").service_tier).toBe("default");
 });
 
 test("subagents keep AGENTS.md, in a worker thread too; other filters work as before", async () => {
@@ -84,15 +86,16 @@ test("web search: the query goes to the planner and the live search, the page te
 				searches.push(body);
 				return Response.json({ output: "source" });
 			}
-			rounds.push(body.input);
+			rounds.push(body);
 			return rounds.length === 1 ? plan({ ...commands, weather: [{}] }) : sse({ type: "response.completed", response: { output: [] } });
 		},
 		[{ accessToken: "a" }, { accessToken: "b" }],
 	);
 	expect(result).toEqual(answer("[fetch 1]\nsource"));
 	const question = { type: "message", role: "user", content: [{ type: "input_text", text: "q" }] };
-	expect(rounds[0].at(-1)).toEqual(question);
-	expect(rounds[1].at(-1)).toEqual({ type: "function_call_output", call_id: "call", output: [{ type: "input_text", text: "source" }] });
+	expect(rounds[0].service_tier).toBe("priority");
+	expect(rounds[0].input.at(-1)).toEqual(question);
+	expect(rounds[1].input.at(-1)).toEqual({ type: "function_call_output", call_id: "call", output: [{ type: "input_text", text: "source" }] });
 	expect(searches).toMatchObject([{ input: [question], settings: { external_web_access: true } }]);
 	expect(searches[0].commands).toEqual(commands);
 });

@@ -85,7 +85,9 @@ async function runRead(params, ctx, signal, onUpdate, load) {
 	const body = shown.map((line, i) => `${line}:${text[i].replace(/\r$/, "")}`).join("\n");
 	const next = shown.at(-1) + 1, remaining = (details.totalLines ?? Infinity) - next + 1;
 	const footer = remaining > 0 ? `\n[${Number.isFinite(remaining) ? `${remaining} more lines. ` : ""}Use offset=${next} to continue]` : "";
-	return { ...result, content: [{ type: "text", text: `${body}${footer}` }], details: { ...details, displayContent: { ...display, lineNumbers: shown, text: text.join("\n") }, raw: false, rowPrefixes: true, readTarget: { path, sel: start < 0 ? `${shown[0]}-${shown.at(-1)}` : range } } };
+	// A raw read keeps the native notices, the git conflict hint among them, out of its text.
+	const notes = (details.notes ?? []).map(note => `\n${note}`).join("");
+	return { ...result, content: [{ type: "text", text: `${body}${footer}${notes}` }], details: { ...details, displayContent: { ...display, lineNumbers: shown, text: text.join("\n") }, raw: false, rowPrefixes: true, readTarget: { path, sel: start < 0 ? `${shown[0]}-${shown.at(-1)}` : range } } };
 }
 
 const globMask = pattern => pattern.replace(/^(?:\.\/)*(\*\*\/)?/, "**/");
@@ -221,9 +223,11 @@ async function runGrep(params, ctx, signal, onUpdate, load) {
 			taken++;
 		}
 	}
-	if (!taken) output.push(multiline ? total ? "No more results in searched content" : "No matches in searched content" : "No matches found");
+	// A directory walk and a multiline search see only the first 4 MiB of a large file.
+	if (!taken) output.push(multiline || target.isDirectory() ? total ? "No more results in searched content" : "No matches in searched content" : "No matches found");
 	if (offset + taken < total || result.limitReached) output.push(`[Showing ${taken} of at least ${Math.max(total, offset + taken + 1)} matching ${mode === "content" ? "lines" : "files"}. Use offset=${offset + taken} to see more, or narrow the search.]`);
 	if (multiline) output.push("Multiline search checks at most the first 4 MiB of each file; matches beyond that window are not shown.");
+	else if (target.isDirectory()) output.push("Directory search checks at most the first 4 MiB of each file; search a large file by its own path to read it whole.");
 	if (result.literalFallback) output.push(`[Invalid regex (${result.literalFallback}); searched as literal text]`);
 	if (result.skippedOversized) output.push(`[Skipped ${result.skippedOversized} unreadable large files.]`);
 	if (result.binaryMatches?.length) output.push(`[Binary files also match: ${result.binaryMatches.join(", ")}]`);

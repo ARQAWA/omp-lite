@@ -157,7 +157,7 @@ test("glob lists the newest files first, at most 500, counts all of them, and ha
 	expect(await run({ glob_pattern: "./*.txt", target_directory: "tree" })).toBe('{"path":"tree/**/*.txt"}');
 }));
 
-test("read returns exactly the asked lines with their numbers, counts a negative offset from the end, and hands every other target to the native read with its range", () => tmp(async dir => {
+test("read returns exactly the asked lines with their numbers and the native notes after them, counts a negative offset from the end, and hands every other target to the native read with its range", () => tmp(async dir => {
 	const path = "a:b.txt", full = join(dir, path), notice = "[Showing line 8 (partial, 1 KB of 10 KB); file not scanned to EOF]", content = `one\ntwo\n\n${notice}\nfive\n`;
 	await writeFile(full, content);
 	const { tools, ctx } = setup(undefined, dir), reader = tools.find(t => t.name === "read");
@@ -166,11 +166,13 @@ test("read returns exactly the asked lines with their numbers, counts a negative
 		if (!range) return { content: [{ type: "text", text: JSON.stringify(args) }] };
 		const start = range[1] ? +range[1] : 6 - range[2], end = range[1] && range[2] ? +range[2] : 6, numbers = Array.from({ length: end - start + 1 }, (_, i) => i + start);
 		const body = content.split("\n").slice(start - 1, end).join("\n");
-		return { content: [{ type: "text", text: body }], details: { raw: true, fileSize: content.length, totalLines: 5, displayContent: { text: body, lineNumbers: numbers }, meta: { source: { type: "path", value: full } }, readTarget: { path: full, sel: "raw" } } };
+		// The native raw read keeps the git conflict hint out of its text.
+		const notes = start === 2 && end === 4 ? ["\n⚠ 1 unresolved conflict detected"] : undefined;
+		return { content: [{ type: "text", text: body }], details: { raw: true, notes, fileSize: content.length, totalLines: 5, displayContent: { text: body, lineNumbers: numbers }, meta: { source: { type: "path", value: full } }, readTarget: { path: full, sel: "raw" } } };
 	};
 	const run = async args => (await reader.execute("x", args, undefined, undefined, ctx)).content[0].text;
 	expect((await reader.execute("x", { path, offset: 0 }, undefined, undefined, ctx)).isError).toBe(true);
-	expect(await run({ path, offset: 2, limit: 3 })).toBe(`2:two\n3:\n4:${notice}\n[1 more lines. Use offset=5 to continue]`);
+	expect(await run({ path, offset: 2, limit: 3 })).toBe(`2:two\n3:\n4:${notice}\n[1 more lines. Use offset=5 to continue]\n\n⚠ 1 unresolved conflict detected`);
 	expect(await run({ path, offset: -2 })).toBe(`4:${notice}\n5:five`);
 	expect((await reader.execute("x", { path, offset: 2, limit: 3 }, undefined, undefined, ctx)).details.readTarget).toEqual({ path, sel: "2-4" });
 	expect((await reader.execute("x", { path, offset: -3, limit: 1 }, undefined, undefined, ctx)).content[0].text).toBe("3:\n[2 more lines. Use offset=4 to continue]");

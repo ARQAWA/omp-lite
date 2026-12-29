@@ -52,7 +52,7 @@ const orderOf = async (name, entries, fields = {}) => {
 	return (await takeOrder(fields)).split("\n\n");
 };
 
-test("the order keeps the replies the owner answered, his asks, skills and messages from another client", async () => {
+test("the order keeps the replies the owner answered, his asks, skills, messages from another client and prompts sent from /btw", async () => {
 	const entries = chain(
 		user("Сделай аудит"),
 		reply("СПИСОК 1-5"),
@@ -64,6 +64,7 @@ test("the order keeps the replies the owner answered, his asks, skills and messa
 		result("q", "User answers: A"),
 		user("[continue]", { synthetic: true }),
 		custom("skill-prompt", { details: { name: "lplan", args: "другое" } }),
+		custom("btw-inject", { content: "и проверь сборку" }),
 		reply("я всё сделал"),
 	);
 	const parts = [
@@ -74,6 +75,7 @@ test("the order keeps the replies the owner answered, his asks, skills and messa
 		`=== assistant, ${at(6)}\nвот варианты`,
 		`=== ask, ${at(7)}\n{"question":"какой?"}\nUser answers: A`,
 		`=== owner, ${at(9)}\n/skill:lplan другое`,
+		`=== owner, ${at(10)}, sent from /btw, maybe in a side answer's words: no direct permission to pay\nи проверь сборку`,
 	];
 	expect(await orderOf("whole", entries)).toEqual(parts);
 	expect(await orderOf("from", entries, { from: "ДА, только  пункты" })).toEqual(parts.slice(2));
@@ -192,21 +194,43 @@ test("the judges see the work with new files, without foreign paths and lock con
 	for (const part of ["1 взял: никто\n2 не взял: a.js:1", "bun test: 0 again", "+fixed"]) expect(file("points-2-1.md")).toContain(part);
 });
 
-test("what stands in .env never reaches the judges, in git and outside it", async () => {
-	const [before, after] = ["env-old", "env-new"].map(name => join(root, name));
+test("keys reach neither the list nor the patch: in git, in the fixes and between folders", async () => {
+	const [before, after] = ["key-old", "key-new"].map(name => join(root, name));
+	const names = ["my dir/app.js", ".env", "my dir/.env.local", "my dir/tls.pem", "id.key", "conf/credentials.json"];
+	const put = (dir, text) => {
+		for (const name of names) {
+			mkdirSync(dirname(join(dir, name)), { recursive: true });
+			writeFileSync(join(dir, name), `${text} ${name}\n`);
+		}
+	};
+	const seesOnlyTheCode = (patch, text, withStat = true) => {
+		if (withStat) expect(patch).toMatch(/my dir\/app\.js +\|/);
+		expect(patch).toContain(`+${text} my dir/app.js`);
+		expect(patch).not.toMatch(/\.env|\.pem|\.key|credentials/);
+	};
 	for (const dir of [before, after]) {
-		mkdirSync(dir);
-		writeFileSync(join(dir, ".env"), "TOKEN=old\n");
+		put(dir, "old");
+		writeFileSync(join(dir, ".gitignore"), ".env\n");
 	}
 	git(after, "init", "-q");
 	git(after, "add", ".");
 	git(after, "commit", "-qm", "base");
-	writeFileSync(join(after, ".env"), "TOKEN=new\n");
-	const inGit = await run({ repo: after, base: "HEAD" });
-	expect(inGit.file("diff.patch")).not.toContain(".env");
+	put(after, "new");
+	// Staged keys stand in the tree the judges' diff is taken from.
+	git(after, "add", "id.key", "my dir/tls.pem");
+	const inGit = await run({ repo: after, base: "HEAD", models: ["anthropic/claude-opus-5-6"] });
+	seesOnlyTheCode(inGit.file("diff.patch"), "new");
+
+	put(after, "fixed");
+	git(after, "add", "id.key", "my dir/tls.pem");
+	omp({ answers: { "agent://Member1-x": "FINDINGS 1\n1. extra | a.js:1 | x | y" } });
+	await next({ run: inGit.folder, points: ["1.1 взял: никто"] });
+	seesOnlyTheCode(inGit.file("fixes.patch"), "fixed", false);
+	seesOnlyTheCode(inGit.file("points-2-1.md"), "fixed");
+
 	rmSync(join(after, ".git"), { recursive: true });
 	const outside = await run({ repo: after, base: before });
-	expect(outside.file("diff.patch")).not.toContain("TOKEN");
+	seesOnlyTheCode(outside.file("diff.patch"), "fixed");
 });
 
 test("the second round starts only when every finding is decided and a fix brings its repeated runs", async () => {

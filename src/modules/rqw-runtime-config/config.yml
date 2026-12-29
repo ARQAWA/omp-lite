@@ -11,9 +11,21 @@ enabledModels:
   - "openai-codex/*"
   - opencode-go/deepseek-v4.1-flash
 providers:
+  openai-codex:
+    daybreak: false
   cacheWarmingStrategy: keepalive
   openaiLiveSteering: true
   streamIdleTimeoutSeconds: -1
+images:
+  questionRouting: active
+  describeForTextModels: false
+magicKeywords:
+  enabled: true
+  workflow: false
+  orchestrate: false
+  jevify: false
+  ultrathink: true
+  chillax: true
 compaction:
   idleEnabled: false
   reserveTokens: 32768

@@ -9,8 +9,10 @@ const LEVEL = /[:-](low|medium|high|xhigh|max|persistent)$/;
 // Who checks a spec: the first that starts. The lead's own model closes the queue, unless in it already. Google only through `agy`.
 const LIGHT = ["gemini-helium-high", "opencode-go/deepseek-v4.1-flash:high", "openai-codex/gpt-6.1-terra:high", "anthropic/claude-sonnet-5-6:high"];
 
-// Lock files and logs stay in the list only, keys go nowhere.
-const HIDDEN = /(?:\/\.env[^/]*|\.log(?:\.\d+)?|\.lockb?|-lock\.(?:json|yaml)|\/go\.sum)"?$/;
+// Lock files and logs stay in the list only.
+const HIDDEN = /(?:\.log(?:\.\d+)?|\.lockb?|-lock\.(?:json|yaml)|\/go\.sum)"?$/;
+// Keys go nowhere, the list included.
+const SECRETS = [".env*", "*.pem", "*.key", "credentials.json"].map(name => `:(exclude,glob)**/${name}`);
 
 const quote = text => `'${text.replaceAll("'", "'\\''")}'`;
 const load = run => JSON.parse(readFileSync(`${run}/state.json`, "utf8"));
@@ -56,9 +58,12 @@ function orderFrom(entries) {
 		const skill = customType === "skill-prompt" && attribution === "user";
 		// The owner's message from another client of the same session.
 		const remote = customType === "collab-prompt" && attribution === "user";
-		if (skill || remote || (message?.role === "user" && message.attribution !== "agent" && !message.synthetic)) {
+		// A `/btw` prompt he sent to the agent. A draft never sent has no entry.
+		const side = customType === "btw-inject" && attribution === "user";
+		if (skill || remote || side || (message?.role === "user" && message.attribution !== "agent" && !message.synthetic)) {
 			addReplies();
-			add("owner", at, skill ? `/skill:${details.name} ${details.args ?? ""}` : textOf(remote ? content : message.content));
+			const origin = side ? ", sent from /btw, maybe in a side answer's words: no direct permission to pay" : "";
+			add("owner", at + origin, skill ? `/skill:${details.name} ${details.args ?? ""}` : textOf(remote || side ? content : message.content));
 		} else if (type === "reset_boundary") {
 			addReplies();
 			parts.push(`=== /clear, ${at}`);
@@ -97,8 +102,7 @@ export async function takeOrder({ from, order }) {
 
 function git(repo, args, env) {
 	const { status, stdout, stderr } = spawnSync("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 2 ** 30, env: { ...process.env, ...env } });
-	// `diff --no-index` exits with 1 when the folders differ.
-	if (status !== 0 && !(args.includes("--no-index") && stdout)) throw new Error(stderr);
+	if (status !== 0) throw new Error(stderr);
 	return stdout;
 }
 
@@ -117,6 +121,19 @@ function treeOf({ run, repo, paths }) {
 function diffOf(repo, args) {
 	const patch = git(repo, ["diff", ...args]).split(/^(?=diff --git )/m).filter(part => !HIDDEN.test(part.split("\n", 1)[0]));
 	return `${git(repo, ["diff", "--stat=300", ...args])}\n${patch.join("")}`;
+}
+
+// Two folders as trees of a store in the run: `diff --no-index` takes no exclusions.
+function folderDiff(run, folders) {
+	const store = `${run}/folders`;
+	git(run, ["init", "-q", store]);
+	const trees = folders.map((folder, i) => {
+		const env = { GIT_DIR: `${store}/.git`, GIT_WORK_TREE: folder, GIT_INDEX_FILE: `${store}/index-${i}` };
+		// `-f`: a folder is compared whole, whatever its `.gitignore` says.
+		git(folder, ["add", "-A", "-f", "--", ".", ...SECRETS], env);
+		return git(folder, ["write-tree"], env).trim();
+	});
+	return diffOf(store, trees);
 }
 
 // OMP ids take the level after ":", `agy` ids after "-". A level in the id wins over the one of the word.
@@ -206,7 +223,7 @@ export async function start({ role, level, repo, base, from, order, own, models,
 	const words = await takeOrder({ from, order });
 	const run = newRun();
 	const outside = String(fields.outside ?? "").split(/[,\n]/).map(path => path.trim()).filter(Boolean);
-	const paths = [".", ":(exclude,glob)**/.env*", ...outside.map(path => `:(exclude)${path}`)];
+	const paths = [".", ...SECRETS, ...outside.map(path => `:(exclude)${path}`)];
 	const state = { run, repo, role, round: 1, paths, checks: fields.checks };
 	const material = { ...fields, repo, order: `${run}/order.md`, spec: await copySpec(run), diff: `${run}/diff.patch` };
 	writeFileSync(material.order, words);
@@ -214,7 +231,7 @@ export async function start({ role, level, repo, base, from, order, own, models,
 	if (role === "judge") {
 		if (inGit(repo)) state.tree = treeOf(state);
 		if (base === "none") material.diff = "none";
-		else writeFileSync(material.diff, diffOf(repo, isAbsolute(base) ? ["--no-index", base, repo] : [base, state.tree, "--", ...paths]));
+		else writeFileSync(material.diff, isAbsolute(base) ? folderDiff(run, [base, repo]) : diffOf(repo, [base, state.tree, "--", ...paths]));
 	}
 	[material.manifesto] = judge.match(/\*\*The owner's manifesto[\s\S]*?(?=\n\n1\. )/);
 	const text = role === "judge" ? judge : readFileSync(`${import.meta.dir}/${role === "spec" ? "../lplan/check.md" : "../council/advisor.md"}`, "utf8");

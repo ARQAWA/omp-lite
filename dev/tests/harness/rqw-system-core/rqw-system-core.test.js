@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import core from "../../../../src/modules/rqw-system-core/index.js";
+import "../messages.js";
+const { default: core } = await import("../../../../src/modules/rqw-system-core/index.js");
 
 const hooks = {};
 core({ on: (name, handler) => (hooks[name] = handler) });
@@ -8,13 +9,21 @@ test("the reminder ends every message of the owner for the main agent only, othe
 	const text = { type: "text", text: "hi" }, image = { type: "image", data: "x" };
 	const assistant = { role: "assistant", content: "a" };
 	// A message typed in the TUI: OMP sends its text from richText, not from content.
-	const event = { messages: [{ role: "user", content: [text, image], richText: ["hi"] }, assistant, { role: "user", content: "hi" }] };
-	const [typed, answer, plain] = hooks.context(event, { agent: { kind: "main" } }).messages;
+	const custom = (customType, details) => ({ role: "custom", customType, attribution: "user", content: "hi", details });
+	const body = { bodyRichText: ["body"] }, args = { ...body, argsRichText: ["args"] };
+	const event = { messages: [
+		{ role: "user", content: [text, image], richText: ["hi"] }, assistant, { role: "user", attribution: "agent", content: "hi" },
+		custom("collab-prompt"), custom("btw-inject"), custom("skill-prompt", body), custom("skill-prompt", args),
+	] };
+	const [typed, answer, plain, remote, draft, skill, withArgs] = hooks.context(event, { agent: { kind: "main" } }).messages;
 	const reminder = /^\n\n## Communication\n[\s\S]+\n## Workflow\n/;
 	expect(typed.richText).toEqual(["hi", expect.stringMatching(reminder)]);
 	expect(typed.content).toEqual([text, image, { type: "text", text: expect.stringContaining("## Workflow") }]);
 	expect(answer).toEqual({ role: "assistant", content: "a" });
-	expect(plain.content).toMatch(/^hi\n\n## Communication\n[\s\S]+\n## Workflow\n/);
+	for (const message of [plain, remote, draft]) expect(message.content).toBe(`hi${typed.richText[1]}`);
+	expect(skill.details.bodyRichText).toEqual(["body", typed.richText[1]]);
+	expect(withArgs.details).toEqual({ bodyRichText: ["body"], argsRichText: ["args", typed.richText[1]] });
+	expect(args).toEqual({ bodyRichText: ["body"], argsRichText: ["args"] });
 	expect(hooks.context(event, { agent: { kind: "sub" } })).toBeUndefined();
 });
 

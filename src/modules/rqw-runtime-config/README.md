@@ -19,6 +19,9 @@ RQW Runtime Config: общие настройки и список моделей
 - `modelRoles.dictation`: запись, значок и вставку ведёт родная диктовка OMP, расшифровку `pi-voice-stt` из `rqw-windows-pack`, там же клавиша `alt+w`. `stt.submitTrigger` не задан, действует `never`.
 
 **Настройки `config.yml`, где важна причина:**
+- `images.questionRouting: active` и `images.describeForTextModels: false`: вопросы остаются выбранной модели. Для картинок нужна модель со зрением, автоописания другой моделью нет.
+- `providers.openai-codex.daybreak: false`: обычный чат не запрашивает участие в Daybreak Blue. Специальные модели не меняли.
+- `magicKeywords`: выключены `workflow` (слово `workflowz`), `orchestrate`, `jevify`. Включены `ultrathink` и `chillax`. Прямые поручения остаются.
 - `providers.cacheWarmingStrategy: keepalive`: нет сжатия ради кэша при долгом вызове тула. Когда подогрев перестаёт окупаться, кэш может истечь. `providers.cacheWarming` не задан: штатный `idle` греет и в простое. Обычные пороги сжатия не меняются.
 - `providers.openaiLiveSteering: true`: сообщение во время ответа GPT-6 уходит в этот же ответ. Только `openai-codex` и только по WebSocket (`providers.openaiWebsockets`, по умолчанию `auto`).
 - `providers.streamIdleTimeoutSeconds: -1`: срок молчания родной: 15 минут, у GPT через WebSocket 5. Стоит явно: без строки на Mac осталось бы прежнее число.

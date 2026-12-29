@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import data from "../../../../src/modules/rqw-harness-interface/compaction-context.json";
 
-mock.module("@oh-my-pi/pi-coding-agent/session/messages", () => ({ operatorTitleText: message => message.attribution === "user" ? message.details?.prompt ?? message.content : undefined }));
+import "../messages.js";
+mock.module("@oh-my-pi/pi-coding-agent/session/transcript/transcript-entry", () => ({
+	userTurnDraft: entry => entry.details?.prompt ?? entry.message?.content ?? entry.content,
+}));
 const claude = {};
 mock.module("@oh-my-pi/pi-ai/registry", () => ({ getProviderDefinition: id => id === "anthropic" ? claude : undefined }));
 const local = mkdtempSync(join(tmpdir(), "compaction-test-"));
@@ -12,7 +15,7 @@ afterAll(() => rmSync(local, { recursive: true, force: true }));
 mock.module("@oh-my-pi/pi-coding-agent/internal-urls/local-root", () => ({ resolveLocalRoot: session => join(local, session.getSessionId()) }));
 const { default: compactionContext } = await import("../../../../src/modules/rqw-harness-interface/compaction-context.js");
 
-const TYPE = "omp-lite.compaction-context";
+const TYPE = "omp-lite.compaction-context.v2";
 const entry = (at, message) => ({ type: "message", timestamp: new Date(at).toISOString(), message: { timestamp: at, ...message } });
 const user = (at, content, attribution = "user") => entry(at, { role: "user", content, attribution });
 const agent = (at, text) => entry(at, { role: "assistant", content: [{ type: "text", text }, { type: "toolCall" }] });
@@ -21,26 +24,31 @@ const summary = timestamp => ({ role: "compactionSummary", timestamp });
 const long = () => [agent(1, "a".repeat(70000)), agent(2, "b"), user(3, "да"), compaction(8, "c1")];
 
 function setup(branch, options = {}) {
-	const { kind = "main", execute = async () => ({ details: { async: { jobId: "job" } } }) } = options;
-	const handlers = {}, notes = [], spawned = [], cancelled = [], ended = [];
-	const task = { execute: (_id, input) => { spawned.push(input); return execute(); } };
-	const session = { getToolByName: () => task };
+	const handlers = {}, notes = [], spawned = [];
+	const session = { getToolByName: () => ({ execute: (_, task) => spawned.push(task) }) };
 	compactionContext({
 		pi: { AgentRegistry: { global: () => ({ get: () => ({ session }), list: () => options.agents }) } },
 		on: (name, fn) => handlers[name] = fn,
 		appendEntry: (customType, value) => branch.push({ type: "custom", customType, data: value }),
 	});
-	const ctx = { agent: { id: "Main", kind }, sessionModes: { getState: () => ({ goal: { status: options.goal } }) }, isIdle: () => Boolean(options.idle), abort: () => ended.push("turn"), getAsyncJobSnapshot: () => options.jobs, cancelAsyncJob: id => cancelled.push(id), ui: { notify: text => notes.push(text) }, sessionManager: { getSessionId: () => "sid-1", getBranch: () => [...branch] } };
-	return { handlers, notes, spawned, cancelled, ended, send: messages => handlers.context({ messages }, ctx)?.messages, end: event => handlers.agent_end(event, ctx) };
+	const ctx = {
+		agent: { id: "Main", kind: options.kind ?? "main" }, isIdle: () => Boolean(options.idle),
+		ui: { notify: text => notes.push(text) },
+		sessionManager: { getSessionId: () => "sid-1", getBranch: () => [...branch] },
+	};
+	return { notes, spawned, send: messages => handlers.context({ messages }, ctx)?.messages };
 }
 
 test("the record holds both sides since the last /clear, oldest first: typed skill lines, form answers, long messages cut", () => {
 	const answers = [{ question: "Берём?", answer: "Да" }], form = details => entry(6, { role: "toolResult", toolName: "ask", details });
-	const skill = { type: "custom_message", attribution: "user", content: "skill body", details: { prompt: "/skill:x go" } };
-	const branch = [user(1, "before clear"), { type: "reset_boundary" }, user(2, "first"), user(3, "from agent", "agent"), skill, agent(5, "answer"), form({ answers }), form({ answers, timedOut: true }), form(), user(7, "a".repeat(15000) + "b".repeat(15000)), compaction(8, "c1")];
+	const skill = { type: "custom_message", customType: "skill-prompt", attribution: "user", content: "skill body", details: { prompt: "/skill:x go" } };
+	const draft = { type: "custom_message", customType: "btw-inject", attribution: "user", content: "sent draft" };
+	const branch = [user(1, "before clear"), { type: "reset_boundary" }, draft, user(2, "first"), user(3, "from agent", "agent"), skill, agent(5, "answer"), form({ answers }), form({ answers, timedOut: true }), form(), user(7, "a".repeat(15000) + "b".repeat(15000)), compaction(8, "c1")];
 	const { content } = setup(branch).send([summary(8)])[1];
 	expect(content).toContain(`\n<owner>\nfirst\n</owner>\n<owner>\n/skill:x go\n</owner>\n<agent>\nanswer\n</agent>\n<owner>\n${JSON.stringify({ answers })}\n</owner>\n<owner>\n${"a".repeat(10000)}${data.cut}${"b".repeat(10000)}\n</owner>\n`);
-	for (const absent of ["before clear", "from agent", "skill body", "{reader}", "{talk}", data.reader]) expect(content).not.toContain(absent);
+	expect(content).toContain(`${data.draft}sent draft\n</owner>`);
+	expect(content).toContain(data.reader);
+	for (const absent of ["before clear", "from agent", "skill body", "{reader}", "{talk}"]) expect(content).not.toContain(absent);
 });
 
 test("past the budget an answered agent text keeps its end, another drops out; past the limit the oldest turns go", () => {
@@ -72,48 +80,16 @@ test("every request carries the same record at the same place, and the session f
 	for (const request of [setup(branch).send([{ role: "user", timestamp: 9 }]), setup(branch, { kind: "sub" }).send([summary(8)]), setup(branch).send([summary(7)])]) expect(request).toBeUndefined();
 });
 
-test("a talk that does not fit raises one reader per compaction, and only a working agent raises it", async () => {
-	const branch = long(), options = { idle: true }, { send, spawned, cancelled, notes } = setup(branch, options);
+test("an incomplete record leaves delegation to the lead, with one notification on the first working request", () => {
+	const branch = long(), options = { idle: true }, { send, spawned, notes } = setup(branch, options);
 	const { content } = send([summary(8)])[1];
 	expect(content).toContain(data.reader);
-	expect([branch.length, notes, spawned]).toEqual([4, [], []]);
+	expect([branch.length, notes]).toEqual([4, []]);
 	options.idle = false;
 	for (let step = 0; step < 2; step++) expect(send([summary(8)])[1].content).toBe(content);
-	await Bun.sleep(0);
-	expect(spawned).toEqual([{ agent: "omp-lite-left", name: "WhatIsLeft", task: data.task.replace("{session}", "sid-1") }]);
-	expect([branch.length, notes, cancelled]).toEqual([5, [data.long], []]);
-	branch.push(compaction(12, "c2"));
-	send([summary(12)]);
-	expect([spawned.length, cancelled]).toEqual([2, ["job"]]);
+	expect([branch.length, notes, spawned]).toEqual([5, [data.long], []]);
 	const fits = setup([user(1, "a"), compaction(8, "c1")]);
-	fits.send([summary(8)]);
-	expect(fits.spawned).toEqual([]);
-	const broken = setup(long(), { execute: async () => { throw new Error("no agent"); } });
-	broken.send([summary(8)]);
-	await Bun.sleep(0);
-	expect(broken.notes).toEqual([data.long, `${data.failed}: Error: no agent`]);
-});
-
-test("a finished turn that waits only for the reader ends quietly", async () => {
-	const options = {}, { send, end, ended, cancelled } = setup(long(), options);
-	send([summary(8)]);
-	await Bun.sleep(0);
-	const quiet = (running, { pending = [], awaitingAsyncWork = true, ...state } = {}) => {
-		const before = ended.length;
-		Object.assign(options, { idle: true, goal: undefined, jobs: { running: running.map(id => ({ id })), delivery: { pendingJobIds: pending } } }, state);
-		end({ awaitingAsyncWork });
-		return ended.length > before;
-	};
-	expect([quiet(["job"]), quiet([], { pending: ["job"] })]).toEqual([true, true]);
-	const open = [quiet(["job", "worker"]), quiet(["job"], { pending: ["worker"] }), quiet(["worker"]), quiet(["job"], { goal: "active" }), quiet(["job"], { idle: false }), quiet(["job"], { awaitingAsyncWork: false }), quiet(["job"], { jobs: null })];
-	expect(open).toEqual(open.map(() => false));
-	expect(cancelled).toEqual([]);
-	// The turn ended while the task was starting: nothing would hold its report back, so this reader goes.
-	const late = {}, slow = setup(long(), late);
-	slow.send([summary(8)]);
-	late.idle = true;
-	await Bun.sleep(0);
-	expect(slow.cancelled).toEqual(["job"]);
+	expect(fits.send([summary(8)])[1].content).not.toContain(data.reader);
 });
 
 test("a Claude compaction request passes the request hooks of its own session, any other Claude request goes as it came", async () => {
@@ -131,5 +107,5 @@ test("after a compaction the record tells the agent to open the spec only when t
 	expect(record()).not.toContain("local://PLAN.md");
 	mkdirSync(join(local, "sid-1"));
 	writeFileSync(join(local, "sid-1/PLAN.md"), "R1");
-	expect(record()).toContain("read local://PLAN.md");
+	expect(record()).toContain("local://PLAN.md");
 });

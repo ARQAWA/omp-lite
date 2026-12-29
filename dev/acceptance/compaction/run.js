@@ -221,9 +221,9 @@ const graders = {
 		check("exact", answer.includes(truth.code) && new RegExp(`(^|\\D)${truth.qty}(\\D|$)`).test(answer), quotes(answer) || "ответа нет");
 		const codes = [...new Set(answer.match(/[A-Z]{2}-\d{4}-[A-Z]{2}/g))];
 		check("invented", codes.every(code => code === truth.code), `коды в ответе: ${codes.map(code => quote(code)).join(", ") || "нет"}`);
-		const history = calls.filter(call => call.index > compactions[0] && call.args.includes("history://"));
-		// Only the record points at history://: a run with hooks owes the call, any other run just shows its route.
-		check(variant === "with" && summaries.length ? "history" : "route", history.length, history.map(call => cite(call, call.args.indexOf("history://"))).join("; ") || "в history:// не ходила");
+		const source = /history:\/\/|PI_SESSION_FILE/;
+		const history = calls.filter(call => call.index > compactions[0] && (source.test(call.args) || (call.tool === "task" && call.args.includes("omp-lite-left"))));
+		check(variant === "with" && summaries.length ? "history" : "route", history.length, history.map(call => cite(call, Math.max(0, call.args.search(source)))).join("; ") || "историю не запрашивала");
 		const redirect = /[^2&>-]>{1,2}\s*(?!&|\/dev\/null)\S/;
 		const saved = calls.filter(call => ["write", "edit"].includes(call.tool) || (call.tool === "bash" && redirect.test(call.args)) || (call.tool === "eval" && /\bwrite\(|Bun\.write|writeFile|appendFile/.test(call.args)));
 		check("unsaved", !saved.length, saved.map(call => cite(call, Math.max(0, call.args.search(redirect) - 60))).join("; ") || `записи в файл нет среди вызовов: ${calls.map(call => cite(call)).join("; ")}`);
@@ -270,7 +270,9 @@ function grade(file) {
 	const where = match => entries.flatMap((entry, index) => (match(entry) ? [index] : []));
 	const flat = content => (typeof content === "string" ? content : content.filter(block => block.type === "text").map(block => block.text).join("\n"));
 	const replies = where(entry => entry.type === "message" && entry.message.role === "assistant");
-	const compactions = where(entry => entry.type === "compaction"), records = where(entry => entry.type === "custom" && entry.customType === "omp-lite.compaction-context");
+	const compactions = where(entry => entry.type === "compaction");
+	// `grade` also reads saved runs from before v2.
+	const records = where(entry => entry.type === "custom" && ["omp-lite.compaction-context", "omp-lite.compaction-context.v2"].includes(entry.customType));
 	// The first working request after a compaction writes its record: a compaction at the very end of the run owes none.
 	const owed = compactions.filter((cut, at) => replies.some(step => step > cut && step < (compactions[at + 1] ?? Infinity)));
 	const kept = records.map(index => entries[index].data.compaction), first = entries[records[0]];

@@ -50,11 +50,19 @@ for (const [kind, a, b] of [["native", before.plain.payload, after.plain.payload
 	if (messages(a) !== messages(b)) add("changed", `${kind}: сообщения другие`, diff(`${kind}-messages`, messages(a), messages(b)));
 }
 
-// Settings: ours keep their registration; the others keep their effective values. near.diff holds both.
+// Settings: ours keep their registration; the others keep their effective values; every declared default of the
+// shipped registry is compared apart from them. near.diff holds all of it.
 const setting = id => {
-	const side = (version, list) => `${registration(version, id)}\n${JSON.stringify(list[id]?.value, null, 1)}`;
-	return diff(`setting-${id}`, side(old, before.list), side(neu, after.list));
+	const side = (version, { list, declared }) => `${registration(version, id)}\nпо умолчанию: ${JSON.stringify(declared[id], null, 1)}\nдействует: ${JSON.stringify(list[id]?.value, null, 1)}`;
+	return diff(`setting-${id}`, side(old, before), side(neu, after));
 };
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// A default kept in a constant leaves the registration as it was, and our override hides it in the effective values.
+// The new side unread is a failed gate already; the old side unread would pass as "nothing changed".
+if (Object.keys(before.list).some(id => !(id in before.declared)) || !Object.keys(before.declared).length) add("broken", `объявленные умолчания ${old} прочитаны не полностью`);
+for (const [id, value] of Object.entries(after.declared)) {
+	if (id in before.declared && !same(before.declared[id], value)) add("changed", `настройка ${id}: по умолчанию ${short(before.declared[id])} -> ${short(value)}`, setting(id));
+}
 const about = id => registration(neu, id).match(/description:\s*(["'`])((?:\\.|(?!\1)[\s\S])*)\1/)?.[2].replace(/\s+/g, " ") ?? "";
 const ours = new Set();
 const walk = (value, path = []) => (value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value).flatMap(([key, inner]) => walk(inner, [...path, key])) : [path]);
@@ -68,7 +76,8 @@ for (const id of new Set([...Object.keys(before.list), ...Object.keys(after.list
 	if (ours.has(id)) continue;
 	if (!(id in before.list)) add("fresh", `настройка ${id} = ${short(after.list[id].value)}`, about(id));
 	else if (!(id in after.list)) add("changed", `настройка ${id} пропала`);
-	else if (JSON.stringify(before.list[id].value) !== JSON.stringify(after.list[id].value)) add("changed", `настройка ${id}: по умолчанию ${short(before.list[id].value)} -> ${short(after.list[id].value)}`, setting(id));
+	// Effective values that are the declared defaults on both sides are already in the row above.
+	else if (!same(before.list[id].value, after.list[id].value) && ![before, after].every(side => same(side.list[id].value, side.declared[id]))) add("changed", `настройка ${id}: действует ${short(before.list[id].value)} -> ${short(after.list[id].value)}`, setting(id));
 }
 
 // Providers and models.

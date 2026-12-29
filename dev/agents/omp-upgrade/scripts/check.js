@@ -43,8 +43,8 @@ function checkArtifacts({ repo = ".", mainRepo = null, up = TMP } = {}) {
 		}
 		const r2 = pRows.filter(c => c[2] === "R2" && !road.includes(c[0])).map(c => c[0]);
 		row("R2", !r2.length, lim(r2));
-		// The owner answers for every default OMP changed: the model may not accept one by itself.
-		const defaults = pRows.filter(c => c[0].includes(": по умолчанию ") && c[2] !== "R2").map(c => c[0]);
+		// The owner answers for every default OMP changed, declared or in effect: the model may not accept one by itself.
+		const defaults = pRows.filter(c => /: (по умолчанию|действует) /.test(c[0]) && c[2] !== "R2").map(c => c[0]);
 		row("defaults", !defaults.length, lim(defaults));
 	}
 	const reg = new Set(scan?.regress), rtF = "verify-runtime.json", pF = "probe.json";
