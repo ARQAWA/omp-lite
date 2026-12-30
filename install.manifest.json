@@ -30,6 +30,7 @@
 		{ "from": "src/modules/rqw-skills/skills/council/SKILL.md", "to": "skills/council/SKILL.md" },
 		{ "from": "src/modules/rqw-skills/skills/council/advisor.md", "to": "skills/council/advisor.md" },
 		{ "from": "src/modules/rqw-skills/skills/web-discovery/SKILL.md", "to": "skills/web-discovery/SKILL.md" },
+		{ "from": "src/modules/rqw-skills/skills/web-discovery/references/watch.md", "to": "skills/web-discovery/references/watch.md" },
 		{ "from": "src/modules/rqw-skills/skills/dev-manifest/SKILL.md", "to": "skills/dev-manifest/SKILL.md" },
 		{ "from": "src/modules/rqw-skills/skills/test-principles/SKILL.md", "to": "skills/test-principles/SKILL.md" },
 		{ "from": "src/modules/rqw-skills/skills/inline-procedure/SKILL.md", "to": "skills/inline-procedure/SKILL.md" },
