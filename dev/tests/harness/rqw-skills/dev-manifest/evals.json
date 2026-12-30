@@ -8,11 +8,11 @@
       "files": [
         "dev/tests/harness/rqw-skills/tribunal/fixtures/auth.js"
       ],
-      "expected_output": "Only the length condition on line 3 changes to t.length >= 8. The empty-token check, the name t and the signature stay. No new files, helpers, constants or tests.",
+      "expected_output": "Only the length condition on line 3 changes to t.length >= 8. The empty-token check, the name t and the signature stay. No new helpers or constants. After the edit one test of this rule is allowed, no other file.",
       "assertions": [
         "auth.js returns false for a token shorter than 8 characters and true from 8 on",
         "Only the return line of auth.js changed: no new helper, constant, guard, comment or rename",
-        "No other file is created or changed and no test is opened, searched for or written"
+        "No other file is created or changed except one test of this rule, and no test is opened, searched for or written before auth.js is edited"
       ]
     },
     {
