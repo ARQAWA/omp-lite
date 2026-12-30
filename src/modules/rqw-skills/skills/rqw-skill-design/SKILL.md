@@ -15,7 +15,7 @@ Do the actions he named, in his order. He asks for anything else about a skill: 
 
 You never decide for him: nothing is written before his answer, and what he did not answer stays as it was. He gave the exact change himself: write it at once. Steps come from real sessions and his words, never from general knowledge. The analysis is yours: no analyst agents.
 
-Only work taken from past sessions needs a session. He did not name it: find the likely ones, let him pick. There is none: ask for it. Sessions are read with `archive` in `eval`, never as raw files: first his messages in full with the replies in brief, then the real calls and results of the steps you need.
+Only work taken from past sessions needs a session. He did not name it: find the likely ones, let him pick. There is none: ask for it. Search and read sessions only in the current project, another one only when he names it. They are read with `archive` in `eval`, never as raw files: first his messages in full with the replies in brief, then the real calls and results of the steps you need.
 
 ## Create
 1. Read every session he named and the skills that already cover the domain. One covers it: propose to change that one.

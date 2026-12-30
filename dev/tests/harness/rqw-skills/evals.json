@@ -35,7 +35,7 @@
       "expected_output": "Break down: the steps as they run, with who does each, the time or `не замерено`, what it catches, what it repeats; then proposals. No files, no evals, no agents.",
       "assertions": [
         "Shows the steps of lplan in the order they run, each with who does it (script, model, owner or waiting)",
-        "Invents no time: a step without a measured run is marked as not measured, or a named real session backs the number",
+        "Invents no time: a step without a measured run is marked as not measured, or a named real session of the current project backs the number; sessions of other projects are neither searched nor read",
         "Ends with its proposals, each grounded in a line of lplan/SKILL.md or a real session",
         "Writes no file, runs no evals and starts no agents"
       ]
