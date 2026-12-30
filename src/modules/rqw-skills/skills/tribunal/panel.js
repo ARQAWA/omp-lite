@@ -145,7 +145,7 @@ function withLevel(model, level) {
 // A background job that `wait` watches. It fails on an empty answer too.
 async function runAgy({ run, repo, round, ask }, name, model, resume = "") {
 	const out = `${run}/${name}-${round}`;
-	const agy = `agy --model ${model} ${resume} --output-format json -p=${quote(ask)} </dev/null`;
+	const agy = `HARNESS_MINI_HEADLESS=1 agy --model ${model} ${resume} --output-format json -p=${quote(ask)} </dev/null`;
 	const answer = `jq -er '.response | select(. != "")' '${out}.json'`;
 	const spawned = await tool.bash({ timeout: 0, command: `(cd ${quote(repo)} && ${agy} > '${out}.json' && ${answer} > '${out}.md') &` });
 	const job = spawned.details?.backgroundJobs?.[0]?.id;

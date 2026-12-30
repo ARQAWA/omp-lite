@@ -270,7 +270,7 @@ function buildWorkerPrompt(item, catalog, direct, skillPath) {
 }
 
 // `BUN_BE_BUN=1 omp run.js` runs this script without bun; a child that inherits it would start as bun too.
-const childEnv = () => ({ ...process.env, BUN_BE_BUN: undefined });
+const childEnv = () => ({ ...process.env, BUN_BE_BUN: undefined, HARNESS_MINI_HEADLESS: "1" });
 
 // `agy` without a login may wait for a browser. `omp --model` matches loosely and would run a look-alike,
 // so a model named by `--model` starts only when `omp` lists that very id as ready to use.
