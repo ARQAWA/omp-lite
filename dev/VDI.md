@@ -36,7 +36,7 @@ Extension host сам вправе запускать только `curl.exe` и
 
 Так запускают все три расширения: PCLI `pi.exe`, CCLI `codex.exe`, ompcli `omp.exe`.
 Носители в коде: `psArgs`, `words`, `openTab` в `src/modules/rqw-windows-pack/vscode/index.js`.
-Образец: `~/ai-project/my-pi/pcli-vscode/extension.js`, функция `makePty`. Владелец сказал «как PCLI»? Сначала прочти образец и повтори форму буквально.
+Владелец сказал «как PCLI»? Повтори форму выше буквально.
 
 ## Что известно о VDI
 
@@ -76,7 +76,6 @@ Extension host сам вправе запускать только `curl.exe` и
 
 |что|PCLI `arqawa.pcli`|CCLI `arqawa.ccli`|ompcli `arqawa.ompcli`|
 |---|---|---|---|
-|исходники|`~/ai-project/my-pi/pcli-vscode`, ветка `origin/pcli`|`~/Documents/ChatGPT/my-codex-harness/codex-cli-vscode`|`src/modules/rqw-windows-pack/vscode`|
 |программа|`pi.exe` в VSIX|`codex.exe` ставит npm в каталог расширения|`omp.exe` в VSIX|
 |прямой запуск из extension host|нет|VS Code как Node для npm|`curl.exe` из `System32`|
 |обновление харнеса|распаковка в extension host, без процессов|нет|так же, как PCLI|
