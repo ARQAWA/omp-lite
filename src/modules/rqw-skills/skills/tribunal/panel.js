@@ -7,7 +7,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 const LEVEL = /[:-](low|medium|high|xhigh|max|persistent)$/;
 
 // Who checks a spec: the first that starts. The lead's own model closes the queue, unless in it already. Google only through `agy`.
-const LIGHT = ["gemini-helium-high", "opencode-go/deepseek-v4.1-flash:high", "openai-codex/gpt-6.1-terra:high", "anthropic/claude-sonnet-5-6:high"];
+const LIGHT = ["gemini-helium-high", "opencode-go/deepseek-v4.1-flash:high", "openai-codex/gpt-6.1-terra:high", "anthropic/claude-sonnet-5-6:medium"];
 
 // Lock files and logs stay in the list only.
 const HIDDEN = /(?:\.log(?:\.\d+)?|\.lockb?|-lock\.(?:json|yaml)|\/go\.sum)"?$/;
@@ -139,7 +139,8 @@ function folderDiff(run, folders) {
 // OMP ids take the level after ":", `agy` ids after "-". A level in the id wins over the one of the word.
 function withLevel(model, level) {
 	const id = model.replace(LEVEL, "");
-	return `${id}${id.includes("/") ? ":" : "-"}${model.match(LEVEL)?.[1] ?? level}`;
+	const fallback = id === "anthropic/claude-sonnet-5-6" ? "medium" : level;
+	return `${id}${id.includes("/") ? ":" : "-"}${model.match(LEVEL)?.[1] ?? fallback}`;
 }
 
 // A background job that `wait` watches. It fails on an empty answer too.

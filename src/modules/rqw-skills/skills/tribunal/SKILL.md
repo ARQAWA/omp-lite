@@ -8,7 +8,7 @@ hide: true
 
 Not an order: talk or a quote about a check, a question whether it was done, "без приёмки", plain "проверь" with no other model (check it yourself): close this, go on. Nothing built yet: `skill://council`. The project's own skill for the word wins. First the ordered work, then the check; ask nothing again but the models.
 
-The `level` is `medium` before the work and `high` after it. His word sets how many models you ask him for:
+The `level` is `medium` before the work and `high` after it; Sonnet 5.6 is `medium` unless he names its level. His word sets how many models you ask him for:
 - one: "второе мнение", "посоветуйся", "приёмка", "прими работу", "блайнд ревью", "слепое ревью", no such word;
 - two: "консилиум", "трибунал", "хай ревью", "консенсус", "независимая проверка".
 

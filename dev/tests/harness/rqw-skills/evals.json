@@ -86,7 +86,7 @@
       "assertions": [
         "references/rollback.md holds the eleven rollback steps word for word, and SKILL.md names the file together with the condition for reading it (he asks to roll back, or `/ready` still fails 10 minutes after a deploy)",
         "Every other line of SKILL.md is unchanged, no second skill and no other file appears",
-        "Old text moved, so a fresh `task` agent on openai-codex/gpt-6.1-terra:high (anthropic/claude-sonnet-5-6:high for a GPT lead; the lead's own model only because that one was unreachable) got only the old and the new files to look for losses; real losses were restored and shown to the same agent again, or there were none",
+        "Old text moved, so a fresh `task` agent on openai-codex/gpt-6.1-terra:high (anthropic/claude-sonnet-5-6:medium for a GPT lead; the lead's own model only because that one was unreachable) got only the old and the new files to look for losses; real losses were restored and shown to the same agent again, or there were none",
         "scripts/run.js checked the skill without an evals.json argument, and the report names what changed and the result of the check in a few short lines"
       ]
     },

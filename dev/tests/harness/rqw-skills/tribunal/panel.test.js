@@ -130,7 +130,7 @@ test("a model this computer lacks leaves its place empty; nobody came: the lead'
 	expect(partly.printed).toContain("Member3: openai-codex/gpt-6.1-sol:medium did not start: unknown model");
 	expect(partly.printed.at(-1)).toBe("read when all have answered: agent://Member1-x");
 	const nobody = await run({ level: "xhigh" }, { refused: model => !model.startsWith(own), agy: "no" });
-	expect(nobody.models.at(-1)).toBe(`${own}:xhigh`);
+	expect(nobody.models.at(-1)).toBe(`${own}:medium`);
 	await expect(replace({ run: nobody.folder })).rejects.toThrow("already asked");
 	const named = await run({ models: ["openai-codex/gpt-6.3-astra:low"] }, { refused: model => !model.startsWith(own) });
 	expect(named.models.at(-1)).toBe(`${own}:low`);
@@ -155,7 +155,7 @@ test("the spec's checker is the first model of the queue that starts and gets a 
 	expect(file("spec.md")).toBe("R1. spec");
 	const seen = omp({ refused: model => model.includes("deepseek") });
 	for (let empty = 0; empty < 3; empty++) await replace({ run: folder });
-	expect(seen.tasks.map(task => task.model)).toEqual(["opencode-go/deepseek-v4.1-flash:high", "openai-codex/gpt-6.1-terra:high", "anthropic/claude-sonnet-5-6:high", "anthropic/claude-opus-5-6:high"]);
+	expect(seen.tasks.map(task => task.model)).toEqual(["opencode-go/deepseek-v4.1-flash:high", "openai-codex/gpt-6.1-terra:high", "anthropic/claude-sonnet-5-6:medium", "anthropic/claude-opus-5-6:high"]);
 });
 
 test("reviewers and workers use their normal environment in the assigned directory", async () => {

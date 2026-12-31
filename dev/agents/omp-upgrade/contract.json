@@ -119,6 +119,6 @@
 	"tui": { "status": "cmp 0", "title": "Model / effort", "outside": "haiku-4", "noModels": "No models", "inside": "haiku-5", "turnMark": "⏱" },
 	"probes": [
 		{ "slug": "terra", "model": "openai-codex/gpt-6.1-terra", "thinking": "medium", "codex": true },
-		{ "slug": "sonnet", "model": "anthropic/claude-sonnet-5-6", "thinking": "high" }
+		{ "slug": "sonnet", "model": "anthropic/claude-sonnet-5-6", "thinking": "medium" }
 	]
 }
