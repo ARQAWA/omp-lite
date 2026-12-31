@@ -23,9 +23,16 @@ process.env.PI_ANTHROPIC_MESSAGE_THREADS = "0";
 // OMP 19.8.16 prompts/system/project-prompt.md: the rendered tail block, main and subagent forms.
 const CRITICAL = /\s*<critical>\s*- Each response MUST advance the task;[^\n]*\s*- MUST default to informed action;[^\n]*\s*- (?:Before yielding, MUST verify|Changes complete)[^\n]*(?:\s*- A reply to a code change MUST name[^\n]*)?\s*<\/critical>/;
 
+// A launch that answers a program, not the owner: no chat style (D-327). The main rules' block goes too.
+const headless = () => process.env.HARNESS_MINI_HEADLESS === "1";
+const STYLE = /\s*<communication>\s*The user has dyslexia\.[\s\S]*?<\/communication>/;
+
 // A copy: OMP compares its own request with the next one (openai-codex-responses.ts, buildCodexChainedRequestBody).
 function withoutCritical(node) {
-	if (typeof node === "string") return node.includes("<critical>") ? node.replace(CRITICAL, "") : node;
+	if (typeof node === "string") {
+		const text = headless() ? node.replace(STYLE, "") : node;
+		return text.includes("<critical>") ? text.replace(CRITICAL, "") : text;
+	}
 	if (Array.isArray(node)) return node.map(withoutCritical);
 	if (!node || typeof node !== "object") return node;
 	return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, withoutCritical(value)]));
@@ -37,7 +44,7 @@ const withReminder = content =>
 export default function rqwSystemCore(pi) {
 	pi.on("before_provider_request", event => withoutCritical(event.payload));
 	pi.on("context", (event, ctx) => {
-		if (ctx.agent.kind !== "main") return;
+		if (ctx.agent.kind !== "main" || headless()) return;
 		const messages = event.messages.map(message => {
 			if (!isUserAuthoredMessage(message)) return message;
 			// OMP rebuilds a skill from the body and arguments if they carry rich text.

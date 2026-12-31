@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import "../messages.js";
 const { default: core } = await import("../../../../src/modules/rqw-system-core/index.js");
 
@@ -25,6 +26,24 @@ test("the reminder ends every message of the owner for the main agent only, othe
 	expect(withArgs.details).toEqual({ bodyRichText: ["body"], argsRichText: ["args", typed.richText[1]] });
 	expect(args).toEqual({ bodyRichText: ["body"], argsRichText: ["args"] });
 	expect(hooks.context(event, { agent: { kind: "sub" } })).toBeUndefined();
+});
+
+test("a headless launch gets no chat style: no reminder, no communication block in the main rules", () => {
+	const system = readFileSync(new URL("../../../../src/modules/rqw-system-core/rules/rqw-system-core-main.md", import.meta.url), "utf8");
+	const send = () => hooks.before_provider_request({ payload: { system } }).system;
+	const remind = () => hooks.context({ messages: [{ role: "user", content: "hi" }] }, { agent: { kind: "main" } });
+	const before = process.env.HARNESS_MINI_HEADLESS;
+	try {
+		delete process.env.HARNESS_MINI_HEADLESS;
+		expect(send()).toBe(system);
+		process.env.HARNESS_MINI_HEADLESS = "1";
+		expect(remind()).toBeUndefined();
+		expect(send()).not.toMatch(/dyslexia/i);
+		expect(send()).toContain("<workflow>");
+	} finally {
+		if (before === undefined) delete process.env.HARNESS_MINI_HEADLESS;
+		else process.env.HARNESS_MINI_HEADLESS = before;
+	}
 });
 
 test("the OMP critical block leaves every request, the payload itself stays", () => {
