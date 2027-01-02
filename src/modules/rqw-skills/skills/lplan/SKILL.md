@@ -43,54 +43,35 @@ Get ahead of any challenges you might run into while achieving the requested tas
 
 The user knows the product, but not the code, your research or earlier messages. He reads from the top and may stop anywhere. Leave out details, never meaning.
 
-- One or two full sentences for every `<...>` in a card.
+- Write every text anew for him: none of your working words, each fact once in a card. Say all he needs to choose without asking back.
 - A problem is what goes wrong for him and what he pays for it, today or after the wrong choice here. A missing feature or an open question is not one. Bad: `ты не видишь оплату`, `надо решить, сколько писем слать`. Good: `клиент заплатил. ты ещё неделю напоминал ему о долге`, `пять писем подряд разозлят клиента`. A choice he would not notice, or whose trouble comes only from another proposal, goes into the solution it serves.
-- Speak in what he sees: screens, buttons, commands, messages. Files, functions, settings, protocols, how it is built and inside words (`провайдер`, `харнес`) stay out. Tell an existing thing by what it does, never by its name from code, docs or settings. Bad: `включить Smart Remind`. Good: `включить готовые напоминания`.
+- Speak in what he sees: screens, buttons, commands, messages. Files, functions, settings, protocols, how it is built and inside words (`провайдер`, `харнес`) stay out. Tell an existing thing by what it does, never by its name from code, docs or settings. Bad: `включить Smart Remind`. Good: `включить готовые напоминания`. Models, services and subscriptions go by name.
 - One thing has one full name: `отчёт об оплатах`, never `отчёт`. One name has one meaning.
 - Look up every claim, in alternatives too, in project source and docs. `не проверял` is the last resort. Mark guesses.
 - Every sentence says who does what and is clear alone. Split a long one, never drop words. Bad: `придёт и о старом`. Good: `иногда письмо придёт и о старом счёте`.
-- Before rendering, reread every text as him. Rewrite it if a question is left, a problem is a gap, an open question or names no loss. The script checks length and rejects `«»`, a long dash or an arrow. Fix rejected texts and render again before sending the chat.
+- Before sending, reread every text as him. Rewrite it if a question is left, a problem is a gap, an open question or names no loss.
 
 ### Chat layout
 
-The whole round goes into the chat in this shape, labels and line breaks kept. Only the decision line of later rounds goes before it: remarks go into `**сейчас:**`. Numbers mean only these cards: name old proposals by subject.
+The whole round goes into the chat in this shape, labels and line breaks kept. Only the decision line of later rounds goes before it: remarks go into `**сейчас:**`. Cards are numbered from 1 every round: name old proposals by subject.
 
 ```markdown
-**задача:** <что ты хочешь получить>
-**сейчас:** <что ты видишь сегодня. каждая метка с экрана из этого раунда своей фразой: `DUE 5` это пять дней до оплаты>
+**сейчас:** <только то, чего он ещё не знает, до двух строк. нечего сказать: строки нет. каждая метка с экрана из этого раунда своей фразой: `DUE 5` это пять дней до оплаты>
 
 ### 1. <что сделаем, одной фразой>
 
-- **проблема:** <что идёт не так у тебя: сегодня или после неверного выбора>. <чего это тебе стоит: время, деньги, ошибка>
+- **проблема:** <новая для него вещь: что это, пример с экрана, кто её делает>. <что идёт не так у тебя: сегодня или после неверного выбора>. <чего это тебе стоит: время, деньги, ошибка>
 - **решение:** <что ты увидишь, с примером с экрана. мелочи сюда же>
-- **почему так:** <главный довод, потом цена>
+- **почему так:** <чего выше не было: довод, потом цена>
 - **другие варианты:**
-  - **A. <вариант>**
-    чем хорош: <в чём лучше или когда выиграет>
-    почему не взял: <...>
+  - **A. <вариант>:** <когда он лучше и чем за него платишь>
   - **B. ...**
-
-**страница:** [открыть](<адрес из скрипта>)
 
 <только в раунде 1: таблица ответов. после неё ни слова>
 ```
 
-### HTML page
-
-Every round also gets a page, unasked. Only the script writes HTML. Never put `<details>` or raw HTML in chat replies.
-
-For each round `N`:
-1. Render a distinct temp file using `scripts/render.js` resolved from `[Skill directory: ...]` or this `SKILL.md` path (`bun "<skill-dir>/scripts/render.js" "<tag>"`, fallback `node`), passing UTF-8 JSON on stdin. The script puts it at `<tmpDir>/lplan-<tag>-round-<N>.html`, never in the project:
-   ```bash
-   bun "<skill-dir>/scripts/render.js" "<tag>" <<'EOF'
-   {"round":1,"task":"<задача>","context":"<сейчас>","proposals":[{"problem":"<проблема>","proposal":"<что сделаем>","solution":"<решение>","title":"...","rationale":"<почему так>","alternatives":[{"option":"<вариант>","good":"<чем хорош>","passed":"<почему не взял>"}]}]}
-   EOF
-   ```
-   `<...>` are the chat texts without labels; `title` heads the alternatives, like "почему не вручную?". The script prints the `file:///` URL.
-2. Write these texts in the chat word for word: cards numbered from 1 as on the page, old ones too; this one link.
-
 ## Gotchas
 
-- **Language and dyslexia (session communication rules win)**: write chat replies, HTML proposals, titles, rationales, and alternatives in simple Russian on "ты" (<= 8 words per sentence, <= 4 sentences per paragraph, bold main ideas, avoid special typographic characters).
+- **Language and dyslexia (session communication rules win)**: simple Russian on "ты", bold main ideas. At most 8 words per sentence, after 4 sentences a blank line. No `«»`, long dash or arrow.
 - **Terse Russian replies and Cyrillic letters**: treat `ок`/`принял`/`да` as `accept`, `делай`/`погнали`/`реализуй` as `implement`, and Cyrillic `3а`/`3б`/`3с`/`3ц` as Latin alternatives `3A`/`3B`/`3C` (keep option labels `A, B, C`; if `3в` is ambiguous between visual `B` and 3rd option `C`, ask in one short line).
-- **No project edits during alignment**: even if the prompt mixes `"спланируй и сделай"`, touch zero repo files until the user replies `implement` / `делай` (writing `<tmpDir>/lplan-<tag>-round-<N>.html` is allowed).
+- **No project edits during alignment**: even if the prompt mixes `"спланируй и сделай"`, touch zero repo files until the user replies `implement` / `делай`.

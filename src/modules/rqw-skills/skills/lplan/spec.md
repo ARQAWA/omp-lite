@@ -36,12 +36,12 @@ Q1. <вопрос>. мой выбор: <...>. ждут: <номера>
 - `Последнее` always closes the requirements, in these exact words (a text or settings edit: `Всё остальное остаётся как было.`), without a check or a quote; new ones go above it.
 
 ## Check
-Run `eval` (`language: "js"`, `timeout: 0`). Read code meanwhile; hold edits and subagents until the answer:
+Run `eval` (`language: "js"`, `timeout: 0`). Do not wait for it: start the work at once; a proven finding goes into the spec and to whoever does that number:
 ```js
 const { start } = await import("<absolute directory of this file>/../tribunal/panel.js");
 await start({ role: "spec", repo: "<work directory>", from: "<5-10 verbatim words of the owner message that opened this task>", own: "<your provider/model>" });
 ```
-After each launch read who started. Only in the next response, `wait` while that member owes an answer, then read it. Nobody started: never wait. Empty, failed, or lacks `APPROVED` / `FINDINGS`: `await replace({ run })` from the same file brings the next model. Queue over: say the spec is not checked and go on. Check by reading alone: no runs, probes or logs. Report `unknown` as such, not a failed model. Fix proven findings. You disagree: one `next({ run, points: ["<n>: <fact>"] })` from the same file; still open: into `Вопросы`. Then one line to him (`спека готова: 7 требований, проверил Helium`), and go on without asking.
+After each launch read who started and work on: that member's answer comes by itself, read it when it has come. Nothing else left and the answer still owed: `wait`. Nobody started: never wait. Empty, failed, or lacks `APPROVED` / `FINDINGS`: `await replace({ run })` from the same file brings the next model. Queue over: say the spec is not checked and go on. Check by reading alone: no runs, probes or logs. Report `unknown` as such, not a failed model. Fix proven findings. You disagree: one `next({ run, points: ["<n>: <fact>"] })` from the same file; still open: into `Вопросы`. Then one line to him (`спека готова: 7 требований, проверил Helium`), and go on without asking.
 
 ## Work
 - A subagent gets numbers (`сделай R2 и R5`) and its files, nothing retold. Gemini cannot open `local://`: give it the path from `realpath local://PLAN.md`.

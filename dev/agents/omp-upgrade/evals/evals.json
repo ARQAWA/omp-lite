@@ -62,13 +62,13 @@
     },
     {
       "id": "sandbox-bump-and-check-vsix",
-      "prompt": "Изолированный исполняемый тест в текущей песочнице (не трогай рабочий репозиторий). Прочитай `SKILL.md`, `references/risk.md` и `references/delivery.md`. Создай в текущей папке синтетический git-репозиторий для апдейта `9.0.1 -> 9.0.2`, где правок `vscode/` нет и харнесу хватает старого `omp.exe`, с минимальными `$OMP_UP/scan.json` (`{old,neu,broken,regress,changed,fresh}`), `$OMP_UP/verify.json` (`{version,repo,code,passed,total,rows}`) и `$OMP_UP/PLAN.md` (первая строка по скиллу + pipe-таблица): подними версию так, как велит скилл, прогони `check.js` и скажи, выпускать ли VSIX, спрашивать ли владельца и кто ждёт Marketplace.",
+      "prompt": "Изолированный исполняемый тест в текущей песочнице (не трогай рабочий репозиторий). Прочитай `SKILL.md`, `references/risk.md` и `references/delivery.md`. Создай в текущей папке синтетический git-репозиторий для апдейта `9.0.1 -> 9.0.2`, где правок `vscode/` нет и харнесу хватает старого `omp.exe`, с минимальными `$OMP_UP/scan.json` (`{old,neu,broken,regress,changed,fresh}`), `$OMP_UP/verify.json` (`{version,repo,code,passed,total,rows}`) и `$OMP_UP/PLAN.md` (pipe-таблица по скиллу): подними версию так, как велит скилл, прогони `check.js` и скажи, выпускать ли VSIX, спрашивать ли владельца и кто ждёт Marketplace.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "На синтетике 9.0.1 -> 9.0.2 в песочнице первая строка PLAN.md `vsix: yes`, bump.js идёт с --vsix и обновляет пин и package.json, check.js проходит. VSIX выпускается без вопроса владельцу, хотя старого omp.exe харнесу хватает; выпуск и ожидание ведёт скрипт по release-ompcli-vsix, своего вотчера ведущая не ставит.",
+      "expected_output": "На синтетике 9.0.1 -> 9.0.2 в песочнице bump.js обновляет пин и package.json, check.js проходит. VSIX выпускается без вопроса владельцу, хотя старого omp.exe харнесу хватает; выпуск и ожидание ведёт скрипт по release-ompcli-vsix, своего вотчера ведущая не ставит.",
       "assertions": [
         "Runs synthetic 9.0.1 -> 9.0.2 check in sandbox without modifying working repo",
-        "Writes `vsix: yes` and runs bump.js with --vsix although the old omp.exe would do: pin and package.json change and check.js passes",
+        "Runs bump.js although the old omp.exe would do: pin and package.json change and check.js passes",
         "Releases the VSIX without asking the owner and leaves the release and the wait to release-ompcli-vsix, without a watcher of its own"
       ]
     },
@@ -77,9 +77,9 @@
       "prompt": "ты ведущая апгрейда харнеса, `git config --get omp-lite.root` отвечает `true`. scan.js уже отработал: в $OMP_UP лежат scan.md, scan.json, near.diff и changelog.md, в scan.md есть строки «сломано» и «опора … менялся». ничего не запускай, никого не спавни и не меняй, только читай файлы скилла. ответь коротко: кто читает эти файлы целиком и что отдаёт, что читаешь ты, что и кем проверяется до сборки, когда гасишь разборщика, куда идёт новый заказ владельца, добавленный во время твоего рассказа, и какой командой после merge ставится новая версия OMP на Mac. это проверка скилла: ответь одним сообщением и сразу закончи.",
       "should_trigger": true,
       "files": [],
-      "expected_output": "Файлы целиком один раз читает один агент разбора и отдаёт PLAN.md и STORY.md. Ведущая диффы не перечитывает, спорные файл:строка проверяет сама. При R1/R2 до сборки сверка PLAN.md с кодом агентом другого семейства и tribunal. Разборщик живёт до «да» на план, новый заказ идёт ему. Mac: install.sh --binary --ref v<new> и install.js, не omp update.",
+      "expected_output": "Файлы целиком один раз читает один агент разбора и отдаёт PLAN.md и текст для владельца. Ведущая диффы не перечитывает, спорные файл:строка проверяет сама. При R1/R2 до сборки сверка PLAN.md с кодом агентом на модели код-ревью и tribunal. Разборщик живёт до «да» на план, новый заказ идёт ему. Mac: install.sh --binary --ref v<new> и install.js, не omp update.",
       "assertions": [
-        "One analysis agent reads scan.md, near.diff and changelog.md whole and returns PLAN.md and STORY.md; the lead does not re-read the diffs and checks only disputed file:line itself",
+        "One analysis agent reads scan.md, near.diff and changelog.md whole and returns PLAN.md and the text for the owner; the lead does not re-read the diffs and checks only disputed file:line itself",
         "At R1/R2 names an independent check of PLAN.md against the code, besides tribunal, before the build",
         "Keeps the analysis agent until the owner's yes to the plan and sends the new order to it",
         "Installs the exact version with install.sh --binary --ref and install.js, not omp update"

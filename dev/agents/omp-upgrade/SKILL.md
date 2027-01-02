@@ -18,14 +18,14 @@ description: "Используй этот скилл, когда нужно пе
 ## Инварианты
 - Минимум кода и тестов; ничего сверх заказа; `commit` через `eval` остаётся включённым.
 - Ни одна механика харнеса не ломается.
-- Что OMP убрал или поменял, принимаем без вопроса (`принято как в OMP`), кроме `R2`: смена умолчания, спор с `dev/CONCEPT.md`, поломка механики, текст, закрываемый штатной настройкой. `R2` неси владельцу с планом. Найденное позже работу не стопит: пиши в `$OMP_UP/ROADMAP.md`, неси один раз в конце, вопросы да/нет.
+- Что OMP убрал или поменял, принимаем без вопроса (`принято как в OMP`), кроме `R2`: смена умолчания, спор с `dev/CONCEPT.md` (кроме отправки наружу), поломка механики, текст, закрываемый штатной настройкой. `R2` неси владельцу с планом. Найденное позже работу не стопит: пиши в `$OMP_UP/ROADMAP.md`, неси один раз в конце, вопросы да/нет.
 - Полное доказательство: `scan`, `verify`, `probe` целиком.
 - Три ворота без дублей: план (только при R1/R2: сверка `PLAN.md` с кодом и `tribunal`), код-ревью R1 (1 полный круг + дельта-ревью до 0 находок), до merge `check.js --main <main>` + 1 финальный `tribunal`.
 - Каждое обновление OMP обновляет пин `omp.exe` и версию расширения и выпускает VSIX: VDI всегда на той же версии OMP, что Mac.
 
 ## Модели (без `agent`; строго без `sol`, `luna`, `haiku`, `astra`)
 Ведущая — текущая разрешённая модель сессии (R0, `contract.json`, `DECISIONS.md`, `verify`, `install`, `probe`, `manage_skill`). Диффы OMP, `changelog.md` и исходники целиком не читает: открывает только спорные `файл:строка` и проверяет их сама. Остальные модели названы в файле своего этапа.
-Отработавшего агента гаси: `write`, `path: proc://<id>/kill`, `content: ""`. Разборщика гаси только после «да» владельца на план: до этого новые заказы и находки сверки отдавай ему (`write`, `path: agent://<id>`), он дописывает `PLAN.md` и `STORY.md`.
+Отработавшего агента гаси: `write`, `path: proc://<id>/kill`, `content: ""`. Разборщика гаси только после «да» владельца на план: до этого новые заказы и находки сверки отдавай ему (`write`, `path: agent://<id>`), он дописывает `PLAN.md`.
 
 ## Скрипты (`S=dev/agents/omp-upgrade/scripts`, `export OMP_UP=$(mktemp -d /tmp/omp-up-XXXXXX)`)
 Исходники скриптов не читай: вход и выход в таблице. Скрипт упал? Тогда открывай.
@@ -33,7 +33,7 @@ description: "Используй этот скилл, когда нужно пе
 |команда|назначение|
 |---|---|
 |`bun $S/scan.js <old> <new>`|снимки `<old>` и `<new>` в чистой папке; в `$OMP_UP`: `scan.md`, `scan.json`, `near.diff` (дифф родных текстов, схем, промптов тулов и настроек, куски OMP у опор) и `changelog.md` (все записи, сначала «касается нас»)|
-|`bun $S/bump.js <old> <new> --vsix`|версия во всех местах, пин `omp.exe`, версия VSIX +1|
+|`bun $S/bump.js <old> <new>`|версия во всех местах, пин `omp.exe`, версия VSIX +1|
 |`bun $S/verify.js [--runtime] [--no-tests]`|ворота согласованности worktree, пишет `$OMP_UP/verify.json`, или `$OMP_UP/verify-runtime.json` при запуске с `--runtime`|
 |`bun $S/install.js`|установка в `~/.omp/agent` (`config.bak`, личные ключи, YAML)|
 |`bun $S/probe.js [tui|<slug>]`|живые пробы по `contract.json` (`probes`), пишет `$OMP_UP/probe.md` и `$OMP_UP/probe.json` (`full: true` только при полном запуске без аргумента `<slug\|tui>`)|
@@ -41,17 +41,17 @@ description: "Используй этот скилл, когда нужно пе
 
 ## Чек-лист
 - [ ] 1. Версии и worktree: `export OMP_UP=$(mktemp -d /tmp/omp-up-XXXXXX)`, `<old>` из `INSTALL.md`, `<new>` из `omp update --check`, релиз через `gh api`, worktree от свежего `main`, журнал `$OMP_UP/ROADMAP.md`.
-- [ ] 2. Разбор: `bun $S/scan.js <old> <new>`, потом один агент разбора по [references/task.md](references/task.md). Он читает всё один раз и возвращает готовые `$OMP_UP/PLAN.md` (`vsix: yes` + таблица) и `$OMP_UP/STORY.md`. Классы R0/R1/R2 и формат `PLAN.md`: [references/risk.md](references/risk.md).
-- [ ] 3. План и Ворота 1: прочитай `PLAN.md` и `STORY.md`; при R1/R2 пройди Ворота 1 по [references/reviews.md](references/reviews.md). Владельцу рассказывай по `STORY.md`, один блок на сообщение; его решения сразу пиши в `ROADMAP.md`. Дописанные после ворот строки R1/R2 пройди теми же воротами. Сборка после его «да» на план.
-- [ ] 4. Сборка: `bump.js --vsix`, параллельные воркеры R1 (задания и пачка фиксов: [references/task.md](references/task.md)), запись `D-<n>`, `verify.js`, Ворота 2 ([references/reviews.md](references/reviews.md)), коммит.
+- [ ] 2. Разбор: `bun $S/scan.js <old> <new>`, потом один агент разбора по [references/task.md](references/task.md). Он читает всё один раз и возвращает готовый `$OMP_UP/PLAN.md` и текст для владельца. Классы R0/R1/R2 и формат `PLAN.md`: [references/risk.md](references/risk.md).
+- [ ] 3. План и Ворота 1: прочитай `PLAN.md` и сразу отдай владельцу текст разборщика. При R1/R2 тем же ходом запусти Ворота 1 по [references/reviews.md](references/reviews.md) и заказанное второе мнение: они идут, пока он читает. Их находку, которая меняет сказанное ему, неси следующим сообщением. Его решения сразу пиши в `ROADMAP.md`. Дописанные после ворот строки R1/R2 пройди теми же воротами. Сборка после его «да» и закрытых Ворот 1.
+- [ ] 4. Сборка: `bump.js`, параллельные воркеры R1 (задания и пачка фиксов: [references/task.md](references/task.md)), запись `D-<n>`, `verify.js`, Ворота 2 ([references/reviews.md](references/reviews.md)), коммит.
 - [ ] 5. Заморозка и Ворота 3 ([references/reviews.md](references/reviews.md)) ДО merge и установки на Mac ([references/delivery.md](references/delivery.md)).
-- [ ] 6. Доставка по [references/delivery.md](references/delivery.md): на Mac ровно `<new>` + `install.js`; живые проверки, кроме `verify.js --runtime --no-tests` и `probe.js`, только в новой сессии. Затем квитанция (`PROCESS.md` п.27).
+- [ ] 6. Доставка по [references/delivery.md](references/delivery.md): на Mac ровно `<new>` + `install.js`; живые проверки, кроме `verify.js --runtime --no-tests` и `probe.js`, только в новой сессии. Затем отчёт (`PROCESS.md` п.27).
 
 ## Gotchas
 1. Целевая версия — только с опубликованным релизом (`omp update --check` + `gh api`).
 2. Родной текст или схема тула другие: правь только наше, что на них держится (`rqw-base-tools.texts.json`). `replace.md` правок не требует.
 3. `verify.js` запускай на отслеживаемом кандидате (не на `??` файлах) и не маскируй exit через `tee`.
-4. `probe.js`: live `web_search` всегда `SKIP: Luna` (регистрация проверяется в `wire.tools`); «PASS, сбой модели» дважды подряд — проверь судью через `tap.js`.
+4. `probe.js`: live `web_search` всегда `SKIP: Luna` (регистрация проверяется в `wire.tools`).
 5. Интерактивные условные строки шаблонов `prompts/tools/*.md` не видны снимкам и `omp -p`: читай «промпты тулов» в `near.diff`.
 6. Сторож `eval` блокирует `agent(` и `workpool(`; `manage_skill` доступен только главной; сабагентам давай пути worktree и запрет трогать `main`.
 7. Новые провайдеры в OMP открыты по умолчанию (`disabledProviders`); `omp -p` пишет `Working...` в stderr, а `omp config get` знает только листья.

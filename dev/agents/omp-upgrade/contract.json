@@ -6,7 +6,6 @@
 		"open": ["anthropic", "google-ai-ultra", "openai-codex", "opencode-go"]
 	},
 	"pin": "src/modules/rqw-windows-pack/vscode/runtime.json",
-	"pinDiffs": {},
 	"exports": {
 		"@oh-my-pi/pi-natives": ["glob", "grep", "FileType.File"],
 		"@oh-my-pi/pi-utils": ["untilAborted"],
@@ -77,6 +76,11 @@
 		{ "use": "rqw-harness-interface compaction-context.js, костыль: описание провайдера одно на поток", "path": "packages/ai/src/registry/registry.ts", "has": "export function getProviderDefinition\\([^{]*\\{\\s*return BY_ID\\[id\\];" },
 		{ "use": "rqw-harness-interface compaction-context.js, костыль: хуки запроса живой сессии", "path": "packages/coding-agent/src/session/agent-session.ts", "has": "get extensionRunner\\(\\): ExtensionRunner" },
 		{ "use": "rqw-harness-interface compaction-context.js, костыль: прогон before_provider_request", "path": "packages/coding-agent/src/extensibility/extensions/runner.ts", "has": "async emitBeforeProviderRequest\\(\\s*payload: unknown,\\s*model\\?: Model,\\s*signal\\?: AbortSignal" },
+		{ "use": "rqw-harness-interface team.js: модели и ID вызова до запуска сабагента", "path": "packages/coding-agent/src/task/structured-subagent.ts", "has": "type: \"before_subagent_spawn\",[\\s\\S]*patterns: policy\\.modelOverride \\?\\? \\[\\],[\\s\\S]*\\{ parentToolCallId: request\\.parentToolCallId, itemIndex" },
+		{ "use": "rqw-harness-interface team.js: вызов из eval узнаётся по js-", "path": "packages/coding-agent/src/eval/js/tool-bridge.ts", "has": "const toolCallId = `js-\\$\\{name\\}-" },
+		{ "use": "rqw-harness-interface team.js: скрытый текст режима к сообщению владельца", "path": "packages/coding-agent/src/extensibility/extensions/runner.ts", "has": "if \\(result\\.message\\) \\{\\s*messages\\.push\\(result\\.message\\);" },
+		{ "use": "rqw-harness-interface team.js: форма из команды расширения", "path": "packages/coding-agent/src/modes/controllers/extension-ui-controller.ts", "has": "formDialog: \\(html, dialogOptions\\) => this\\.showFormDialog\\(html, dialogOptions\\)" },
+		{ "use": "rqw-harness-interface team.js: файлы правки в событии edit", "path": "packages/coding-agent/src/extensibility/tool-event-input.ts", "has": "return \\{ \\.\\.\\.input, paths \\};" },
 		{ "use": "rqw-skills prompts/continue.md: шаблоны из agentDir/prompts", "path": "packages/coding-agent/src/config/prompt-templates.ts", "has": "path\\.join\\(options\\.agentDir, \"prompts\"\\)" },
 		{ "use": "rqw-harness-interface subscriptions.js: authStorage.usage.reports в процессе OMP", "path": "packages/ai/src/auth/usage.ts", "has": "async reports\\(" },
 		{ "use": "rqw-harness-interface subscriptions.js: getProviderBaseUrl для usage.reports", "path": "packages/coding-agent/src/config/model-registry.ts", "has": "getProviderBaseUrl\\(provider: string\\)" },
@@ -118,7 +122,6 @@
 	"extension": "src/modules/rqw-windows-pack/vscode/package.json",
 	"tui": { "status": "cmp 0", "title": "Model / effort", "outside": "haiku-4", "noModels": "No models", "inside": "haiku-5", "turnMark": "⏱" },
 	"probes": [
-		{ "slug": "terra", "model": "openai-codex/gpt-6.1-terra", "thinking": "medium", "codex": true },
 		{ "slug": "sonnet", "model": "anthropic/claude-sonnet-5-6", "thinking": "medium" }
 	]
 }

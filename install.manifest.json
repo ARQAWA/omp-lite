@@ -22,6 +22,7 @@
 		{ "from": "src/modules/rqw-harness-interface/compaction-context.js", "to": "extensions/rqw-harness-interface/compaction-context.js" },
 		{ "from": "src/modules/rqw-harness-interface/compaction-context.json", "to": "extensions/rqw-harness-interface/compaction-context.json" },
 		{ "from": "src/modules/rqw-harness-interface/turn-duration.js", "to": "extensions/rqw-harness-interface/turn-duration.js" },
+		{ "from": "src/modules/rqw-harness-interface/team.js", "to": "extensions/rqw-harness-interface/team.js" },
 		{ "from": "src/modules/rqw-runtime-config/index.js", "to": "extensions/rqw-runtime-config/index.js" },
 		{ "from": "src/modules/rqw-runtime-config/blocked-models.json", "to": "extensions/rqw-runtime-config/blocked-models.json" },
 		{ "from": "src/modules/rqw-skills/skills/tribunal/SKILL.md", "to": "skills/tribunal/SKILL.md" },
@@ -40,8 +41,6 @@
 		{ "from": "src/modules/rqw-skills/skills/lplan/SKILL.md", "to": "skills/lplan/SKILL.md" },
 		{ "from": "src/modules/rqw-skills/skills/lplan/spec.md", "to": "skills/lplan/spec.md" },
 		{ "from": "src/modules/rqw-skills/skills/lplan/check.md", "to": "skills/lplan/check.md" },
-		{ "from": "src/modules/rqw-skills/skills/lplan/fallback-render.html", "to": "skills/lplan/fallback-render.html" },
-		{ "from": "src/modules/rqw-skills/skills/lplan/scripts/render.js", "to": "skills/lplan/scripts/render.js" },
 		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md", "to": "skills/rqw-skill-design/SKILL.md" },
 		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/scripts/run.js", "to": "skills/rqw-skill-design/scripts/run.js" },
 		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/references/best-practices.md", "to": "skills/rqw-skill-design/references/best-practices.md" },
@@ -208,7 +207,9 @@
 		"extensions/rqw-orch/execute.js",
 		"extensions/rqw-orch/profiles.json",
 		"extensions/rqw-orch/prompts.json",
-		"extensions/rqw-speech/speak.py"
+		"extensions/rqw-speech/speak.py",
+		"skills/lplan/fallback-render.html",
+		"skills/lplan/scripts/render.js"
 	],
 	"config": [
 		{ "from": "src/modules/rqw-runtime-config/config.yml" },

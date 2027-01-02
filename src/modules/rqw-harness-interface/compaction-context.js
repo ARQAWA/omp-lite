@@ -5,6 +5,7 @@ import { resolveLocalRoot } from "@oh-my-pi/pi-coding-agent/internal-urls/local-
 import { BTW_INJECT_MESSAGE_TYPE, isUserWrittenPrompt } from "@oh-my-pi/pi-coding-agent/session/messages";
 import { userTurnDraft } from "@oh-my-pi/pi-coding-agent/session/transcript/transcript-entry";
 import data from "./compaction-context.json";
+import { teamText } from "./team.js";
 
 // Earlier records could omit sent drafts and claim a reader had already started.
 const TYPE = "omp-lite.compaction-context.v2";
@@ -68,7 +69,7 @@ export default function compactionContext(pi) {
 			const past = branch.slice(0, at), talk = talkOf(past.slice(past.findLastIndex(entry => entry.type === "reset_boundary") + 1));
 			const { whole, text } = render(talk);
 			const spec = existsSync(join(resolveLocalRoot(ctx.sessionManager), "PLAN.md"));
-			content = data.context.replace("{spec}", () => spec ? data.spec : "").replace("{reader}", () => whole ? "" : data.reader).replace("{talk}", () => text);
+			content = data.context.replace("{spec}", () => (spec ? data.spec : "") + teamText(ctx)).replace("{reader}", () => whole ? "" : data.reader).replace("{talk}", () => text);
 			// Predictions and manual /compact must not consume the first working request's notification.
 			if (!ctx.isIdle()) {
 				pi.appendEntry(TYPE, { compaction, content });

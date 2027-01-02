@@ -324,7 +324,7 @@ export const modelsOf = config => [...new Set([...config.enabledModels, ...Objec
  * The harness of `repo` against OMP `version`: every reliance of the harness on OMP, one row each.
  * A row: { id, ok, detail }. Scan runs it for the new version, verify for the installed one.
  */
-export async function check(version, repo, { skipSource = false } = {}) {
+export async function check(version, repo) {
 	source(version);
 	const bin = await binary(version), { dir: agent, config, manifest } = stage(repo, `${TMP}/agent-${version}`);
 	// Every omp run below gets a HOME of its own version: a new binary rewrites ~/.omp (browser relay, natives) at start.
@@ -382,7 +382,7 @@ export default function (pi) { pi.on("session_start", () => {
 	const models = modelsOf(config).filter(id => catalog.has(id));
 
 	// source anchors
-	if (!skipSource) for (const entry of contract.source) row(`опора: ${entry.use}`, new RegExp(entry.has).test(show(version, entry.path)), `в ${entry.path} нет /${entry.has}/`);
+	for (const entry of contract.source) row(`опора: ${entry.use}`, new RegExp(entry.has).test(show(version, entry.path)), `в ${entry.path} нет /${entry.has}/`);
 	return { rows, bin, agent, config, manifest, plain, full, list, declared, models };
 }
 

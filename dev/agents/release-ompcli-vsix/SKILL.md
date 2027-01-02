@@ -15,7 +15,7 @@ One script does the whole release. It checks that `main` is clean and equal to `
 
 ## Run
 
-1. The new `version` in `src/modules/rqw-windows-pack/vscode/package.json` is on `origin/main`. An upgrade raises it with `bump.js --vsix`; otherwise raise the patch number and deliver by `dev/PROCESS.md`.
+1. The new `version` in `src/modules/rqw-windows-pack/vscode/package.json` is on `origin/main`. An upgrade raises it with `bump.js`; otherwise raise the patch number and deliver by `dev/PROCESS.md`.
 2. The main agent runs it itself, without a subagent, in the main checkout, with `timeout: 0`:
    ```bash
    bun dev/scripts/rqw-windows-pack/release/index.js 'владелец: «<his words>»'

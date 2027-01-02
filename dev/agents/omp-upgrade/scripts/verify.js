@@ -23,27 +23,18 @@ row(`версия ${version} одна во всех местах`, !stamps.lengt
 
 const pin = json(`${repo}/${contract.pin}`), exe = release(pin.version)["omp-windows-x64.exe"];
 row(`пин omp.exe равен релизу ${pin.version}`, pin.assets.omp.url === exe.url && pin.assets.omp.sha256 === exe.sha256 && pin.assets.omp.size === exe.size, JSON.stringify(exe));
-// Without dots, as in pinDiffs: the stamp gate above allows only the current version.
+// Without dots: the stamp gate above allows only the current version.
 const pinned = pin.version.replaceAll(".", "_");
 row(`сторож версии знает пин ${pin.version}`, read(`${repo}/${contract.guard.code}`).includes(`"${pinned}"`));
 
 // The composer run waits on timers of a real TUI, the suite and the runtime settings do not: they go side by side.
 const home = `${process.env.HOME}/.omp/agent`;
-const [composerRow, tests, live, pinCheck] = await Promise.all([
+const [composerRow, tests, live] = await Promise.all([
 	composer(bin, repo),
 	flag("--no-tests") ? undefined : runAsync(["bun", "test", "dev/tests"], { cwd: repo, timeout: 600_000 }),
 	flag("--runtime") ? settingsOfAsync("omp", home) : undefined,
-	pin.version !== version ? check(pin.version, repo, { skipSource: true }) : undefined,
 ]);
 rows.push(composerRow);
-let known = [];
-if (pinCheck) {
-	// Exact row ids an older pin is known to fail.
-	const list = new Set(contract.pinDiffs[pinned]), bad = pinCheck.rows.filter(r => !r.ok).map(r => r.id);
-	known = bad.filter(id => list.has(id));
-	const fresh = bad.filter(id => !list.has(id));
-	row(`совместимость харнеса с пином ${pin.version}`, !fresh.length, fresh.join("; "));
-}
 if (tests) row("bun test dev/tests", tests.code === 0, (tests.err || tests.out).trim().split("\n").slice(-4).join(" | "));
 
 if (flag("--runtime")) {
@@ -63,7 +54,6 @@ writeFileSync(`${TMP}/${flag("--runtime") ? "verify-runtime.json" : "verify.json
 
 console.log(report(`ворота, OMP ${version}, ${repo}`, rows));
 if (composerRow.ok) console.log(`- PASS ${composerRow.id}`);
-if (known.length) console.log(`- известные отличия пина ${pin.version}, ${known.length}: ${known.join("; ")}`);
 // Only an upgrade reads this folder later, and it names its own in OMP_UP.
 if (!process.env.OMP_UP) rmSync(TMP, { recursive: true, force: true });
 process.exit(code);

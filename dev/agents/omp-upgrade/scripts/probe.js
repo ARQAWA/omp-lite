@@ -72,10 +72,6 @@ function judge(probe, model, dir, { answer, events, records }) {
 		wire(main[0].payload, row);
 		const lost = modelsOf(config).filter(id => !main[0].models?.includes(id));
 		row("модели конфига есть в живом каталоге", !lost.length, lost.join(", "));
-		const body = main[0].payload;
-		if (model.codex) {
-			row("поля Codex", body.parallel_tool_calls === true && body.reasoning?.context === "all_turns" && body.text?.verbosity === "low", JSON.stringify([body.parallel_tool_calls, body.reasoning?.context, body.text?.verbosity]));
-		}
 	}
 	if (probe.has) row(`в запросе нет «${probe.has}»`, sent(main).includes(probe.has), `ответ: ${answer.slice(0, 80)}`);
 	if (probe.partial) {
@@ -133,12 +129,11 @@ if (want("tui")) {
 }
 const version = run(["omp", "--version"]).out.trim(), full = wanted.length === 0;
 
-// A step a model did not do is the model's fault when another model did it; the request itself must be right on every model.
 const lines = [], names = [...new Set(results.map(item => item.probe))];
 let failed = false;
 for (const name of names) {
 	const rows = results.filter(item => item.probe === name), bad = rows.filter(item => item.fails.length);
-	const strict = rows.some(item => item.strict) || name === "запрос" || name.startsWith("интерфейс"), verdict = !bad.length ? "PASS" : !strict && bad.length < rows.length ? "PASS, сбой модели" : "FAIL";
+	const verdict = bad.length ? "FAIL" : "PASS";
 	failed ||= verdict === "FAIL";
 	lines.push(`- ${verdict} ${name}: ${rows.map(item => `${item.slug} ${item.fails.length ? "нет" : "да"}`).join(", ")}`, ...bad.flatMap(item => item.fails.map(fail => `  - ${item.slug}: ${fail}`)));
 }

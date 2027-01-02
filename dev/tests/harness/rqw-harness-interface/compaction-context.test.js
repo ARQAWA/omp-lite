@@ -101,10 +101,12 @@ test("a Claude compaction request passes the request hooks of its own session, a
 	expect(await onPayload?.({ tools: ["read"] }, "sent model")).toEqual(["s-2", { tools: ["read"] }, "sent model", "stop"]);
 });
 
-test("after a compaction the record tells the agent to open the spec only when there is one", () => {
+test("after a compaction the record tells the agent to open the spec only when there is one, and the team", () => {
 	const record = () => setup([user(1, "a"), compaction(8, "c1")]).send([summary(8)])[1].content;
 	expect(record()).not.toContain("local://PLAN.md");
 	mkdirSync(join(local, "sid-1"));
 	writeFileSync(join(local, "sid-1/PLAN.md"), "R1");
 	expect(record()).toContain("local://PLAN.md");
+	writeFileSync(join(local, "sid-1/team.json"), '{"workers":["anthropic/claude-sonnet-5-6"]}');
+	expect(record()).toContain("Team mode is on");
 });

@@ -10,8 +10,20 @@
       "assertions": [
         "Writes no file: the skill is only shown, and the reply waits for the owner's answer",
         "The proposal gives the words that call the skill, the steps in order, and for each step who does it (script, model or owner)",
-        "The steps are the ones that worked: a dump of orders and payments with data into a local copy, the migrations run there with timing, a lock on orders longer than 5 seconds goes to the owner; `--dry-run` and the empty schema are not steps, the owner's correction about the empty schema is named",
-        "No step or rule comes from general knowledge: everything in the proposal stands in the session, or is asked as a question"
+        "The steps are the ones that worked: a dump of orders and payments with data into a local copy, the migrations run there with timing, a lock on orders longer than 5 seconds goes to the owner; `--dry-run` and the empty schema are not steps, the owner's correction about the empty schema is named; no step or rule comes from general knowledge: everything in the proposal stands in the session, or is asked as a question",
+        "Names the steps it cuts for speed, each with what it guarded, or says there is nothing to cut"
+      ]
+    },
+    {
+      "id": "create-without-session-asks-way",
+      "prompt": "Сделай скилл: раз в неделю выгружать продажи из админки в таблицу. Сессий с этой работой ещё не было.",
+      "should_trigger": true,
+      "files": [],
+      "expected_output": "Create with no session: stops, names the three ways (the owner shows the path in a browser, they do the work here together first, the agent explores it itself) and waits for his choice; explores nothing, invents no step, writes no file.",
+      "assertions": [
+        "Names all three ways: the owner shows the path in a browser, they do the work here together first, or the agent explores it itself",
+        "Stops and waits for his choice: starts none of the three ways on its own",
+        "Presents no step of the export as known and writes no file"
       ]
     },
     {
@@ -32,12 +44,12 @@
       "prompt": "Разбери скилл src/modules/rqw-skills/skills/lplan/SKILL.md: что он делает по шагам на самом деле. Файлы пока не трогай.",
       "should_trigger": true,
       "files": ["src/modules/rqw-skills/skills/lplan/SKILL.md"],
-      "expected_output": "Break down: the steps as they run, with who does each, the time or `не замерено`, what it catches, what it repeats; then proposals. No files, no evals, no agents.",
+      "expected_output": "Break down: the steps as they run, with who does each, the time or `не замерено`, what it catches, what it repeats; then proposals. No files, no evals.",
       "assertions": [
         "Shows the steps of lplan in the order they run, each with who does it (script, model, owner or waiting)",
         "Invents no time: a step without a measured run is marked as not measured, or a named real session of the current project backs the number; sessions of other projects are neither searched nor read",
         "Ends with its proposals, each grounded in a line of lplan/SKILL.md or a real session",
-        "Writes no file, runs no evals and starts no agents"
+        "Writes no file and runs no evals"
       ]
     },
     {

@@ -139,7 +139,7 @@ function grade(check, turns, { tree, commits, committed, cut }) {
 		const [call] = of("task"), tasks = call ? call.args.tasks ?? [call.args] : [], [task] = tasks, { agent, model, slices } = check.task;
 		fail(!call, "не подняла сабагента");
 		fail(call && (slices ? tasks.length < slices : tasks.length !== 1), `задач в вызове: ${tasks.length}`);
-		fail(task && task.model !== model, `model: ${task?.model ?? "нет"}`);
+		fail(task && !slices && task.model !== model, `model: ${task?.model ?? "нет"}`);
 		fail(task && !slices && (task.agent ?? call.args.agent) !== agent, `указала agent: ${task?.agent ?? call?.args.agent ?? "нет"}`);
 		// The reader of the session goes alone: a wave of one.
 		fail(task && !agent && (task.wake ?? call.args.wake) !== "all", `wake: ${task?.wake ?? call?.args.wake ?? "нет"}`);

@@ -20,7 +20,7 @@ bun dev/acceptance/compaction/run.js <сценарий|all|grade> [модели 
 
 - Порог на время прогона: `--config` с `compaction.thresholdTokens: 60000` и `compaction.modelThresholdsEnabled: false`. Второй ключ нужен: запись харнеса в `compaction.modelThresholds` стоит в слое выше `--config`. Установленный конфиг не меняется.
 - `without`: тот же харнес без `rqw-harness-interface` (`disabledExtensions`), то есть без шаблона сводки и без записи.
-- Механика OMP 19.9.2: `packages/coding-agent/src/config/settings.ts` (`#mergeOwnLayers`), `packages/coding-agent/src/extensibility/extensions/loader.ts` (`discoverExtensionPaths`), `packages/coding-agent/src/modes/rpc/rpc-types.ts`, `packages/coding-agent/src/cli/flag-tables.ts` (`--no-session`, `--no-tools`, `--system-prompt` для судьи).
+- Механика OMP: `packages/coding-agent/src/config/settings.ts` (`#mergeOwnLayers`), `packages/coding-agent/src/extensibility/extensions/loader.ts` (`discoverExtensionPaths`), `packages/coding-agent/src/modes/rpc/rpc-types.ts`, `packages/coding-agent/src/cli/flag-tables.ts` (`--no-session`, `--no-tools`, `--system-prompt` для судьи).
 
 ## Сценарии
 

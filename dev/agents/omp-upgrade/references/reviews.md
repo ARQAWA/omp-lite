@@ -5,12 +5,12 @@
 ## 1. Ворота 1: стадия «план»
 Только при наличии R1 или R2 (при одном R0 пропусти). Две проверки параллельно.
 
-**Сверка с кодом.** Свежий агент на модели код-ревью (другое семейство от ведущей), `task` без `agent`, `context: "plan review, read-only"`. Дай ему `$OMP_UP/{PLAN.md,scan.md,near.diff,changelog.md,src-<new>}` и worktree:
+**Сверка с кодом.** Свежий агент на модели код-ревью (раздел 2), `task` без `agent`, `context: "plan review, read-only"`. Дай ему `$OMP_UP/{PLAN.md,scan.md,near.diff,changelog.md,src-<new>}` и worktree:
 - у строк R1 и R2 открыть `файл:строка` из доказательства и проверить, что там это и есть, а решение и готовая правка следуют из кода;
 - у строк «без правки» и «принято как в OMP», у «не прочитано» и «не показано» искать то, что молча ломает механику харнеса или спорит с `dev/CONCEPT.md`;
 - ответ: первая строка `CLEAN` или `FINDINGS`, дальше находки с `файл:строка`.
 
-Спорные находки проверь сама по `файл:строка`; подтверждённые отдай разборщику, он правит `PLAN.md` и `STORY.md`.
+Спорные находки проверь сама по `файл:строка`; подтверждённые отдай разборщику, он правит `PLAN.md`.
 
 **Слова и полнота.** `skill://tribunal/SKILL.md`:
 - `repo: <worktree>`, `base: "none"`.
@@ -18,7 +18,7 @@
 - `focus: ["готов только план, сборки ещё нет: каждая строка scan.md имеет решение и класс, нет лишнего сверх отчёта и слов владельца"]`.
 
 ## 2. Ворота 2: стадия «сборка» (код-ревью)
-При отсутствии R1 стадию закрывает зелёный `verify.js`. При наличии R1 — кросс-семейное код-ревью (первая модель вне семейства ведущей из списка: `anthropic/claude-sonnet-5-6:medium` -> `openai-codex/gpt-6.1-terra:high` — для ведущей Anthropic берётся `terra:high`, иначе `sonnet:medium`; без `sol`, `luna`, `haiku`, `astra`).
+При отсутствии R1 стадию закрывает зелёный `verify.js`. При наличии R1 — код-ревью (первая доступная: `openai-codex/gpt-6.1-terra:high` -> `anthropic/claude-sonnet-5-6:medium` -> Helium high через Antigravity -> `opencode-go/deepseek-v4.1-flash:high`; без `sol`, `luna`, `haiku`, `astra`). Helium зови не `task`, а `work({ model: "gemini-helium-high", repo: <worktree>, task: <файл с заданием> })` из `panel.js` скилла `tribunal`; файл задания начинай словами `code review, read-only: change nothing` (в Воротах 1 `plan review, read-only: change nothing`).
 
 Вызов `task` (`context: "code review, read-only"`, без `agent`, `solutionSpace: "read-only code review of listed edits; findings open"`):
 - Проверить `git -C <worktree> diff <main>` по файлам R1 + затронутым тестам/критериям против `$OMP_UP/PLAN.md`, `$OMP_UP/src-<new>`, `cap-<new>-native.json`, `cap-<new>-full.json`.
