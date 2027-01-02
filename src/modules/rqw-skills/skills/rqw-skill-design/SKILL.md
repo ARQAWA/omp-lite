@@ -32,7 +32,7 @@ Read-only. Show the steps as they really run: step | script, model, owner, or wa
 
 ## Speed up
 1. Follow the last real run from the order to the result: what the owner waited for, step by step. Agents run beside each other: count the waiting, not the sum.
-2. Show cuts, the largest gain first: `<n>. <what goes> | <what it guarded> | <did it ever catch anything, where> | <time saved, or "не замерено">`. Every item carries all four, a step moved, rewritten or run in parallel too; nothing guarded or caught: say so. Look for: a check of a check, a second round, a question he had to ask back, the same file read twice, waiting that could run in parallel, model work with one right answer (to the script), duplicates, conflicts, "just in case" branches. Shorter wording saves no time: do not propose it.
+2. Show cuts, the largest gain first: `<n>. <what goes> | <what it guarded> | <did it ever catch anything, where> | <time saved, or "не замерено">`. Every item carries all four, a step moved, rewritten or run in parallel too; nothing guarded or caught: say so. A step the skill lacks is no cut: show it below. Look for: a check of a check, a second round, a question he had to ask back, the same file read twice, waiting that could run in parallel, model work with one right answer (to the script), duplicates, conflicts, "just in case" branches. Shorter wording saves no time: do not propose it.
 3. Write the accepted cuts. A guard he did not name stays.
 
 ## Split
