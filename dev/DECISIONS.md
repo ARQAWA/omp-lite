@@ -1504,3 +1504,19 @@ Id `arqawa.ompcli` не меняется. Уборка `globalStorage` и гра
 **Проверка:** ревизия payload `b95223bbb6b885d0c08ca73f3438692f3629ac28`. VSIX 194115282 байт, sha256 `83eaf3e84fb32a0462b72eb44343fb501f853f4bf57f69beb0dee1ed08d3c8f7`, все файлы равны сборке. `omp.exe` 394484480 байт, sha256 `0fa3f975f36b6a82bdf4d5b5bb0dd9250e88934a2f599f7c180481d374735e04`, равен пину. `bun test dev/tests`: 87 pass, 0 fail. Загрузка начата 2027-01-02T07:22:37.762Z. Ответ Marketplace: `{"version":"0.0.36","targetPlatform":"win32-x64","flags":"validated","lastUpdated":"2027-01-02T07:38:32.873Z"}`.
 
 **Границы:** Windows VDI не проверено.
+
+## D-330 — /share, /collab и omp stream ведут на заглушку
+
+**Решение:** `share.serverUrl` и `stream.serverUrl` это `http://127.0.0.1:9`, `collab.relayUrl` это `ws://127.0.0.1:9`. `/share`, `omp share`, `/collab`, `omp stream` и `omp clip` на серверы авторов OMP не шлют.
+
+**Не взяли:** пустую строку: `/share` тогда берёт заводской `my.omp.sh`.
+
+**Граница:** открыты адрес прямо в команде (`/collab <адрес>`, `--server`), `/join` по чужой ссылке, настройки проекта и `--config`, обновление токена Stencil при выполненном входе. `share.store` не меняли. Проверено по коду, живых вызовов не было.
+
+**Проверка:** ворота 277 из 277.
+
+**Источник OMP 19.9.2:** `packages/coding-agent/src/`: `commands/settings.ts`, `export/share.ts`, `collab/settings.ts`, `collab/controller.ts`, `stream/settings.ts`, `stream/streamer.ts`, `stream/clip-upload.ts`.
+
+**Основание:** владелец, 2027-01-02: «Да, закрыть надо эти, эти, эти самые, эти команды. Пока нужно закрыть их заглушкой».
+
+**Уточняет:** D-328.

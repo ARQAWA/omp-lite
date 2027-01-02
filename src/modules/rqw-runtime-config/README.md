@@ -22,6 +22,7 @@ RQW Runtime Config: общие настройки и список моделей
 - `images.questionRouting: active` и `images.describeForTextModels: false`: вопросы остаются выбранной модели. Для картинок нужна модель со зрением, автоописания другой моделью нет.
 - `media.enabled: false`: картинки, речь и видео платные и только по слову владельца. `@media` и пункт `Media generation` в списке включают их на одну сессию, конфиг не меняется.
 - Отправки авторам OMP и на заданный адрес закрыты явно, даже где так по умолчанию ([концепт](../../../dev/CONCEPT.md), пункт 12): `dev.autoqa`, пустой `dev.autoqaPush.endpoint` (не уходит и ручной `omp grievances push`), `dev.perfSampling`, `telemetry.otlpExportEnabled`, `marketplace.autoUpdate`, `spotlight.experiment.enabled`, `collab.autoStart`, `memory.backend`, `images.urls.enabled`, `browser.webkit` (браузер берёт Chrome от Google, а не движок с сервера авторов).
+- `share.serverUrl`, `collab.relayUrl`, `stream.serverUrl` ведут на заглушку, мёртвый порт `127.0.0.1:9`: `/share` и `omp share`, `/collab`, `omp stream` и `omp clip` на серверы авторов OMP не шлют. Команда кончается ошибкой соединения, `omp stream` переподключается к мёртвому порту, пока его не закроют. Пустая строка не годится: `/share` тогда берёт заводской адрес.
 - `features.yieldToAsk` и `modelRoles.smol` не заданы: окно с вопросом на заводском `auto`, на пробу. Судья из роли `judge` решает, ждёт ли ответ слова владельца, форму собирает заводская роль `smol`.
 - `providers.openai-codex.daybreak: false`: обычный чат не запрашивает участие в Daybreak Blue. Специальные модели не меняли.
 - `magicKeywords`: выключены `workflow` (слово `workflowz`), `orchestrate`, `jevify`. Включены `ultrathink` и `chillax`. Прямые поручения остаются.
@@ -53,7 +54,7 @@ RQW Runtime Config: общие настройки и список моделей
 **Тест:** `bun test dev/tests/harness/rqw-runtime-config`.
 
 **Границы:**
-- Настройкой не закрыты: запрос `catalog.stencil.so` (его закрывают строки в `/etc/hosts` при установке) и `app: "webkit"` по прямой просьбе. `/share`, `/collab`, `/stream` не закрывали: адреса задаются `share.serverUrl`, `collab.relayUrl`, `stream.serverUrl`, работают только по прямой команде. npm, GitHub, зеркала Reddit и PyPI, Chrome и читалка Jina оставлены по слову владельца.
+- Настройкой не закрыты: запрос `catalog.stencil.so` (его закрывают строки в `/etc/hosts` при установке) и `app: "webkit"` по прямой просьбе. Заглушка не закрывает: адрес, названный в самой команде (`/collab <адрес>`, `--server` у `omp stream` и `omp clip`), `/join` и `omp join` по чужой ссылке (ссылка без адреса ведёт на `my.omp.sh`), настройки проекта и `--config`, которые сильнее общих, и обновление токена на `auth.stencil.so` перед `omp stream` и `omp clip`, если выполнен вход в Stencil. `omp share --gist` кладёт зашифрованный слепок в секретный gist на GitHub. npm, GitHub, зеркала Reddit и PyPI, Chrome и читалка Jina оставлены по слову владельца.
 - Обвязка Claude Code штатно выключается не вся: остаются разовое чтение `~/.claude/history.jsonl` демоном подсказок композера при пустой базе, импорт `--from-claude`, `omp claude-trace`.
 - Фильтр действует в обычных списках выбора сессии и `perCall`. Каталог `omp models` и явный выбор через `--model`, `--models` или `/switch <имя>` им не ограничены.
 

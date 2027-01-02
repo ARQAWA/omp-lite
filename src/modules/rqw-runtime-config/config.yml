@@ -241,6 +241,12 @@ spotlight:
     enabled: false
 collab:
   autoStart: "off"
+  relayUrl: "ws://127.0.0.1:9"
+# /share, /collab, `omp stream` and `omp clip` go to a dead local port; an empty share address falls back to the factory one.
+share:
+  serverUrl: "http://127.0.0.1:9"
+stream:
+  serverUrl: "http://127.0.0.1:9"
 memory:
   backend: "off"
 browser:
