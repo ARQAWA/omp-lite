@@ -18,9 +18,8 @@ You never decide for him: nothing is written before his answer, and what he did 
 Only work taken from past sessions needs a session. He did not name it: find the likely ones, let him pick. There is none: ask for it. **Create** with none: stop and let him pick the way, then obey: he shows the path in a browser (record it by `skill://web-discovery/references/watch.md`), you two do the work here first, or you explore it yourself. The skill is written only after that run. Search and read sessions only in the current project, another one only when he names it. They are read with `archive` in `eval`, never as raw files: first his messages in full with the replies in brief, then the real calls and results of the steps you need.
 
 ## Create
-1. Read every session he named and the skills that already cover the domain. One covers it: propose to change that one.
-2. Show the skills you see in these sessions. For each: the words that call it, the steps in order, who does each step (script, model, owner), the session it comes from, what he corrected there, and the speed cuts. Steps that failed or that he cancelled stay out. Where sessions differ, ask. Cut the path by the **Speed up** list and `skill://dev-manifest`: show each cut and what it guarded, or say there is none. An addition of your own, however small, is a question, not a step.
-3. Write `SKILL.md`, a script for every step with one right result, and `evals.json` with his real requests. A skill that costs time or money gets `hide: true`, and its words go to the project's `AGENTS.md`, or to `<control_words>` when it is for every project.
+A new skill: read `references/create.md` first.
+Steps that failed or that he cancelled stay out. Where sessions differ, ask. An addition of your own, however small, is a question, not a step.
 
 ## Lessons
 1. Read the sessions where the skill ran: his corrections, tool errors, repeated steps. For each find the line that caused it, or the place where a line is missing.

@@ -44,6 +44,7 @@
 		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/SKILL.md", "to": "skills/rqw-skill-design/SKILL.md" },
 		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/scripts/run.js", "to": "skills/rqw-skill-design/scripts/run.js" },
 		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/references/best-practices.md", "to": "skills/rqw-skill-design/references/best-practices.md" },
+		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/references/create.md", "to": "skills/rqw-skill-design/references/create.md" },
 		{ "from": "src/modules/rqw-skills/skills/rqw-skill-design/references/run-evals.md", "to": "skills/rqw-skill-design/references/run-evals.md" },
 		{ "from": "src/modules/rqw-speech/index.js", "to": "extensions/rqw-speech/index.js" },
 		{ "from": "src/modules/rqw-speech/text.js", "to": "extensions/rqw-speech/text.js" },
