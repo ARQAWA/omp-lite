@@ -57,7 +57,7 @@ const PARTIAL = /^\n\n\[Showing line \d+ \(partial, [^\n]+\); file not scanned t
 
 async function runRead(params, ctx, signal, onUpdate, load) {
 	const { path, rev, offset, limit } = params;
-	// OMP 19.8.16 read has no `rev` and silently answers with the working file.
+	// OMP 19.9.2 read has no `rev` and silently answers with the working file.
 	// A `null` or empty `rev` names no revision.
 	if (rev) return answer(texts.readRev, true);
 	if (offset === undefined && limit === undefined) return delegated(ctx, params, signal, onUpdate, load);
@@ -249,7 +249,7 @@ function rewrite(tools) {
 		if (!Object.hasOwn(texts.tools, name)) continue;
 		// `edits`: old, new and the schema field the pair needs. `add`: lines under the first one.
 		// `start`: our text in place of the native one, up to the native marker `from`.
-		// Crutch, OMP 19.8.16: the `wake` lines of prompts/tools/task.md are never rendered (task/index.ts passes no asyncEnabled).
+		// Crutch, OMP 19.9.2: the `wake` lines of prompts/tools/task.md are never rendered (task/index.ts passes no asyncEnabled).
 		const { edits = [], add, start, from } = texts.tools[name], fields = (tool.parameters ?? tool.input_schema)?.properties;
 		let text = tool.description;
 		for (const [old, now, field] of edits) if ((!field || fields?.[field]) && (!now || !text.includes(now))) text = text.replaceAll(old, () => now);
@@ -309,7 +309,7 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 	const int = z.number().int(), nonnegative = int.min(0).max(Number.MAX_SAFE_INTEGER).optional();
 	pi.on("session_start", (_event, ctx) => {
 		// On Windows the VSIX brings the OMP of its pin. Without dots: the version gate allows only the current one there.
-		const tested = process.platform === "win32" ? "19_8_14".replaceAll("_", ".") : "19.8.16";
+		const tested = process.platform === "win32" ? "19_9_2".replaceAll("_", ".") : "19.9.2";
 		if (pi.pi.VERSION !== tested && ctx.agent?.kind === "main") ctx.ui.notify(`OMP ${pi.pi.VERSION}, а харнес проверен на ${tested}`, "warning");
 	});
 
@@ -334,7 +334,6 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 	pi.registerTool({
 		name: "read", label: "read", loadMode: "essential", readsSkillUris: true, strict: false,
 		approval: "read",
-		docTopics: () => new pi.pi.ReadTool({ settings: pi.pi.settings }).docTopics(),
 		description: texts.read,
 		parameters: z.object({ path: z.string(), offset: z.union([int.min(-Number.MAX_SAFE_INTEGER).max(-1), int.min(1).max(Number.MAX_SAFE_INTEGER)]).optional(), limit: int.min(1).max(Number.MAX_SAFE_INTEGER).optional() }),
 		execute: (_id, params, signal, onUpdate, ctx) => runRead(params, ctx, signal, onUpdate, load),
@@ -346,7 +345,7 @@ export default function rqwBaseTools(pi, load = name => MODULES[name]()) {
 		return event.payload;
 	});
 
-	// Crutch, OMP 19.8.16: one file of another repository cancels a whole `edit`. Such files leave the call, its answer names them.
+	// Crutch, OMP 19.9.2: one file of another repository cancels a whole `edit`. Such files leave the call, its answer names them.
 	const skipped = new Map();
 	pi.on("tool_call", async ({ toolName, toolCallId, input }, ctx) => {
 		if (canon(toolName) === "eval" && spawns(input?.code)) return { block: true, reason: texts.evalBlocked };

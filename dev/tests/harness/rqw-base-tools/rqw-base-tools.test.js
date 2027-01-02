@@ -13,7 +13,7 @@ const engine = (paths = [], calls = []) => ({
 	grep: async () => ({ matches: [] }),
 });
 // One fake of OMP: the engine, its version and the module that decides whose file it is.
-function setup(natives = engine(), cwd = "/repo", VERSION = "19.8.16") {
+function setup(natives = engine(), cwd = "/repo", VERSION = "19.9.2") {
 	const handlers = {}, tools = [], seen = [];
 	const field = () => ({ optional: field, nullable: field, int: field, min: field, max: field, positive: field });
 	plugin(
@@ -66,7 +66,7 @@ test("eval: a direct start of a hidden subagent is blocked, the word in a text a
 test("a main session on another OMP starts with one warning; on the tested one, which on Windows is the one of the VSIX, and in a subagent there is none", () => {
 	const platform = Object.getOwnPropertyDescriptor(process, "platform");
 	try {
-		for (const [version, os, kind, warnings] of [["1.0.0", "darwin", "main", 1], ["19.8.16", "darwin", "main", 0], ["1.0.0", "win32", "main", 1], [pin.version, "win32", "main", 0], ["1.0.0", "darwin", "sub", 0]]) {
+		for (const [version, os, kind, warnings] of [["1.0.0", "darwin", "main", 1], ["19.9.2", "darwin", "main", 0], ["1.0.0", "win32", "main", 1], [pin.version, "win32", "main", 0], ["1.0.0", "darwin", "sub", 0]]) {
 			Object.defineProperty(process, "platform", { ...platform, value: os });
 			const { handlers, ctx, seen } = setup(undefined, undefined, version);
 			handlers.session_start({}, { ...ctx, agent: { kind } });

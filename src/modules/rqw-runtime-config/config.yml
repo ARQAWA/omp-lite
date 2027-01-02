@@ -19,6 +19,8 @@ providers:
 images:
   questionRouting: active
   describeForTextModels: false
+  urls:
+    enabled: false
 magicKeywords:
   enabled: true
   workflow: false
@@ -176,7 +178,11 @@ spelling:
   autocomplete: "off"
 emojiAutocomplete: false
 dev:
+  autoqa: false
   autoqaConsent: denied
+  autoqaPush:
+    endpoint: ""
+  perfSampling: false
 autolearn:
   enabled: false
 display:
@@ -196,6 +202,8 @@ tools:
   approvalMode: yolo
 computer:
   enabled: true
+media:
+  enabled: false
 wait:
   idleTimeout: 15m
 todo:
@@ -223,3 +231,17 @@ codexResets:
   autoRedeemWeekly: "no"
 secrets:
   enabled: "off"
+# Sends to the OMP authors or a set address stay closed; factory values are written out too.
+telemetry:
+  otlpExportEnabled: false
+marketplace:
+  autoUpdate: "off"
+spotlight:
+  experiment:
+    enabled: false
+collab:
+  autoStart: "off"
+memory:
+  backend: "off"
+browser:
+  webkit: false

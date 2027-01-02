@@ -44,7 +44,7 @@ function render(talk) {
 
 export default function compactionContext(pi) {
 	pi.on("session.compacting", () => ({ prompt: data.prompt, context: data.fidelity }));
-	// Crutch, OMP 19.8.16: Claude's own compaction (agent/src/compaction/anthropic.ts) drops `onPayload` and skips `before_provider_request`. Without the harness edits it is not the chat's prefix and misses its prompt cache.
+	// Crutch, OMP 19.9.2: Claude's own compaction (agent/src/compaction/anthropic.ts) drops `onPayload` and skips `before_provider_request`. Without the harness edits it is not the chat's prefix and misses its prompt cache.
 	// Not `pi.registerProvider`: its stream takes every Claude request of a subagent in a worker thread to the main thread.
 	getProviderDefinition("anthropic").prepareRequest = (model, options) => {
 		if (!options.anthropicCompaction) return { model, options };

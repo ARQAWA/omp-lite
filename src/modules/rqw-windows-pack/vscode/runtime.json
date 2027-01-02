@@ -1,10 +1,10 @@
 {
-  "version": "19.8.14",
+  "version": "19.9.2",
   "assets": {
     "omp": {
-      "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.8.14/omp-windows-x64.exe",
-      "sha256": "39960c219654fc6f524d97d54120c58e21710af6ce16b7c6066ef4edb5fa8872",
-      "size": 388811008,
+      "url": "https://github.com/can1357/oh-my-pi/releases/download/v19.9.2/omp-windows-x64.exe",
+      "sha256": "0fa3f975f36b6a82bdf4d5b5bb0dd9250e88934a2f599f7c180481d374735e04",
+      "size": 394484480,
       "file": "omp.exe"
     }
   }

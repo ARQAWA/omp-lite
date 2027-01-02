@@ -1,6 +1,6 @@
 ---
 name: release-ompcli-vsix
-description: "Use this skill when the owner asks to build, publish or finish a release of the arqawa.ompcli VS Code extension (the VSIX of module rqw-windows-pack), asks whether a version passed Marketplace validation, or when an OMP upgrade needs a new VSIX: 'опубликуй ompcli', 'выпусти VSIX', 'release the extension'. NOT for code edits or tests inside rqw-windows-pack, NOT for an OMP upgrade that needs no VSIX, NOT for checks on the Windows VDI."
+description: "Use this skill when the owner asks to build, publish or finish a release of the arqawa.ompcli VS Code extension (the VSIX of module rqw-windows-pack), asks whether a version passed Marketplace validation, or when an OMP upgrade reaches its VSIX release: 'опубликуй ompcli', 'выпусти VSIX', 'release the extension'. NOT for code edits or tests inside rqw-windows-pack, NOT for the other steps of an OMP upgrade, NOT for checks on the Windows VDI."
 ---
 
 # Release the arqawa.ompcli VSIX
@@ -9,9 +9,9 @@ One script does the whole release. It checks that `main` is clean and equal to `
 
 ## When
 
-- Publishing is an external action: it needs the owner's word. The one exception: a VSIX that an OMP upgrade needs is released without asking (D-139).
+- Publishing is an external action: it needs the owner's word. The one exception: the VSIX of an OMP upgrade is released without asking (D-139).
 - A request only to build, package or check is not a release: build with `bun dev/scripts/rqw-windows-pack/build/index.js` and do not run the release script.
-- An upgrade needs a VSIX only when without a new `omp.exe` or a `vscode/` edit the harness will not work on the VDI (D-248, PROCESS rule 38): a new `runtime.json` on `main` makes `Update` on the VDI refuse until Marketplace has validated the VSIX. Unproven compatibility is an open `R2` question, never a silent skip or a blind publish.
+- Every OMP upgrade releases a VSIX, so the VDI runs the same OMP as the Mac (PROCESS rule 38): a new `runtime.json` on `main` makes `Update` on the VDI refuse until Marketplace has validated the VSIX.
 
 ## Run
 

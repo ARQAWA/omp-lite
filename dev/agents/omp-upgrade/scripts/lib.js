@@ -337,7 +337,7 @@ export async function check(version, repo, { skipSource = false } = {}) {
 	const wanted = imports(repo, manifest);
 	const probe = `${TMP}/imp-${version}.js`, impOut = `${TMP}/imp-${version}.json`;
 	rmSync(impOut, { force: true });
-	// `pi.pi` is the public export: the version for the guard and the native `read` for its help topics, built as the harness builds it.
+	// `pi.pi` is the public export: the version for the guard.
 	// The host registry also gives the declared default of every setting: `config list` only shows what is in effect.
 	writeFileSync(probe, `import { writeFileSync } from "node:fs";\nconst out = {};\n${Object.entries(wanted).map(([spec, names]) =>
 		`try { const m = await import(${JSON.stringify(spec)}); out[${JSON.stringify(spec)}] = Object.fromEntries(${JSON.stringify(names)}.map(n => [n, typeof n.split(".").reduce((v, k) => v?.[k], m)])); } catch (error) { out[${JSON.stringify(spec)}] = String(error.message); }`).join("\n")}
@@ -346,7 +346,7 @@ try {
 	out.declared = Object.fromEntries(orderedSettings().map(setting => [setting.id, setting.default ?? null]));
 } catch (error) { out.declared = String(error.message); }
 export default function (pi) { pi.on("session_start", () => {
-	try { out["pi.pi"] = { VERSION: typeof pi.pi.VERSION, "ReadTool docTopics": typeof new pi.pi.ReadTool({ settings: pi.pi.settings }).docTopics().sources }; } catch (error) { out["pi.pi"] = String(error.message); }
+	try { out["pi.pi"] = { VERSION: typeof pi.pi.VERSION }; } catch (error) { out["pi.pi"] = String(error.message); }
 	writeFileSync(process.env.IMP_OUT, JSON.stringify(out));
 }); }
 `);

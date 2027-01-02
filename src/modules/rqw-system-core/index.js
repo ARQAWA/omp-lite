@@ -20,7 +20,7 @@ No extras, no overengineering, no guesses. Never do or offer unordered work. Onl
 // No message threads: every request carries the full history.
 process.env.PI_ANTHROPIC_MESSAGE_THREADS = "0";
 
-// OMP 19.8.16 prompts/system/project-prompt.md: the rendered tail block, main and subagent forms.
+// OMP 19.9.2 prompts/system/project-prompt.md: the rendered tail block, main and subagent forms.
 const CRITICAL = /\s*<critical>\s*- Each response MUST advance the task;[^\n]*\s*- MUST default to informed action;[^\n]*\s*- (?:Before yielding, MUST verify|Changes complete)[^\n]*(?:\s*- A reply to a code change MUST name[^\n]*)?\s*<\/critical>/;
 
 // A launch that answers a program, not the owner: no chat style (D-327). The main rules' block goes too.

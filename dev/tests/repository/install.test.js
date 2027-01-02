@@ -2,7 +2,26 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { installRuntime } from "../../agents/omp-upgrade/scripts/install.js";
+import { blockCatalog, installRuntime } from "../../agents/omp-upgrade/scripts/install.js";
+
+test("an install calls sudo only for the lines the hosts file lacks to close the model catalog of the OMP authors", () => {
+	const root = mkdtempSync(join(tmpdir(), "omp-hosts-")), hosts = join(root, "hosts"), calls = [];
+	const run = cmd => (calls.push(cmd), 0);
+	try {
+		writeFileSync(hosts, "127.0.0.1 localhost\n");
+		blockCatalog({ hosts, run });
+		writeFileSync(hosts, "127.0.0.1 localhost\n127.0.0.1\tcatalog.stencil.so\n");
+		blockCatalog({ hosts, run });
+		writeFileSync(hosts, "127.0.0.1\tcatalog.stencil.so\n::1 catalog.stencil.so\n");
+		blockCatalog({ hosts, run });
+		expect(calls).toEqual([
+			["sudo", "sh", "-c", `echo '127.0.0.1 catalog.stencil.so' >> ${hosts} && echo '::1 catalog.stencil.so' >> ${hosts}`],
+			["sudo", "sh", "-c", `echo '::1 catalog.stencil.so' >> ${hosts}`],
+		]);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
 
 test("an install puts the files of the manifest, removes the listed ones and sets the harness default model, keeps the owner's own keys and old config", () => {
 	const root = mkdtempSync(join(tmpdir(), "omp-install-")), repo = join(root, "repo"), home = join(root, "home");

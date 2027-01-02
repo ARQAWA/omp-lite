@@ -1,6 +1,6 @@
 # rqw-runtime-config
 
-RQW Runtime Config: общие настройки и список моделей OMP 19.8.16.
+RQW Runtime Config: общие настройки и список моделей OMP 19.9.2.
 
 **Назначение:**
 1. общие настройки харнеса: провайдеры, модели, роли, тулы, интерфейс, служебное.
@@ -20,6 +20,9 @@ RQW Runtime Config: общие настройки и список моделей
 
 **Настройки `config.yml`, где важна причина:**
 - `images.questionRouting: active` и `images.describeForTextModels: false`: вопросы остаются выбранной модели. Для картинок нужна модель со зрением, автоописания другой моделью нет.
+- `media.enabled: false`: картинки, речь и видео платные и только по слову владельца. `@media` и пункт `Media generation` в списке включают их на одну сессию, конфиг не меняется.
+- Отправки авторам OMP и на заданный адрес закрыты явно, даже где так по умолчанию ([концепт](../../../dev/CONCEPT.md), пункт 12): `dev.autoqa`, пустой `dev.autoqaPush.endpoint` (не уходит и ручной `omp grievances push`), `dev.perfSampling`, `telemetry.otlpExportEnabled`, `marketplace.autoUpdate`, `spotlight.experiment.enabled`, `collab.autoStart`, `memory.backend`, `images.urls.enabled`, `browser.webkit` (браузер берёт Chrome от Google, а не движок с сервера авторов).
+- `features.yieldToAsk` и `modelRoles.smol` не заданы: окно с вопросом на заводском `auto`, на пробу. Судья из роли `judge` решает, ждёт ли ответ слова владельца, форму собирает заводская роль `smol`.
 - `providers.openai-codex.daybreak: false`: обычный чат не запрашивает участие в Daybreak Blue. Специальные модели не меняли.
 - `magicKeywords`: выключены `workflow` (слово `workflowz`), `orchestrate`, `jevify`. Включены `ultrathink` и `chillax`. Прямые поручения остаются.
 - `providers.cacheWarmingStrategy: keepalive`: нет сжатия ради кэша при долгом вызове тула. Когда подогрев перестаёт окупаться, кэш может истечь. `providers.cacheWarming` не задан: штатный `idle` греет и в простое. Обычные пороги сжатия не меняются.
@@ -50,6 +53,7 @@ RQW Runtime Config: общие настройки и список моделей
 **Тест:** `bun test dev/tests/harness/rqw-runtime-config`.
 
 **Границы:**
+- Настройкой не закрыты: запрос `catalog.stencil.so` (его закрывают строки в `/etc/hosts` при установке) и `app: "webkit"` по прямой просьбе. `/share`, `/collab`, `/stream` не закрывали: адреса задаются `share.serverUrl`, `collab.relayUrl`, `stream.serverUrl`, работают только по прямой команде. npm, GitHub, зеркала Reddit и PyPI, Chrome и читалка Jina оставлены по слову владельца.
 - Обвязка Claude Code штатно выключается не вся: остаются разовое чтение `~/.claude/history.jsonl` демоном подсказок композера при пустой базе, импорт `--from-claude`, `omp claude-trace`.
 - Фильтр действует в обычных списках выбора сессии и `perCall`. Каталог `omp models` и явный выбор через `--model`, `--models` или `/switch <имя>` им не ограничены.
 

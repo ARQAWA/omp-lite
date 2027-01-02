@@ -5,6 +5,9 @@ import { dirname, join, resolve } from "node:path";
 import { arg, copyManifestFiles, fragments, json, merge, read } from "./lib.js";
 
 const LEGACY = ["extensions/cursor-tools", "extensions/codex-web-run", "extensions/pi-voice-stt/src"];
+// OMP has no switch for the model catalog on its authors' server, so the hosts file points that name at this machine.
+// Both families: macOS still asks DNS for the IPv6 address while the file holds only the IPv4 line.
+const CATALOG_LINES = ["127.0.0.1 catalog.stencil.so", "::1 catalog.stencil.so"];
 
 export function installRuntime({ repo = process.cwd(), home = `${process.env.HOME}/.omp/agent` } = {}) {
 	const root = resolve(repo), target = resolve(home), manifest = json(join(root, "install.manifest.json"));
@@ -38,7 +41,16 @@ export function installRuntime({ repo = process.cwd(), home = `${process.env.HOM
 	return { copied: manifest.files.map(f => f.to), removed, configPath, backedUp, defaultModel: merged?.modelRoles?.default ?? null, personalKeys };
 }
 
+export function blockCatalog({ hosts = "/etc/hosts", run = cmd => Bun.spawnSync(cmd, { stdin: "inherit", stdout: "inherit", stderr: "inherit" }).exitCode } = {}) {
+	const have = read(hosts).split("\n").map(line => line.trim().split(/\s+/).join(" "));
+	const missing = CATALOG_LINES.filter(line => !have.includes(line));
+	if (!missing.length) return;
+	const script = missing.map(line => `echo '${line}' >> ${hosts}`).join(" && ");
+	if (run(["sudo", "sh", "-c", script]) !== 0) console.log(`${hosts} не изменён, OMP ходит за списком моделей на сервер авторов. Выполни: sudo sh -c "${script}"`);
+}
+
 if (import.meta.main) {
 	const r = installRuntime({ repo: arg("--repo", process.cwd()), home: arg("--home", `${process.env.HOME}/.omp/agent`) });
 	console.log(`installed ${r.copied.length} files, removed=[${r.removed.join(", ") || "none"}], yaml=${r.configPath}, backup=${r.backedUp ? "config.bak" : "none"}, default=${r.defaultModel}, kept=[${r.personalKeys.join(", ") || "none"}]`);
+	if (process.platform !== "win32") blockCatalog();
 }
